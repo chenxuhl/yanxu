@@ -58,7 +58,6 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   bool _paused = false;
   DateTime? _startAt;
   Duration _accumulated = Duration.zero;
-  DateTime? _pauseStart;
   String? _path;
   bool _reachedEnd = false;
   bool _userDragging = false;
@@ -119,16 +118,14 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
     final pxPerSec = pxPerSecOf(_linesPerMin, _fontSize);
     final target =
         math.min(pos.pixels + pxPerSec * dt, pos.maxScrollExtent);
-    // forcePixels 每帧直设，vsync 对齐，无阶梯感
-    pos.forcePixels(target);
+    // jumpTo 每帧直设（公开 API），vsync 对齐无阶梯感
+    pos.jumpTo(target);
   }
 
   Future<void> _toggleRecord() async {
     if (_recording) {
-      // 结束
-      if (_paused) {
-        _accumulated += DateTime.now().difference(_pauseStart!);
-      } else {
+      // 结束：未暂停则补上最后一段时长；已暂停的时长在 pause 时已累计
+      if (!_paused) {
         _accumulated += DateTime.now().difference(_startAt!);
       }
       _ticker.stop();
@@ -151,7 +148,14 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       _path = p.join(dir.path,
           'rec_${widget.materialId}_${DateTime.now().millisecondsSinceEpoch}.m4a');
       if (await _recorder.hasPermission()) {
-        await _recorder.start(const RecordConfig(), path: _path!);
+        // 显式 AAC-LC + m4a 容器，避免默认编码器与容器不匹配导致文件不可播
+        await _recorder.start(
+            const RecordConfig(
+                encoder: AudioEncoder.aacLc,
+                sampleRate: 44100,
+                numChannels: 1,
+                bitRate: 64000),
+            path: _path!);
         _startAt = DateTime.now();
         _accumulated = Duration.zero;
         setState(() {
@@ -166,28 +170,34 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
     }
   }
 
+  /// 暂停/继续：用平台原生 pause/resume，不动录音会话（stop+重启会损坏容器）。
   Future<void> _togglePause() async {
     if (!_recording) return;
     if (_paused) {
-      await _recorder.start(const RecordConfig(), path: _path!);
-      _accumulated += DateTime.now().difference(_pauseStart!);
+      await _recorder.resume();
+      _startAt = DateTime.now(); // 继续计时
       setState(() => _paused = false);
       _ticker.forward(from: 0);
       _ticker.repeat();
       _lastFrame = null;
     } else {
       _accumulated += DateTime.now().difference(_startAt!);
-      await _recorder.stop();
-      _pauseStart = DateTime.now();
+      await _recorder.pause();
       setState(() => _paused = true);
       _ticker.stop();
     }
   }
 
   Future<void> _playLast() async {
-    if (_path != null) {
+    if (_path == null) return;
+    try {
       await _player.setFilePath(_path!);
       await _player.play();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('回放失败：$e')));
+      }
     }
   }
 

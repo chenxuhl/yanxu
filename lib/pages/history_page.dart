@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
@@ -14,11 +16,45 @@ class HistoryPage extends ConsumerStatefulWidget {
 
 class _HistoryPageState extends ConsumerState<HistoryPage> {
   final _player = AudioPlayer();
+  int? _playingId;
+
+  @override
+  void initState() {
+    super.initState();
+    _player.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        if (mounted) setState(() => _playingId = null);
+      }
+    });
+  }
 
   @override
   void dispose() {
     _player.dispose();
     super.dispose();
+  }
+
+  Future<void> _togglePlay(int id, String path) async {
+    if (_playingId == id) {
+      await _player.stop();
+      if (mounted) setState(() => _playingId = null);
+      return;
+    }
+    setState(() => _playingId = id);
+    try {
+      final file = File(path);
+      if (!await file.exists()) {
+        throw Exception('文件不存在');
+      }
+      await _player.setFilePath(path);
+      await _player.play();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _playingId = null);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('播放失败：$e')));
+      }
+    }
   }
 
   @override
@@ -37,22 +73,29 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             itemCount: rows.length,
             itemBuilder: (_, i) {
               final r = rows[i];
+              final playing = _playingId == r.id;
               return ListTile(
-                leading: const Icon(Icons.graphic_eq),
+                leading: Icon(
+                    playing ? Icons.graphic_eq : Icons.play_circle_outline,
+                    color: playing ? Colors.red : null),
                 title: Text(
                     '${r.createdAt.month}月${r.createdAt.day}日 ${r.createdAt.hour}:${r.createdAt.minute}'),
-                subtitle: Text('${r.durationSec} 秒'),
+                subtitle: Text('${r.durationSec} 秒' + (playing ? ' · 播放中' : '')),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(
-                    icon: const Icon(Icons.play_arrow),
-                    onPressed: () async {
-                      await _player.setFilePath(r.filePath);
-                      await _player.play();
-                    },
+                    icon: Icon(playing ? Icons.stop : Icons.play_arrow),
+                    onPressed: () => _togglePlay(r.id, r.filePath),
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () async {
+                      if (playing) {
+                        await _player.stop();
+                        setState(() => _playingId = null);
+                      }
+                      // 删库 + 删文件
+                      final f = File(r.filePath);
+                      if (await f.exists()) await f.delete();
                       await db.deleteRecording(r.id);
                       ref.invalidate(homeStatsProvider);
                       setState(() {});

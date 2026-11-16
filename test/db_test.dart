@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
-import 'package:drift/drift.dart';
 
 import 'package:yanxu/data/db.dart';
 
@@ -22,7 +21,6 @@ void main() {
   });
 
   test('今天打卡 streak 为 1', () async {
-    final now = DateTime.now();
     await db.addRecording('t1', '/fake/path.m4a', 30);
     expect(await db.streak(), 1);
   });
