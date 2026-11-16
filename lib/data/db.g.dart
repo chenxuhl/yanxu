@@ -1,0 +1,911 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'db.dart';
+
+// ignore_for_file: type=lint
+class $RecordingsTable extends Recordings
+    with TableInfo<$RecordingsTable, Recording> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecordingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _materialIdMeta = const VerificationMeta(
+    'materialId',
+  );
+  @override
+  late final GeneratedColumn<String> materialId = GeneratedColumn<String>(
+    'material_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _filePathMeta = const VerificationMeta(
+    'filePath',
+  );
+  @override
+  late final GeneratedColumn<String> filePath = GeneratedColumn<String>(
+    'file_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _durationSecMeta = const VerificationMeta(
+    'durationSec',
+  );
+  @override
+  late final GeneratedColumn<int> durationSec = GeneratedColumn<int>(
+    'duration_sec',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    materialId,
+    filePath,
+    createdAt,
+    durationSec,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recordings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Recording> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('material_id')) {
+      context.handle(
+        _materialIdMeta,
+        materialId.isAcceptableOrUnknown(data['material_id']!, _materialIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_materialIdMeta);
+    }
+    if (data.containsKey('file_path')) {
+      context.handle(
+        _filePathMeta,
+        filePath.isAcceptableOrUnknown(data['file_path']!, _filePathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_filePathMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('duration_sec')) {
+      context.handle(
+        _durationSecMeta,
+        durationSec.isAcceptableOrUnknown(
+          data['duration_sec']!,
+          _durationSecMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_durationSecMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Recording map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Recording(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      materialId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}material_id'],
+      )!,
+      filePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_path'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      durationSec: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_sec'],
+      )!,
+    );
+  }
+
+  @override
+  $RecordingsTable createAlias(String alias) {
+    return $RecordingsTable(attachedDatabase, alias);
+  }
+}
+
+class Recording extends DataClass implements Insertable<Recording> {
+  final int id;
+  final String materialId;
+  final String filePath;
+  final DateTime createdAt;
+  final int durationSec;
+  const Recording({
+    required this.id,
+    required this.materialId,
+    required this.filePath,
+    required this.createdAt,
+    required this.durationSec,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['material_id'] = Variable<String>(materialId);
+    map['file_path'] = Variable<String>(filePath);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['duration_sec'] = Variable<int>(durationSec);
+    return map;
+  }
+
+  RecordingsCompanion toCompanion(bool nullToAbsent) {
+    return RecordingsCompanion(
+      id: Value(id),
+      materialId: Value(materialId),
+      filePath: Value(filePath),
+      createdAt: Value(createdAt),
+      durationSec: Value(durationSec),
+    );
+  }
+
+  factory Recording.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Recording(
+      id: serializer.fromJson<int>(json['id']),
+      materialId: serializer.fromJson<String>(json['materialId']),
+      filePath: serializer.fromJson<String>(json['filePath']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      durationSec: serializer.fromJson<int>(json['durationSec']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'materialId': serializer.toJson<String>(materialId),
+      'filePath': serializer.toJson<String>(filePath),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'durationSec': serializer.toJson<int>(durationSec),
+    };
+  }
+
+  Recording copyWith({
+    int? id,
+    String? materialId,
+    String? filePath,
+    DateTime? createdAt,
+    int? durationSec,
+  }) => Recording(
+    id: id ?? this.id,
+    materialId: materialId ?? this.materialId,
+    filePath: filePath ?? this.filePath,
+    createdAt: createdAt ?? this.createdAt,
+    durationSec: durationSec ?? this.durationSec,
+  );
+  Recording copyWithCompanion(RecordingsCompanion data) {
+    return Recording(
+      id: data.id.present ? data.id.value : this.id,
+      materialId: data.materialId.present
+          ? data.materialId.value
+          : this.materialId,
+      filePath: data.filePath.present ? data.filePath.value : this.filePath,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      durationSec: data.durationSec.present
+          ? data.durationSec.value
+          : this.durationSec,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Recording(')
+          ..write('id: $id, ')
+          ..write('materialId: $materialId, ')
+          ..write('filePath: $filePath, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('durationSec: $durationSec')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, materialId, filePath, createdAt, durationSec);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Recording &&
+          other.id == this.id &&
+          other.materialId == this.materialId &&
+          other.filePath == this.filePath &&
+          other.createdAt == this.createdAt &&
+          other.durationSec == this.durationSec);
+}
+
+class RecordingsCompanion extends UpdateCompanion<Recording> {
+  final Value<int> id;
+  final Value<String> materialId;
+  final Value<String> filePath;
+  final Value<DateTime> createdAt;
+  final Value<int> durationSec;
+  const RecordingsCompanion({
+    this.id = const Value.absent(),
+    this.materialId = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.durationSec = const Value.absent(),
+  });
+  RecordingsCompanion.insert({
+    this.id = const Value.absent(),
+    required String materialId,
+    required String filePath,
+    required DateTime createdAt,
+    required int durationSec,
+  }) : materialId = Value(materialId),
+       filePath = Value(filePath),
+       createdAt = Value(createdAt),
+       durationSec = Value(durationSec);
+  static Insertable<Recording> custom({
+    Expression<int>? id,
+    Expression<String>? materialId,
+    Expression<String>? filePath,
+    Expression<DateTime>? createdAt,
+    Expression<int>? durationSec,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (materialId != null) 'material_id': materialId,
+      if (filePath != null) 'file_path': filePath,
+      if (createdAt != null) 'created_at': createdAt,
+      if (durationSec != null) 'duration_sec': durationSec,
+    });
+  }
+
+  RecordingsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? materialId,
+    Value<String>? filePath,
+    Value<DateTime>? createdAt,
+    Value<int>? durationSec,
+  }) {
+    return RecordingsCompanion(
+      id: id ?? this.id,
+      materialId: materialId ?? this.materialId,
+      filePath: filePath ?? this.filePath,
+      createdAt: createdAt ?? this.createdAt,
+      durationSec: durationSec ?? this.durationSec,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (materialId.present) {
+      map['material_id'] = Variable<String>(materialId.value);
+    }
+    if (filePath.present) {
+      map['file_path'] = Variable<String>(filePath.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (durationSec.present) {
+      map['duration_sec'] = Variable<int>(durationSec.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecordingsCompanion(')
+          ..write('id: $id, ')
+          ..write('materialId: $materialId, ')
+          ..write('filePath: $filePath, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('durationSec: $durationSec')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DailyStateTable extends DailyState
+    with TableInfo<$DailyStateTable, DailyStateData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DailyStateTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<int> day = GeneratedColumn<int>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _doneMeta = const VerificationMeta('done');
+  @override
+  late final GeneratedColumn<bool> done = GeneratedColumn<bool>(
+    'done',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("done" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, done];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'daily_state';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DailyStateData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    }
+    if (data.containsKey('done')) {
+      context.handle(
+        _doneMeta,
+        done.isAcceptableOrUnknown(data['done']!, _doneMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  DailyStateData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DailyStateData(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day'],
+      )!,
+      done: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}done'],
+      )!,
+    );
+  }
+
+  @override
+  $DailyStateTable createAlias(String alias) {
+    return $DailyStateTable(attachedDatabase, alias);
+  }
+}
+
+class DailyStateData extends DataClass implements Insertable<DailyStateData> {
+  final int day;
+  final bool done;
+  const DailyStateData({required this.day, required this.done});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<int>(day);
+    map['done'] = Variable<bool>(done);
+    return map;
+  }
+
+  DailyStateCompanion toCompanion(bool nullToAbsent) {
+    return DailyStateCompanion(day: Value(day), done: Value(done));
+  }
+
+  factory DailyStateData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DailyStateData(
+      day: serializer.fromJson<int>(json['day']),
+      done: serializer.fromJson<bool>(json['done']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<int>(day),
+      'done': serializer.toJson<bool>(done),
+    };
+  }
+
+  DailyStateData copyWith({int? day, bool? done}) =>
+      DailyStateData(day: day ?? this.day, done: done ?? this.done);
+  DailyStateData copyWithCompanion(DailyStateCompanion data) {
+    return DailyStateData(
+      day: data.day.present ? data.day.value : this.day,
+      done: data.done.present ? data.done.value : this.done,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyStateData(')
+          ..write('day: $day, ')
+          ..write('done: $done')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, done);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DailyStateData &&
+          other.day == this.day &&
+          other.done == this.done);
+}
+
+class DailyStateCompanion extends UpdateCompanion<DailyStateData> {
+  final Value<int> day;
+  final Value<bool> done;
+  const DailyStateCompanion({
+    this.day = const Value.absent(),
+    this.done = const Value.absent(),
+  });
+  DailyStateCompanion.insert({
+    this.day = const Value.absent(),
+    this.done = const Value.absent(),
+  });
+  static Insertable<DailyStateData> custom({
+    Expression<int>? day,
+    Expression<bool>? done,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (done != null) 'done': done,
+    });
+  }
+
+  DailyStateCompanion copyWith({Value<int>? day, Value<bool>? done}) {
+    return DailyStateCompanion(day: day ?? this.day, done: done ?? this.done);
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<int>(day.value);
+    }
+    if (done.present) {
+      map['done'] = Variable<bool>(done.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyStateCompanion(')
+          ..write('day: $day, ')
+          ..write('done: $done')
+          ..write(')'))
+        .toString();
+  }
+}
+
+abstract class _$AppDb extends GeneratedDatabase {
+  _$AppDb(QueryExecutor e) : super(e);
+  $AppDbManager get managers => $AppDbManager(this);
+  late final $RecordingsTable recordings = $RecordingsTable(this);
+  late final $DailyStateTable dailyState = $DailyStateTable(this);
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      allSchemaEntities.whereType<TableInfo<Table, Object?>>();
+  @override
+  List<DatabaseSchemaEntity> get allSchemaEntities => [recordings, dailyState];
+}
+
+typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
+  Value<int> id,
+  required String materialId,
+  required String filePath,
+  required DateTime createdAt,
+  required int durationSec,
+});
+typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
+  Value<int> id,
+  Value<String> materialId,
+  Value<String> filePath,
+  Value<DateTime> createdAt,
+  Value<int> durationSec,
+});
+
+class $$RecordingsTableFilterComposer
+    extends Composer<_$AppDb, $RecordingsTable> {
+  $$RecordingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get materialId => $composableBuilder(
+    column: $table.materialId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationSec => $composableBuilder(
+    column: $table.durationSec,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecordingsTableOrderingComposer
+    extends Composer<_$AppDb, $RecordingsTable> {
+  $$RecordingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get materialId => $composableBuilder(
+    column: $table.materialId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationSec => $composableBuilder(
+    column: $table.durationSec,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecordingsTableAnnotationComposer
+    extends Composer<_$AppDb, $RecordingsTable> {
+  $$RecordingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get materialId => $composableBuilder(
+    column: $table.materialId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get filePath =>
+      $composableBuilder(column: $table.filePath, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get durationSec => $composableBuilder(
+    column: $table.durationSec,
+    builder: (column) => column,
+  );
+}
+
+class $$RecordingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDb,
+          $RecordingsTable,
+          Recording,
+          $$RecordingsTableFilterComposer,
+          $$RecordingsTableOrderingComposer,
+          $$RecordingsTableAnnotationComposer,
+          $$RecordingsTableCreateCompanionBuilder,
+          $$RecordingsTableUpdateCompanionBuilder,
+          (Recording, BaseReferences<_$AppDb, $RecordingsTable, Recording>),
+          Recording,
+          PrefetchHooks Function()
+        > {
+  $$RecordingsTableTableManager(_$AppDb db, $RecordingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecordingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RecordingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RecordingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> materialId = const Value.absent(),
+                Value<String> filePath = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> durationSec = const Value.absent(),
+              }) => RecordingsCompanion(
+                id: id,
+                materialId: materialId,
+                filePath: filePath,
+                createdAt: createdAt,
+                durationSec: durationSec,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String materialId,
+                required String filePath,
+                required DateTime createdAt,
+                required int durationSec,
+              }) => RecordingsCompanion.insert(
+                id: id,
+                materialId: materialId,
+                filePath: filePath,
+                createdAt: createdAt,
+                durationSec: durationSec,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RecordingsTable, Recording>(table),
+                  BaseReferences<_$AppDb, $RecordingsTable, Recording>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecordingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDb,
+      $RecordingsTable,
+      Recording,
+      $$RecordingsTableFilterComposer,
+      $$RecordingsTableOrderingComposer,
+      $$RecordingsTableAnnotationComposer,
+      $$RecordingsTableCreateCompanionBuilder,
+      $$RecordingsTableUpdateCompanionBuilder,
+      (Recording, BaseReferences<_$AppDb, $RecordingsTable, Recording>),
+      Recording,
+      PrefetchHooks Function()
+    >;
+typedef $$DailyStateTableCreateCompanionBuilder = DailyStateCompanion Function({
+  Value<int> day,
+  Value<bool> done,
+});
+typedef $$DailyStateTableUpdateCompanionBuilder = DailyStateCompanion Function({
+  Value<int> day,
+  Value<bool> done,
+});
+
+class $$DailyStateTableFilterComposer
+    extends Composer<_$AppDb, $DailyStateTable> {
+  $$DailyStateTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get done => $composableBuilder(
+    column: $table.done,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DailyStateTableOrderingComposer
+    extends Composer<_$AppDb, $DailyStateTable> {
+  $$DailyStateTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get done => $composableBuilder(
+    column: $table.done,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DailyStateTableAnnotationComposer
+    extends Composer<_$AppDb, $DailyStateTable> {
+  $$DailyStateTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<bool> get done =>
+      $composableBuilder(column: $table.done, builder: (column) => column);
+}
+
+class $$DailyStateTableTableManager
+    extends
+        RootTableManager<
+          _$AppDb,
+          $DailyStateTable,
+          DailyStateData,
+          $$DailyStateTableFilterComposer,
+          $$DailyStateTableOrderingComposer,
+          $$DailyStateTableAnnotationComposer,
+          $$DailyStateTableCreateCompanionBuilder,
+          $$DailyStateTableUpdateCompanionBuilder,
+          (
+            DailyStateData,
+            BaseReferences<_$AppDb, $DailyStateTable, DailyStateData>,
+          ),
+          DailyStateData,
+          PrefetchHooks Function()
+        > {
+  $$DailyStateTableTableManager(_$AppDb db, $DailyStateTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DailyStateTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DailyStateTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DailyStateTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> day = const Value.absent(),
+            Value<bool> done = const Value.absent(),
+          }) => DailyStateCompanion(day: day, done: done),
+          createCompanionCallback: ({
+            Value<int> day = const Value.absent(),
+            Value<bool> done = const Value.absent(),
+          }) => DailyStateCompanion.insert(day: day, done: done),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DailyStateTable, DailyStateData>(table),
+                  BaseReferences<_$AppDb, $DailyStateTable, DailyStateData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DailyStateTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDb,
+      $DailyStateTable,
+      DailyStateData,
+      $$DailyStateTableFilterComposer,
+      $$DailyStateTableOrderingComposer,
+      $$DailyStateTableAnnotationComposer,
+      $$DailyStateTableCreateCompanionBuilder,
+      $$DailyStateTableUpdateCompanionBuilder,
+      (
+        DailyStateData,
+        BaseReferences<_$AppDb, $DailyStateTable, DailyStateData>,
+      ),
+      DailyStateData,
+      PrefetchHooks Function()
+    >;
+
+class $AppDbManager {
+  final _$AppDb _db;
+  $AppDbManager(this._db);
+  $$RecordingsTableTableManager get recordings =>
+      $$RecordingsTableTableManager(_db, _db.recordings);
+  $$DailyStateTableTableManager get dailyState =>
+      $$DailyStateTableTableManager(_db, _db.dailyState);
+}

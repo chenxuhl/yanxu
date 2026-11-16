@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""言序素材管线：assets_src/texts/*.txt -> assets/materials.json + assets/audio/*.mp3
+"""言序素材管线：assets_src/texts/*.txt -> assets/materials.json
 
 txt 格式：
   第1行：标题
@@ -8,8 +8,8 @@ txt 格式：
   之后：正文（含空行分段）
 
 用法：
-  python tools/build_materials.py            # 全量：解析+分句+TTS（已有音频跳过）
-  python tools/build_materials.py --force-tts # 强制重新生成所有音频
+  python tools/build_materials.py       # 生成 JSON（纯文本，无音频）
+  python tools/build_materials.py --tts # 额外生成 Edge TTS 示范音频到 assets/audio/（当前 App 不打包）
 """
 import asyncio
 import json
@@ -17,7 +17,6 @@ import re
 import sys
 from pathlib import Path
 
-import edge_tts
 from pypinyin import lazy_pinyin, Style
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -122,16 +121,20 @@ async def gen_audio(mid: str, text: str, force: bool) -> bool:
         return False
 
 
-async def main(force_tts: bool):
-    OUT_AUDIO.mkdir(parents=True, exist_ok=True)
+async def main(with_tts: bool):
+    if with_tts:
+        import edge_tts
+        globals()["edge_tts"] = edge_tts
+        OUT_AUDIO.mkdir(parents=True, exist_ok=True)
     materials = []
     for path in sorted(SRC.glob("*.txt")):
         m = parse_txt(path)
         if m:
             materials.append(m)
-    for m in materials:
-        if await gen_audio(m["id"], tts_text(m), force_tts):
-            print(f"[tts] {m['id']} ok")
+    if with_tts:
+        for m in materials:
+            if await gen_audio(m["id"], tts_text(m), False):
+                print(f"[tts] {m['id']} ok")
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(
         json.dumps({"version": 1, "materials": materials}, ensure_ascii=False, indent=1),
@@ -140,4 +143,4 @@ async def main(force_tts: bool):
 
 
 if __name__ == "__main__":
-    asyncio.run(main(force_tts="--force-tts" in sys.argv))
+    asyncio.run(main(with_tts="--tts" in sys.argv))
