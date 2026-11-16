@@ -23,7 +23,7 @@ class LibraryPage extends ConsumerWidget {
               title: Text(m.title),
               subtitle: Text(m.author),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go('/read/${m.id}'),
+              onTap: () => context.push('/read/${m.id}'),
             );
           },
         ),

@@ -13,59 +13,120 @@ class HomePage extends ConsumerWidget {
     final materials = ref.watch(materialsProvider);
     final stats = ref.watch(homeStatsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('言序'), actions: [
-        IconButton(
-            icon: const Icon(Icons.library_books),
-            onPressed: () => context.go('/library')),
-      ]),
+      appBar: AppBar(title: const Text('言序')),
       body: materials.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('素材加载失败: $e')),
         data: (all) {
           final pick = dailyPick(all, DateTime.now());
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
+          return ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              // 今日推荐
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('今日推荐',
-                          style: Theme.of(context).textTheme.labelMedium),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('今日推荐',
+                              style: Theme.of(context).textTheme.labelMedium),
+                          Row(children: [
+                            const Icon(Icons.local_fire_department,
+                                color: Colors.orange, size: 18),
+                            Text('${stats.value?.streak ?? 0} 天'),
+                          ]),
+                        ],
+                      ),
                       const SizedBox(height: 8),
                       Text(pick.title,
                           style: Theme.of(context).textTheme.headlineSmall),
                       Text(pick.author,
                           style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       FilledButton.icon(
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('开始跟读'),
-                        onPressed: () => context.go('/read/${pick.id}'),
+                        onPressed: () => context.push('/read/${pick.id}'),
                       ),
-                    ]),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [
-              const Icon(Icons.local_fire_department, color: Colors.orange),
-              const SizedBox(width: 4),
-              Text('连续 ${stats.value?.streak ?? 0} 天'),
-            ]),
-            const SizedBox(height: 12),
-            if (stats.value?.last != null)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.graphic_eq),
-                  title: const Text('上次录音'),
-                  subtitle: Text(_fmt(stats.value!.last!.createdAt)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      context.go('/history/${stats.value!.last!.materialId}'),
+                    ],
+                  ),
                 ),
               ),
-          ]);
+              if (stats.value?.last != null)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: const Icon(Icons.graphic_eq),
+                  title: const Text('上次录音', style: TextStyle(fontSize: 14)),
+                  subtitle: Text(_fmt(stats.value!.last!.createdAt),
+                      style: const TextStyle(fontSize: 12)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context
+                      .push('/history/${stats.value!.last!.materialId}'),
+                ),
+              const Divider(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text('全部素材',
+                    style: Theme.of(context).textTheme.labelMedium),
+              ),
+              _waterfall(context, all),
+            ],
+          );
         },
+      ),
+    );
+  }
+
+  /// 两列瀑布流：按奇偶分列，卡片高度随内容自然错落。
+  Widget _waterfall(BuildContext context, List<Material2> all) {
+    final cols = [[], []];
+    for (var i = 0; i < all.length; i++) {
+      cols[i % 2].add(all[i]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final col in cols)
+          Expanded(
+            child: Column(
+              children: [for (final m in col) _card(context, m)],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _card(BuildContext context, Material2 m) {
+    final preview = m.body.replaceAll('\n', ' ');
+    final clip = preview.length > 42 ? '${preview.substring(0, 42)}…' : preview;
+    return GestureDetector(
+      onTap: () => context.push('/read/${m.id}'),
+      child: Card(
+        margin: const EdgeInsets.all(4),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(m.title,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text(m.author,
+                  style: TextStyle(
+                      fontSize: 12, color: Theme.of(context).hintColor)),
+              const SizedBox(height: 8),
+              Text(clip,
+                  style: const TextStyle(fontSize: 13, height: 1.5),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis),
+            ],
+          ),
+        ),
       ),
     );
   }
