@@ -13,15 +13,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/materials.dart';
 import '../data/providers.dart';
 
-/// 滚速：像素/秒。对数刻度 5~240，慢档细密快档粗放，10 档。
-const minSpeed = 5.0;
-const maxSpeed = 240.0;
+/// 滚速：按人的读速定义，单位「行/分钟」。字号变化时按行高等比缩放，读速恒定。
+/// 参考锚点：中文正常朗读 ~240字/分；一行约16字 → 正常 ≈ 15行/分。
+/// 范围 6~36 行/分 对应 0.4x~2.4x 正常读速，对数刻度 10 档。
+const minLinesPerMin = 6.0;
+const maxLinesPerMin = 36.0;
 const speedDivisions = 10;
+/// UI 展示用的行高因子（与 Text height: 2.0 一致）
+const textHeightFactor = 2.0;
+/// 正常读速基准（用于档位标签）
+const normalLinesPerMin = 15.0;
 
-double speedOfSlider(double t) =>
-    minSpeed * math.pow(maxSpeed / minSpeed, t).toDouble();
-double sliderOfSpeed(double s) =>
-    (math.log(s / minSpeed) / math.log(maxSpeed / minSpeed)).clamp(0.0, 1.0);
+double linesPerMinOfSlider(double t) =>
+    minLinesPerMin * math.pow(maxLinesPerMin / minLinesPerMin, t).toDouble();
+double sliderOfLinesPerMin(double s) =>
+    (math.log(s / minLinesPerMin) / math.log(maxLinesPerMin / minLinesPerMin))
+        .clamp(0.0, 1.0);
+
+/// 行/分 → 像素/秒（随字号缩放）
+double pxPerSecOf(double linesPerMin, double fontSize) =>
+    linesPerMin / 60.0 * fontSize * textHeightFactor;
 
 class ReaderPage extends ConsumerStatefulWidget {
   final String materialId;
@@ -39,10 +50,10 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   late final AnimationController _ticker =
       AnimationController(vsync: this, duration: const Duration(seconds: 1))
         ..addListener(_onTick);
-  double _speed = 20;
-  double _speedT = 0.25; // 拉杆位置 0~1（对数刻度）
+  double _speedT = 0.62; // 拉杆位置 0~1（对数刻度），默认≈15行/分即正常读速
   double _fontSize = 22; // 默认字号，可 A-/+ 调并持久化
   static const _fontKey = 'reader_font_size';
+  static const _speedKey = 'reader_speed_t';
   bool _recording = false;
   bool _paused = false;
   DateTime? _startAt;
@@ -70,7 +81,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   Future<void> _restorePrefs() async {
     final prefs = await SharedPreferences.getInstance();
     final size = prefs.getDouble(_fontKey);
-    if (size != null && mounted) setState(() => _fontSize = size);
+    final speedT = prefs.getDouble(_speedKey);
+    if (mounted) {
+      setState(() {
+        if (size != null) _fontSize = size;
+        if (speedT != null) _speedT = speedT;
+      });
+    }
   }
 
   Future<void> _bumpFontSize(double delta) async {
@@ -79,6 +96,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_fontKey, next);
   }
+
+  /// 当前速度（行/分）
+  double get _linesPerMin => linesPerMinOfSlider(_speedT);
 
   /// 每帧回调：由 animation controller 驱动，帧间隔即真实耗时，均匀无跳变。
   void _onTick() {
@@ -93,7 +113,10 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       return; // 到底后停住，不回跳
     }
     final dt = elapsed.inMicroseconds / 1e6;
-    final target = math.min(pos.pixels + _speed * dt, pos.maxScrollExtent);
+    // 速度锚定读速：行/分 × 当前行高 → 像素/秒，字号变化读速不变
+    final pxPerSec = pxPerSecOf(_linesPerMin, _fontSize);
+    final target =
+        math.min(pos.pixels + pxPerSec * dt, pos.maxScrollExtent);
     // forcePixels 每帧直设，vsync 对齐，无阶梯感
     pos.forcePixels(target);
   }
@@ -215,7 +238,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                 ),
               ),
             ),
-            // 滚速拉杆（对数刻度，慢档细密）
+            // 滚速拉杆（对数刻度，锚定人的读速）
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(children: [
@@ -225,16 +248,17 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                     child: Slider(
                       value: _speedT,
                       divisions: speedDivisions - 1,
-                      label: '${_speed.round()} 速',
-                      onChanged: (v) => setState(() {
-                        _speedT = v;
-                        _speed = speedOfSlider(v);
-                      }),
+                      label: _speedLabel(),
+                      onChanged: (v) {
+                        setState(() => _speedT = v);
+                        _saveSpeed(v);
+                      },
                     ),
                   ),
                   const Text('快'),
                 ]),
-                Text('当前 ${_speed.round()} 像素/秒',
+                Text(
+                    '${_linesPerMin.round()} 行/分 · 正常读速的 ${(_linesPerMin / normalLinesPerMin).toStringAsFixed(1)} 倍',
                     style: TextStyle(
                         fontSize: 11, color: Theme.of(context).hintColor)),
               ]),
@@ -303,5 +327,15 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
         },
       ),
     );
+  }
+
+  String _speedLabel() {
+    final x = _linesPerMin / normalLinesPerMin;
+    return '${x.toStringAsFixed(1)}x';
+  }
+
+  Future<void> _saveSpeed(double t) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_speedKey, t);
   }
 }
