@@ -1,0 +1,14 @@
+# 音频与生成物可由 tools/build_materials.py 重建，不进 git
+assets/audio/
+assets/materials.json
+
+# Flutter
+.dart_tool/
+build/
+.flutter-plugins*
+*.iml
+.idea/
+
+# Python
+__pycache__/
+*.pyc
