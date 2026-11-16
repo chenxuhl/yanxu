@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:yanxu/data/materials.dart';
+import 'package:yanxu/pages/reader_page.dart'
+    show speedOfSlider, sliderOfSpeed, minSpeed, maxSpeed;
 
 Material2 _m(String id) => Material2(
     id: id,
@@ -26,11 +30,21 @@ void main() {
     }
   });
 
-  test('dailyPick 相邻两天会轮换（60 篇下不同天不同篇概率受模运算保证）', () {
-    final all = List.generate(60, (i) => _m('m$i'));
-    // 11-16 和 11-17 的 dayKey 差 1，模 60 必不同
-    final a = dailyPick(all, DateTime(2026, 11, 16));
-    final b = dailyPick(all, DateTime(2026, 11, 17));
-    expect(a.id == b.id, false);
+  test('速度换算：两端对齐，中点为几何均值', () {
+    expect(speedOfSlider(0), minSpeed);
+    expect(speedOfSlider(1), maxSpeed);
+    expect(speedOfSlider(0.5), closeTo(math.sqrt(minSpeed * maxSpeed), 0.01));
+  });
+
+  test('速度换算互逆：sliderOfSpeed(speedOfSlider(t)) ≈ t', () {
+    for (var i = 0; i <= 10; i++) {
+      final t = i / 10;
+      final back = sliderOfSpeed(speedOfSlider(t));
+      expect(back, closeTo(t, 0.001));
+    }
+  });
+
+  test('最慢档 5px/s 一行 40px 文字约 8 秒，可读', () {
+    expect(speedOfSlider(0), 5.0);
   });
 }

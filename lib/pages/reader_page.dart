@@ -12,9 +12,15 @@ import 'package:record/record.dart';
 import '../data/materials.dart';
 import '../data/providers.dart';
 
-/// 滚速：像素/秒，拉杆 10 档范围
-const _minSpeed = 20.0;
-const _maxSpeed = 200.0;
+/// 滚速：像素/秒。对数刻度 5~240，慢档细密快档粗放，10 档。
+const minSpeed = 5.0;
+const maxSpeed = 240.0;
+const speedDivisions = 10;
+
+double speedOfSlider(double t) =>
+    minSpeed * math.pow(maxSpeed / minSpeed, t).toDouble();
+double sliderOfSpeed(double s) =>
+    (math.log(s / minSpeed) / math.log(maxSpeed / minSpeed)).clamp(0.0, 1.0);
 
 class ReaderPage extends ConsumerStatefulWidget {
   final String materialId;
@@ -32,7 +38,8 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   late final AnimationController _ticker =
       AnimationController(vsync: this, duration: const Duration(seconds: 1))
         ..addListener(_onTick);
-  double _speed = 70;
+  double _speed = 20;
+  double _speedT = 0.25; // 拉杆位置 0~1（对数刻度）
   double _fontSize = 26;
   bool _recording = false;
   bool _paused = false;
@@ -189,22 +196,28 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                 ),
               ),
             ),
-            // 滚速拉杆
+            // 滚速拉杆（对数刻度，慢档细密）
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(children: [
-                const Text('慢'),
-                Expanded(
-                  child: Slider(
-                    value: _speed,
-                    min: _minSpeed,
-                    max: _maxSpeed,
-                    divisions: 9,
-                    label: '${_speed.round()}',
-                    onChanged: (v) => setState(() => _speed = v),
+              child: Column(children: [
+                Row(children: [
+                  const Text('慢'),
+                  Expanded(
+                    child: Slider(
+                      value: _speedT,
+                      divisions: speedDivisions - 1,
+                      label: '${_speed.round()} 速',
+                      onChanged: (v) => setState(() {
+                        _speedT = v;
+                        _speed = speedOfSlider(v);
+                      }),
+                    ),
                   ),
-                ),
-                const Text('快'),
+                  const Text('快'),
+                ]),
+                Text('当前 ${_speed.round()} 像素/秒',
+                    style: TextStyle(
+                        fontSize: 11, color: Theme.of(context).hintColor)),
               ]),
             ),
             // 状态提示
