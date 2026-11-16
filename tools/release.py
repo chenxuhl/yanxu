@@ -1,0 +1,39 @@
+# 言序标准发版脚本：构建 -> 标准命名 -> (可选)发布 GitHub Release
+# 用法：
+#   python tools/release.py            # 构建并命名 yanxu-v{version}-release.apk
+#   python tools/release.py --publish  # 构建后调用 gh 发版（tag v{version}）
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def run(cmd: str, **kw):
+    print(f"> {cmd}")
+    return subprocess.run(cmd, shell=True, cwd=ROOT, check=True, **kw)
+
+
+def main():
+    pubspec = (ROOT / "pubspec.yaml").read_text(encoding="utf-8")
+    version = re.search(r"^version:\s*(\S+)", pubspec, re.M).group(1)
+    name = version.split("+")[0]
+    apk_dir = ROOT / "build" / "app" / "outputs" / "flutter-apk"
+    dst = apk_dir / f"yanxu-v{name}-release.apk"
+
+    run("flutter build apk --release")
+    run(f'copy "{apk_dir / "app-release.apk"}" "{dst}"')
+
+    size_mb = dst.stat().st_size / 1e6
+    print(f"[ok] {dst.name} ({size_mb:.1f} MB)")
+
+    if "--publish" in sys.argv:
+        notes = input("Release notes (一行): ") or f"yanxu v{name}"
+        run(f'gh release create v{name} "{dst}" --title "言序 v{name}" --notes "{notes}"')
+        run("git add -A && git commit -m "
+            f'"chore: 发布 v{name}" && git push')
+
+
+if __name__ == "__main__":
+    main()

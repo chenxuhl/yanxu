@@ -62,6 +62,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   String? _path;
   bool _reachedEnd = false;
   bool _userDragging = false;
+  DateTime? _lastFrame;
 
   @override
   void dispose() {
@@ -100,11 +101,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   /// 当前速度（行/分）
   double get _linesPerMin => linesPerMinOfSlider(_speedT);
 
-  /// 每帧回调：由 animation controller 驱动，帧间隔即真实耗时，均匀无跳变。
+  /// 每帧回调：自算帧间隔（AnimationController.repeat 的 lastElapsedDuration 是累计值，不能当 dt 用）。
   void _onTick() {
     if (_paused || _userDragging || !_scroll.hasClients) return;
-    final elapsed = _ticker.lastElapsedDuration;
-    if (elapsed == null) return;
+    final now = DateTime.now();
+    final dt = _lastFrame == null ? 1 / 60 : now.difference(_lastFrame!).inMicroseconds / 1e6;
+    _lastFrame = now;
+    if (dt <= 0 || dt > 0.5) return; // 切后台回来不猛冲
     final pos = _scroll.position;
     if (pos.pixels >= pos.maxScrollExtent - 0.5) {
       if (!_reachedEnd) {
@@ -112,7 +115,6 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       }
       return; // 到底后停住，不回跳
     }
-    final dt = elapsed.inMicroseconds / 1e6;
     // 速度锚定读速：行/分 × 当前行高 → 像素/秒，字号变化读速不变
     final pxPerSec = pxPerSecOf(_linesPerMin, _fontSize);
     final target =
@@ -159,6 +161,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
         });
         _ticker.forward(from: 0);
         _ticker.repeat();
+        _lastFrame = null;
       }
     }
   }
@@ -171,6 +174,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       setState(() => _paused = false);
       _ticker.forward(from: 0);
       _ticker.repeat();
+      _lastFrame = null;
     } else {
       _accumulated += DateTime.now().difference(_startAt!);
       await _recorder.stop();
