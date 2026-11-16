@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'db.dart';
+import 'materials.dart';
 
 final dbProvider = Provider<AppDb>((ref) {
   final db = AppDb();
@@ -19,3 +20,28 @@ final homeStatsProvider = FutureProvider<HomeStats>((ref) async {
   final db = ref.watch(dbProvider);
   return HomeStats(await db.streak(), await db.lastRecording());
 });
+
+/// 素材点击统计（materialId → 统计行），首页排序用。
+final materialStatsProvider =
+    FutureProvider<Map<String, MaterialStat>>((ref) async {
+  return ref.watch(dbProvider).allMaterialStats();
+});
+
+/// 首页「全部素材」排序：点击多的在前；次数相同最近打开的在前；
+/// 都没点过的保持素材原顺序（排在整个列表末尾段）。
+List<Material2> sortByClicks(
+    List<Material2> all, Map<String, MaterialStat> stats) {
+  int clicksOf(String id) => stats[id]?.openCount ?? 0;
+  final order = List.generate(all.length, (i) => i);
+  order.sort((a, b) {
+    final byClicks = clicksOf(all[b].id) - clicksOf(all[a].id);
+    if (byClicks != 0) return byClicks;
+    final ta = stats[all[a].id]?.lastOpenedAt;
+    final tb = stats[all[b].id]?.lastOpenedAt;
+    if (ta != null && tb != null) return tb.compareTo(ta);
+    if (ta != null) return -1;
+    if (tb != null) return 1;
+    return a - b;
+  });
+  return [for (final i in order) all[i]];
+}

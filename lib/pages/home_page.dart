@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/db.dart';
 import '../data/materials.dart';
 import '../data/providers.dart';
 
@@ -19,6 +20,9 @@ class HomePage extends ConsumerWidget {
         error: (e, _) => Center(child: Text('素材加载失败: $e')),
         data: (all) {
           final pick = dailyPick(all, DateTime.now());
+          final clicks = ref.watch(materialStatsProvider).valueOrNull ??
+              const <String, MaterialStat>{};
+          final ordered = sortByClicks(all, clicks);
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
@@ -73,7 +77,7 @@ class HomePage extends ConsumerWidget {
                 child: Text('全部素材',
                     style: Theme.of(context).textTheme.labelMedium),
               ),
-              _waterfall(context, all),
+              _waterfall(context, ordered, clicks),
             ],
           );
         },
@@ -82,7 +86,8 @@ class HomePage extends ConsumerWidget {
   }
 
   /// 两列瀑布流：按奇偶分列，卡片高度随内容自然错落。
-  Widget _waterfall(BuildContext context, List<Material2> all) {
+  Widget _waterfall(BuildContext context, List<Material2> all,
+      Map<String, MaterialStat> clicks) {
     final cols = [[], []];
     for (var i = 0; i < all.length; i++) {
       cols[i % 2].add(all[i]);
@@ -93,14 +98,16 @@ class HomePage extends ConsumerWidget {
         for (final col in cols)
           Expanded(
             child: Column(
-              children: [for (final m in col) _card(context, m)],
+              children: [
+                for (final m in col) _card(context, m, clicks[m.id]?.openCount ?? 0)
+              ],
             ),
           ),
       ],
     );
   }
 
-  Widget _card(BuildContext context, Material2 m) {
+  Widget _card(BuildContext context, Material2 m, int clicks) {
     final preview = m.body.replaceAll('\n', ' ');
     final clip = preview.length > 42 ? '${preview.substring(0, 42)}…' : preview;
     return GestureDetector(
@@ -124,6 +131,18 @@ class HomePage extends ConsumerWidget {
                   style: const TextStyle(fontSize: 13, height: 1.5),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis),
+              // 点击次数角标：让「按点击排序」的顺序可解释
+              if (clicks > 0) ...[
+                const SizedBox(height: 6),
+                Row(children: [
+                  Icon(Icons.graphic_eq,
+                      size: 12, color: Theme.of(context).hintColor),
+                  const SizedBox(width: 3),
+                  Text('读过 $clicks 次',
+                      style: TextStyle(
+                          fontSize: 11, color: Theme.of(context).hintColor)),
+                ]),
+              ],
             ],
           ),
         ),

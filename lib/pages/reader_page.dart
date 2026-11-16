@@ -76,6 +76,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   void initState() {
     super.initState();
     _restorePrefs();
+    // 点击计数：进入跟读页记一次，首页「全部素材」按此频率排序
+    ref
+        .read(dbProvider)
+        .recordOpen(widget.materialId)
+        .then((_) {
+      if (mounted) ref.invalidate(materialStatsProvider);
+    });
   }
 
   Future<void> _restorePrefs() async {
@@ -133,7 +140,11 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       setState(() => _recording = false);
       final sec = _accumulated.inSeconds;
       if (sec >= 10) {
-        await ref.read(dbProvider).addRecording(widget.materialId, _path!, sec);
+        // 入库只存文件名；播放时用文档目录拼回绝对路径，
+        // 升级新版后容器路径变化也不会让历史录音失效
+        await ref
+            .read(dbProvider)
+            .addRecording(widget.materialId, p.basename(_path!), sec);
         ref.invalidate(homeStatsProvider);
         if (mounted) {
           ScaffoldMessenger.of(context)

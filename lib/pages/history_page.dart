@@ -3,8 +3,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../data/providers.dart';
+
+/// DB 里存的是录音文件名（老版本存的是绝对路径），统一取文件名按
+/// 文档目录拼回，升级新版后路径仍有效。
+Future<String> resolveRecordingPath(String stored) async {
+  final dir = await getApplicationDocumentsDirectory();
+  return p.join(dir.path, p.basename(stored));
+}
 
 class HistoryPage extends ConsumerStatefulWidget {
   final String materialId;
@@ -34,7 +43,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     super.dispose();
   }
 
-  Future<void> _togglePlay(int id, String path) async {
+  Future<void> _togglePlay(int id, String storedPath) async {
     if (_playingId == id) {
       await _player.stop();
       if (mounted) setState(() => _playingId = null);
@@ -42,6 +51,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     }
     setState(() => _playingId = id);
     try {
+      final path = await resolveRecordingPath(storedPath);
       final file = File(path);
       if (!await file.exists()) {
         throw Exception('文件不存在');

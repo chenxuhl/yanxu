@@ -553,32 +553,313 @@ class DailyStateCompanion extends UpdateCompanion<DailyStateData> {
   }
 }
 
+class $MaterialStatsTable extends MaterialStats
+    with TableInfo<$MaterialStatsTable, MaterialStat> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MaterialStatsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _materialIdMeta = const VerificationMeta(
+    'materialId',
+  );
+  @override
+  late final GeneratedColumn<String> materialId = GeneratedColumn<String>(
+    'material_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _openCountMeta = const VerificationMeta(
+    'openCount',
+  );
+  @override
+  late final GeneratedColumn<int> openCount = GeneratedColumn<int>(
+    'open_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastOpenedAtMeta = const VerificationMeta(
+    'lastOpenedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastOpenedAt = GeneratedColumn<DateTime>(
+    'last_opened_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [materialId, openCount, lastOpenedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'material_stats';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MaterialStat> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('material_id')) {
+      context.handle(
+        _materialIdMeta,
+        materialId.isAcceptableOrUnknown(data['material_id']!, _materialIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_materialIdMeta);
+    }
+    if (data.containsKey('open_count')) {
+      context.handle(
+        _openCountMeta,
+        openCount.isAcceptableOrUnknown(data['open_count']!, _openCountMeta),
+      );
+    }
+    if (data.containsKey('last_opened_at')) {
+      context.handle(
+        _lastOpenedAtMeta,
+        lastOpenedAt.isAcceptableOrUnknown(
+          data['last_opened_at']!,
+          _lastOpenedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lastOpenedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {materialId};
+  @override
+  MaterialStat map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MaterialStat(
+      materialId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}material_id'],
+      )!,
+      openCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}open_count'],
+      )!,
+      lastOpenedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_opened_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MaterialStatsTable createAlias(String alias) {
+    return $MaterialStatsTable(attachedDatabase, alias);
+  }
+}
+
+class MaterialStat extends DataClass implements Insertable<MaterialStat> {
+  final String materialId;
+  final int openCount;
+  final DateTime lastOpenedAt;
+  const MaterialStat({
+    required this.materialId,
+    required this.openCount,
+    required this.lastOpenedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['material_id'] = Variable<String>(materialId);
+    map['open_count'] = Variable<int>(openCount);
+    map['last_opened_at'] = Variable<DateTime>(lastOpenedAt);
+    return map;
+  }
+
+  MaterialStatsCompanion toCompanion(bool nullToAbsent) {
+    return MaterialStatsCompanion(
+      materialId: Value(materialId),
+      openCount: Value(openCount),
+      lastOpenedAt: Value(lastOpenedAt),
+    );
+  }
+
+  factory MaterialStat.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MaterialStat(
+      materialId: serializer.fromJson<String>(json['materialId']),
+      openCount: serializer.fromJson<int>(json['openCount']),
+      lastOpenedAt: serializer.fromJson<DateTime>(json['lastOpenedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'materialId': serializer.toJson<String>(materialId),
+      'openCount': serializer.toJson<int>(openCount),
+      'lastOpenedAt': serializer.toJson<DateTime>(lastOpenedAt),
+    };
+  }
+
+  MaterialStat copyWith({
+    String? materialId,
+    int? openCount,
+    DateTime? lastOpenedAt,
+  }) => MaterialStat(
+    materialId: materialId ?? this.materialId,
+    openCount: openCount ?? this.openCount,
+    lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
+  );
+  MaterialStat copyWithCompanion(MaterialStatsCompanion data) {
+    return MaterialStat(
+      materialId: data.materialId.present
+          ? data.materialId.value
+          : this.materialId,
+      openCount: data.openCount.present ? data.openCount.value : this.openCount,
+      lastOpenedAt: data.lastOpenedAt.present
+          ? data.lastOpenedAt.value
+          : this.lastOpenedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MaterialStat(')
+          ..write('materialId: $materialId, ')
+          ..write('openCount: $openCount, ')
+          ..write('lastOpenedAt: $lastOpenedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(materialId, openCount, lastOpenedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MaterialStat &&
+          other.materialId == this.materialId &&
+          other.openCount == this.openCount &&
+          other.lastOpenedAt == this.lastOpenedAt);
+}
+
+class MaterialStatsCompanion extends UpdateCompanion<MaterialStat> {
+  final Value<String> materialId;
+  final Value<int> openCount;
+  final Value<DateTime> lastOpenedAt;
+  final Value<int> rowid;
+  const MaterialStatsCompanion({
+    this.materialId = const Value.absent(),
+    this.openCount = const Value.absent(),
+    this.lastOpenedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MaterialStatsCompanion.insert({
+    required String materialId,
+    this.openCount = const Value.absent(),
+    required DateTime lastOpenedAt,
+    this.rowid = const Value.absent(),
+  }) : materialId = Value(materialId),
+       lastOpenedAt = Value(lastOpenedAt);
+  static Insertable<MaterialStat> custom({
+    Expression<String>? materialId,
+    Expression<int>? openCount,
+    Expression<DateTime>? lastOpenedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (materialId != null) 'material_id': materialId,
+      if (openCount != null) 'open_count': openCount,
+      if (lastOpenedAt != null) 'last_opened_at': lastOpenedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MaterialStatsCompanion copyWith({
+    Value<String>? materialId,
+    Value<int>? openCount,
+    Value<DateTime>? lastOpenedAt,
+    Value<int>? rowid,
+  }) {
+    return MaterialStatsCompanion(
+      materialId: materialId ?? this.materialId,
+      openCount: openCount ?? this.openCount,
+      lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (materialId.present) {
+      map['material_id'] = Variable<String>(materialId.value);
+    }
+    if (openCount.present) {
+      map['open_count'] = Variable<int>(openCount.value);
+    }
+    if (lastOpenedAt.present) {
+      map['last_opened_at'] = Variable<DateTime>(lastOpenedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MaterialStatsCompanion(')
+          ..write('materialId: $materialId, ')
+          ..write('openCount: $openCount, ')
+          ..write('lastOpenedAt: $lastOpenedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDb extends GeneratedDatabase {
   _$AppDb(QueryExecutor e) : super(e);
   $AppDbManager get managers => $AppDbManager(this);
   late final $RecordingsTable recordings = $RecordingsTable(this);
   late final $DailyStateTable dailyState = $DailyStateTable(this);
+  late final $MaterialStatsTable materialStats = $MaterialStatsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [recordings, dailyState];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    recordings,
+    dailyState,
+    materialStats,
+  ];
 }
 
-typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
-  Value<int> id,
-  required String materialId,
-  required String filePath,
-  required DateTime createdAt,
-  required int durationSec,
-});
-typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
-  Value<int> id,
-  Value<String> materialId,
-  Value<String> filePath,
-  Value<DateTime> createdAt,
-  Value<int> durationSec,
-});
+typedef $$RecordingsTableCreateCompanionBuilder =
+    RecordingsCompanion Function({
+      Value<int> id,
+      required String materialId,
+      required String filePath,
+      required DateTime createdAt,
+      required int durationSec,
+    });
+typedef $$RecordingsTableUpdateCompanionBuilder =
+    RecordingsCompanion Function({
+      Value<int> id,
+      Value<String> materialId,
+      Value<String> filePath,
+      Value<DateTime> createdAt,
+      Value<int> durationSec,
+    });
 
 class $$RecordingsTableFilterComposer
     extends Composer<_$AppDb, $RecordingsTable> {
@@ -764,14 +1045,10 @@ typedef $$RecordingsTableProcessedTableManager =
       Recording,
       PrefetchHooks Function()
     >;
-typedef $$DailyStateTableCreateCompanionBuilder = DailyStateCompanion Function({
-  Value<int> day,
-  Value<bool> done,
-});
-typedef $$DailyStateTableUpdateCompanionBuilder = DailyStateCompanion Function({
-  Value<int> day,
-  Value<bool> done,
-});
+typedef $$DailyStateTableCreateCompanionBuilder =
+    DailyStateCompanion Function({Value<int> day, Value<bool> done});
+typedef $$DailyStateTableUpdateCompanionBuilder =
+    DailyStateCompanion Function({Value<int> day, Value<bool> done});
 
 class $$DailyStateTableFilterComposer
     extends Composer<_$AppDb, $DailyStateTable> {
@@ -858,14 +1135,16 @@ class $$DailyStateTableTableManager
               $$DailyStateTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$DailyStateTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<int> day = const Value.absent(),
-            Value<bool> done = const Value.absent(),
-          }) => DailyStateCompanion(day: day, done: done),
-          createCompanionCallback: ({
-            Value<int> day = const Value.absent(),
-            Value<bool> done = const Value.absent(),
-          }) => DailyStateCompanion.insert(day: day, done: done),
+          updateCompanionCallback:
+              ({
+                Value<int> day = const Value.absent(),
+                Value<bool> done = const Value.absent(),
+              }) => DailyStateCompanion(day: day, done: done),
+          createCompanionCallback:
+              ({
+                Value<int> day = const Value.absent(),
+                Value<bool> done = const Value.absent(),
+              }) => DailyStateCompanion.insert(day: day, done: done),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
@@ -900,6 +1179,181 @@ typedef $$DailyStateTableProcessedTableManager =
       DailyStateData,
       PrefetchHooks Function()
     >;
+typedef $$MaterialStatsTableCreateCompanionBuilder =
+    MaterialStatsCompanion Function({
+      required String materialId,
+      Value<int> openCount,
+      required DateTime lastOpenedAt,
+      Value<int> rowid,
+    });
+typedef $$MaterialStatsTableUpdateCompanionBuilder =
+    MaterialStatsCompanion Function({
+      Value<String> materialId,
+      Value<int> openCount,
+      Value<DateTime> lastOpenedAt,
+      Value<int> rowid,
+    });
+
+class $$MaterialStatsTableFilterComposer
+    extends Composer<_$AppDb, $MaterialStatsTable> {
+  $$MaterialStatsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get materialId => $composableBuilder(
+    column: $table.materialId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get openCount => $composableBuilder(
+    column: $table.openCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MaterialStatsTableOrderingComposer
+    extends Composer<_$AppDb, $MaterialStatsTable> {
+  $$MaterialStatsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get materialId => $composableBuilder(
+    column: $table.materialId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get openCount => $composableBuilder(
+    column: $table.openCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MaterialStatsTableAnnotationComposer
+    extends Composer<_$AppDb, $MaterialStatsTable> {
+  $$MaterialStatsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get materialId => $composableBuilder(
+    column: $table.materialId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get openCount =>
+      $composableBuilder(column: $table.openCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$MaterialStatsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDb,
+          $MaterialStatsTable,
+          MaterialStat,
+          $$MaterialStatsTableFilterComposer,
+          $$MaterialStatsTableOrderingComposer,
+          $$MaterialStatsTableAnnotationComposer,
+          $$MaterialStatsTableCreateCompanionBuilder,
+          $$MaterialStatsTableUpdateCompanionBuilder,
+          (
+            MaterialStat,
+            BaseReferences<_$AppDb, $MaterialStatsTable, MaterialStat>,
+          ),
+          MaterialStat,
+          PrefetchHooks Function()
+        > {
+  $$MaterialStatsTableTableManager(_$AppDb db, $MaterialStatsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MaterialStatsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MaterialStatsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MaterialStatsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> materialId = const Value.absent(),
+                Value<int> openCount = const Value.absent(),
+                Value<DateTime> lastOpenedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MaterialStatsCompanion(
+                materialId: materialId,
+                openCount: openCount,
+                lastOpenedAt: lastOpenedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String materialId,
+                Value<int> openCount = const Value.absent(),
+                required DateTime lastOpenedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MaterialStatsCompanion.insert(
+                materialId: materialId,
+                openCount: openCount,
+                lastOpenedAt: lastOpenedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MaterialStatsTable, MaterialStat>(table),
+                  BaseReferences<_$AppDb, $MaterialStatsTable, MaterialStat>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MaterialStatsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDb,
+      $MaterialStatsTable,
+      MaterialStat,
+      $$MaterialStatsTableFilterComposer,
+      $$MaterialStatsTableOrderingComposer,
+      $$MaterialStatsTableAnnotationComposer,
+      $$MaterialStatsTableCreateCompanionBuilder,
+      $$MaterialStatsTableUpdateCompanionBuilder,
+      (
+        MaterialStat,
+        BaseReferences<_$AppDb, $MaterialStatsTable, MaterialStat>,
+      ),
+      MaterialStat,
+      PrefetchHooks Function()
+    >;
 
 class $AppDbManager {
   final _$AppDb _db;
@@ -908,4 +1362,6 @@ class $AppDbManager {
       $$RecordingsTableTableManager(_db, _db.recordings);
   $$DailyStateTableTableManager get dailyState =>
       $$DailyStateTableTableManager(_db, _db.dailyState);
+  $$MaterialStatsTableTableManager get materialStats =>
+      $$MaterialStatsTableTableManager(_db, _db.materialStats);
 }

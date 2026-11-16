@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import 'package:yanxu/data/db.dart';
 
@@ -65,5 +68,50 @@ void main() {
           [_dayKey(d), 1]);
     }
     expect(await db.streak(), 3);
+  });
+
+  test('recordOpen 累计点击次数并更新最近打开时间', () async {
+    await db.recordOpen('a');
+    await db.recordOpen('a');
+    await db.recordOpen('b');
+    final stats = await db.allMaterialStats();
+    expect(stats['a']!.openCount, 2);
+    expect(stats['b']!.openCount, 1);
+    // drift 的 DateTime 按秒存，同秒内无法比先后，只验证不早于
+    expect(stats['a']!.lastOpenedAt.isBefore(stats['b']!.lastOpenedAt),
+        isFalse);
+  });
+
+  test('v1 旧库升级到 v2：历史录音保留且路径改存文件名', () async {
+    // 用原生 sqlite3 造一个真正的 v1 库（绕过 drift 的建表/迁移）
+    final dir = Directory.systemTemp.createTempSync();
+    final dbFile = File('${dir.path}/migrate.db');
+    final raw = sqlite3.open(dbFile.path);
+    raw.execute(
+        'CREATE TABLE recordings (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'material_id TEXT NOT NULL, file_path TEXT NOT NULL, '
+        'created_at INTEGER NOT NULL, duration_sec INTEGER NOT NULL)');
+    raw.execute(
+        'CREATE TABLE daily_state (day INTEGER NOT NULL PRIMARY KEY, '
+        'done INTEGER NOT NULL DEFAULT 0)');
+    const oldAbsPath =
+        '/data/user/0/com.example.yanxu/app_flutter/rec_m1_123.m4a';
+    raw.execute(
+        'INSERT INTO recordings (material_id, file_path, created_at, duration_sec) '
+        "VALUES ('m1', '$oldAbsPath', 0, 30)");
+    raw.execute('PRAGMA user_version = 1');
+    raw.close();
+
+    // 用 v2 的 AppDb 打开同一文件 → 自动触发迁移
+    final v2 = AppDb(NativeDatabase(dbFile));
+    final rows = await v2.recordingsOf('m1');
+    expect(rows.length, 1, reason: '升级后历史录音记录必须还在');
+    expect(rows.first.filePath, 'rec_m1_123.m4a', reason: '绝对路径应改写为文件名');
+    final stats = await v2.allMaterialStats();
+    expect(stats, isEmpty, reason: 'material_stats 新表应已建好');
+    await v2.recordOpen('m1');
+    expect((await v2.allMaterialStats())['m1']!.openCount, 1);
+    await v2.close();
+    dir.deleteSync(recursive: true);
   });
 }

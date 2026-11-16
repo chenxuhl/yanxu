@@ -1,7 +1,7 @@
 name: yanxu
 description: 言序 - 每日跟读训练
 publish_to: "none"
-version: 0.1.7+7
+version: 0.1.8+8
 
 environment:
   sdk: ^3.14.0
@@ -25,6 +25,7 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   build_runner: ^2.4.14
   drift_dev: ^2.24.0
+  sqlite3: ^3.9.1 # 迁移测试：用原生 sqlite3 造旧版本 v1 库
 
 flutter:
   uses-material-design: true

@@ -25,12 +25,73 @@ class DailyState extends Table {
   Set<Column> get primaryKey => {day};
 }
 
-@DriftDatabase(tables: [Recordings, DailyState])
+/// 素材打开统计表（首页按点击频率排序用）。
+class MaterialStats extends Table {
+  TextColumn get materialId => text()();
+  IntColumn get openCount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastOpenedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {materialId};
+}
+
+@DriftDatabase(tables: [Recordings, DailyState, MaterialStats])
 class AppDb extends _$AppDb {
   AppDb([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            // v2 新增：素材点击统计表
+            await m.createTable(materialStats);
+            // v2 新增：录音路径改存文件名。旧版存绝对路径，升级后安装容器
+            // 路径可能变化（iOS 必变），绝对路径会让历史录音打不开；
+            // 播放时用文档目录重新拼回即可。
+            final rows = await select(recordings).get();
+            for (final r in rows) {
+              final name = p.basename(r.filePath);
+              if (name != r.filePath) {
+                await (update(recordings)
+                      ..where((rec) => rec.id.equals(r.id)))
+                    .write(
+                        RecordingsCompanion(filePath: Value(name)));
+              }
+            }
+          }
+        },
+      );
+
+  /// 记一次打开素材（点击进跟读页计一次）。
+  Future<void> recordOpen(String materialId) async {
+    final now = DateTime.now();
+    final exist = await (select(materialStats)
+          ..where((s) => s.materialId.equals(materialId)))
+        .getSingleOrNull();
+    if (exist == null) {
+      await into(materialStats).insert(MaterialStatsCompanion.insert(
+        materialId: materialId,
+        openCount: const Value(1),
+        lastOpenedAt: now,
+      ));
+    } else {
+      await (update(materialStats)
+            ..where((s) => s.materialId.equals(materialId)))
+          .write(MaterialStatsCompanion(
+        openCount: Value(exist.openCount + 1),
+        lastOpenedAt: Value(now),
+      ));
+    }
+  }
+
+  /// 全部素材的点击统计，首页排序用。
+  Future<Map<String, MaterialStat>> allMaterialStats() async {
+    final rows = await select(materialStats).get();
+    return {for (final r in rows) r.materialId: r};
+  }
 
   Future<void> addRecording(
       String materialId, String filePath, int durationSec) async {
