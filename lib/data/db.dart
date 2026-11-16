@@ -27,7 +27,7 @@ class DailyState extends Table {
 
 @DriftDatabase(tables: [Recordings, DailyState])
 class AppDb extends _$AppDb {
-  AppDb() : super(_open());
+  AppDb([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
   int get schemaVersion => 1;
@@ -50,7 +50,10 @@ class AppDb extends _$AppDb {
         .getSingleOrNull();
     if (exist == null) {
       await into(dailyState)
-          .insert(DailyStateCompanion.insert(day: Value(day)));
+          .insert(DailyStateCompanion.insert(day: Value(day), done: const Value(true)));
+    } else if (!exist.done) {
+      await (update(dailyState)..where((d) => d.day.equals(day)))
+          .write(const DailyStateCompanion(done: Value(true)));
     }
   }
 
@@ -74,15 +77,16 @@ class AppDb extends _$AppDb {
   int _key(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
   Future<List<Recording>> recordingsOf(String materialId) {
+    // ponytail: 按 id 倒序（autoIncrement 天然时序），createdAt 秒级精度在同秒录音时不可靠
     return (select(recordings)
           ..where((r) => r.materialId.equals(materialId))
-          ..orderBy([(r) => OrderingTerm.desc(r.createdAt)]))
+          ..orderBy([(r) => OrderingTerm.desc(r.id)]))
         .get();
   }
 
   Future<Recording?> lastRecording() {
     return (select(recordings)
-          ..orderBy([(r) => OrderingTerm.desc(r.createdAt)])
+          ..orderBy([(r) => OrderingTerm.desc(r.id)])
           ..limit(1))
         .getSingleOrNull();
   }

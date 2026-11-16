@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +12,7 @@ import 'package:record/record.dart';
 import '../data/materials.dart';
 import '../data/providers.dart';
 
-/// 滚速：像素/秒，10 档拉杆范围
+/// 滚速：像素/秒，拉杆 10 档范围
 const _minSpeed = 20.0;
 const _maxSpeed = 200.0;
 
@@ -23,11 +24,14 @@ class ReaderPage extends ConsumerStatefulWidget {
   ConsumerState<ReaderPage> createState() => _ReaderPageState();
 }
 
-class _ReaderPageState extends ConsumerState<ReaderPage> {
+class _ReaderPageState extends ConsumerState<ReaderPage>
+    with SingleTickerProviderStateMixin {
   final _scroll = ScrollController();
   final _recorder = AudioRecorder();
   final _player = AudioPlayer();
-  Timer? _ticker;
+  late final AnimationController _ticker =
+      AnimationController(vsync: this, duration: const Duration(seconds: 1))
+        ..addListener(_onTick);
   double _speed = 70;
   double _fontSize = 26;
   bool _recording = false;
@@ -36,14 +40,34 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
   Duration _accumulated = Duration.zero;
   DateTime? _pauseStart;
   String? _path;
+  bool _reachedEnd = false;
+  bool _userDragging = false;
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _ticker.dispose();
     _scroll.dispose();
     _recorder.dispose();
     _player.dispose();
     super.dispose();
+  }
+
+  /// 每帧回调：由 animation controller 驱动，帧间隔即真实耗时，均匀无跳变。
+  void _onTick() {
+    if (_paused || _userDragging || !_scroll.hasClients) return;
+    final elapsed = _ticker.lastElapsedDuration;
+    if (elapsed == null) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 0.5) {
+      if (!_reachedEnd) {
+        setState(() => _reachedEnd = true);
+      }
+      return; // 到底后停住，不回跳
+    }
+    final dt = elapsed.inMicroseconds / 1e6;
+    final target = math.min(pos.pixels + _speed * dt, pos.maxScrollExtent);
+    // forcePixels 每帧直设，vsync 对齐，无阶梯感
+    pos.forcePixels(target);
   }
 
   Future<void> _toggleRecord() async {
@@ -54,7 +78,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
       } else {
         _accumulated += DateTime.now().difference(_startAt!);
       }
-      _ticker?.cancel();
+      _ticker.stop();
       await _recorder.stop();
       setState(() => _recording = false);
       final sec = _accumulated.inSeconds;
@@ -70,7 +94,6 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
             .showSnackBar(const SnackBar(content: Text('不足 10 秒，未打卡')));
       }
     } else {
-      // 开始
       final dir = await getApplicationDocumentsDirectory();
       _path = p.join(dir.path,
           'rec_${widget.materialId}_${DateTime.now().millisecondsSinceEpoch}.m4a');
@@ -81,35 +104,28 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
         setState(() {
           _recording = true;
           _paused = false;
+          _reachedEnd = false;
         });
-        _startTicker();
+        _ticker.forward(from: 0);
+        _ticker.repeat();
       }
     }
-  }
-
-  void _startTicker() {
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!_paused && _scroll.hasClients) {
-        _scroll.position.jumpTo(
-            (_scroll.offset + _speed * 0.1).clamp(0.0, _scroll.position.maxScrollExtent));
-      }
-    });
   }
 
   Future<void> _togglePause() async {
     if (!_recording) return;
     if (_paused) {
-      // 继续：恢复录音 + 滚动
       await _recorder.start(const RecordConfig(), path: _path!);
       _accumulated += DateTime.now().difference(_pauseStart!);
       setState(() => _paused = false);
+      _ticker.forward(from: 0);
+      _ticker.repeat();
     } else {
-      // 暂停：停录音 + 停滚动（时长已累计）
       _accumulated += DateTime.now().difference(_startAt!);
       await _recorder.stop();
       _pauseStart = DateTime.now();
       setState(() => _paused = true);
+      _ticker.stop();
     }
   }
 
@@ -133,14 +149,14 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
           IconButton(
             icon: const Icon(Icons.text_decrease),
             tooltip: '减小字号',
-            onPressed: () => setState(() =>
-                _fontSize = (_fontSize - 2).clamp(16.0, 44.0)),
+            onPressed: () =>
+                setState(() => _fontSize = (_fontSize - 2).clamp(16.0, 44.0)),
           ),
           IconButton(
             icon: const Icon(Icons.text_increase),
             tooltip: '增大字号',
-            onPressed: () => setState(() =>
-                _fontSize = (_fontSize + 2).clamp(16.0, 44.0)),
+            onPressed: () =>
+                setState(() => _fontSize = (_fontSize + 2).clamp(16.0, 44.0)),
           ),
           IconButton(
             icon: const Icon(Icons.history),
@@ -155,12 +171,21 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
           final m = all.firstWhere((x) => x.id == widget.materialId);
           return Column(children: [
             Expanded(
-              child: SingleChildScrollView(
-                controller: _scroll,
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  m.annotated,
-                  style: TextStyle(fontSize: _fontSize, height: 2.0),
+              // 手动拖动时暂停自动滚，抬手 600ms 后恢复，避免打架
+              child: Listener(
+                onPointerDown: (_) => _userDragging = true,
+                onPointerUp: (_) =>
+                    Future.delayed(const Duration(milliseconds: 600), () {
+                  if (mounted) _userDragging = false;
+                }),
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  physics: const ClampingScrollPhysics(),
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    m.annotated,
+                    style: TextStyle(fontSize: _fontSize, height: 2.0),
+                  ),
                 ),
               ),
             ),
@@ -175,34 +200,69 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                     min: _minSpeed,
                     max: _maxSpeed,
                     divisions: 9,
-                    label: _speedLabel(),
-                    onChanged: (_) {},
-                    onChangeEnd: (v) => setState(() => _speed = v),
+                    label: '${_speed.round()}',
+                    onChanged: (v) => setState(() => _speed = v),
                   ),
                 ),
                 const Text('快'),
               ]),
             ),
-            // 控制条
+            // 状态提示
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                _reachedEnd
+                    ? '已读到底部'
+                    : _recording
+                        ? (_paused ? '已暂停' : '录音中 ${_accumulated.inSeconds}s')
+                        : '准备就绪',
+                style: TextStyle(
+                    fontSize: 13,
+                    color: _recording && !_paused
+                        ? Colors.red
+                        : Theme.of(context).hintColor),
+              ),
+            ),
+            if (_reachedEnd)
+              TextButton(
+                onPressed: () {
+                  _scroll.jumpTo(0);
+                  setState(() => _reachedEnd = false);
+                },
+                child: const Text('回到顶部'),
+              ),
+            // 控制条：录音大钮（红）+ 文字按钮（暂停/继续）
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconButton.filled(
-                    icon: Icon(_recording ? Icons.stop : Icons.mic),
-                    tooltip: _recording ? '结束' : '录音',
-                    onPressed: _toggleRecord,
+                  // 录音钮：唯一 filled 大圆钮，录音中红色
+                  GestureDetector(
+                    onLongPress: _recording ? _toggleRecord : null,
+                    child: CircleAvatar(
+                      radius: 30,
+                      backgroundColor: _recording ? Colors.red : null,
+                      child: IconButton(
+                        icon: Icon(_recording ? Icons.stop : Icons.mic,
+                            size: 30),
+                        color: _recording ? Colors.white : null,
+                        onPressed: _toggleRecord,
+                      ),
+                    ),
                   ),
-                  IconButton.filled(
-                    icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
-                    tooltip: _paused ? '继续' : '暂停',
+                  const SizedBox(width: 24),
+                  // 暂停/继续：文字按钮，样式与录音钮强区分
+                  TextButton.icon(
                     onPressed: _recording ? _togglePause : null,
+                    icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
+                    label: Text(_paused ? '继续' : '暂停'),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.volume_up),
-                    tooltip: '回放上一次',
+                  const SizedBox(width: 24),
+                  TextButton.icon(
                     onPressed: _path == null ? null : _playLast,
+                    icon: const Icon(Icons.volume_up),
+                    label: const Text('回放'),
                   ),
                 ],
               ),
@@ -212,6 +272,4 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
       ),
     );
   }
-
-  String _speedLabel() => '${_speed.round()}';
 }
