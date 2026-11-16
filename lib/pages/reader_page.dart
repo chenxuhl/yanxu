@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/materials.dart';
 import '../data/providers.dart';
@@ -40,7 +41,8 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
         ..addListener(_onTick);
   double _speed = 20;
   double _speedT = 0.25; // 拉杆位置 0~1（对数刻度）
-  double _fontSize = 26;
+  double _fontSize = 22; // 默认字号，可 A-/+ 调并持久化
+  static const _fontKey = 'reader_font_size';
   bool _recording = false;
   bool _paused = false;
   DateTime? _startAt;
@@ -57,6 +59,25 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
     _recorder.dispose();
     _player.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _restorePrefs();
+  }
+
+  Future<void> _restorePrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final size = prefs.getDouble(_fontKey);
+    if (size != null && mounted) setState(() => _fontSize = size);
+  }
+
+  Future<void> _bumpFontSize(double delta) async {
+    final next = (_fontSize + delta).clamp(16.0, 44.0);
+    setState(() => _fontSize = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_fontKey, next);
   }
 
   /// 每帧回调：由 animation controller 驱动，帧间隔即真实耗时，均匀无跳变。
@@ -156,14 +177,12 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
           IconButton(
             icon: const Icon(Icons.text_decrease),
             tooltip: '减小字号',
-            onPressed: () =>
-                setState(() => _fontSize = (_fontSize - 2).clamp(16.0, 44.0)),
+            onPressed: () => _bumpFontSize(-2),
           ),
           IconButton(
             icon: const Icon(Icons.text_increase),
             tooltip: '增大字号',
-            onPressed: () =>
-                setState(() => _fontSize = (_fontSize + 2).clamp(16.0, 44.0)),
+            onPressed: () => _bumpFontSize(2),
           ),
           IconButton(
             icon: const Icon(Icons.history),
