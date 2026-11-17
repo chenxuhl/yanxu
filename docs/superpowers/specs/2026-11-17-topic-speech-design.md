@@ -86,7 +86,7 @@ class SpeechAttempts extends Table {
 | 路由 | 页面 | 要点 |
 |---|---|---|
 | `/topics` | TopicsPage | 分类 chips 过滤 + 题目列表（题面、时限、已练次数）；今日推荐置顶卡 |
-| `/topic-session/:id` | TopicSessionPage | 题面 + hint + 倒计时 + 大录音钮（复用 reader 的按钮样式与暂停/继续逻辑）；停止或倒计时归零自动停 |
+| `/topic-session/:id` | TopicSessionPage | 题面 + hint + **构思提示卡**（切入角度 hint + 可点选结构模板：PREP 观点→理由→例子→重申 / 正反合 / 时间轴 / 面试题自动选 STAR；录音中缩为一行小字）+ 倒计时 + 大录音钮（复用 reader 的按钮样式与暂停/继续逻辑）；停止或倒计时归零自动停 |
 | `/topic-history/:topicId` | AttemptHistoryPage | 该题尝试列表：播放（复用 history_page 的播放模式）+ 转写文本 + 评审卡；transcript 空显示「补转写」 |
 | `/settings` | SettingsPage | 硅基流动 key 输入（obscured）+ 保存；首页与 topics 页 AppBar 齿轮入口 |
 

@@ -289,7 +289,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 - [ ] **Step 1: 实现**（构建机验证型 UI 任务，结构锁定如下）：
   - 录音复刻 reader_page 模式：`AudioRecorder`，`RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 44100, numChannels: 1, bitRate: 64000)`，路径 `docsDir/rec_topic_{topicId}_{ts}.m4a`；原生 pause/resume；`_accumulated` 累计时长
-  - 布局（Column）：题面 headline + hint（灰小字，可空不渲染）+ 倒计时大字（`剩余 = timeLimitSec - accumulated.inSeconds`，mm:ss）+ 状态文本 + 控制条（录音大钮 CircleAvatar 30 + 暂停/继续 TextButton，样式照 reader_page:312-330）
+  - 布局（Column）：题面 headline + hint（灰小字，可空不渲染）+ **构思提示卡**（可折叠；切入角度 = hint；结构模板 chips：`PREP`（观点→理由→例子→重申）/ `正反合`（正方→反方→平衡点）/ `时间轴`（过去→现在→未来）/ `STAR`（情境→任务→行动→结果，category=='面试模拟' 时默认选中）——点选后显示该模板四步提示行，录音开始后整卡缩成一行当前模板名小字）+ 倒计时大字（`剩余 = timeLimitSec - accumulated.inSeconds`，mm:ss）+ 状态文本 + 控制条（录音大钮 CircleAvatar 30 + 暂停/继续 TextButton，样式照 reader_page:312-330）
   - 停止分支：`accumulated < 30s` → 删音频文件 + SnackBar('不足 30 秒，未保存') 回 idle；≥30s → `addAttempt` 入库拿 id → 进入 pipeline：`transcribing`（SiliconFlowTranscript）→ `updateAttemptTranscript` → `reviewing`（SiliconFlowReview，参数 topic.title/category 与转写文本）→ `updateAttemptReview(jsonEncode ReviewResult)` → `done`；任一步抛异常 → `failed` + SnackBar + 「重试」按钮（attempt 已入库，重试只跑剩余阶段：transcript 已回填则跳过转写）
   - 倒计时归零：自动执行停止分支（等同手动停止，**不丢录音**）；`Timer.periodic(1s)` 驱动，pause 时停表
   - done 态渲染评审卡：四行「维度 x/10 + 点评」+ 「建议」列表 + 「查看历史」→ `/topic-history/{topicId}`
