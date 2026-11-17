@@ -1,0 +1,33 @@
+# LESSONS — 教训台账
+
+> 只追加不改历史；重复 3 次的教训提议升级为硬规则（写入 AGENTS.md/CLAUDE.md 或 rules 结构，条目状态改「已升级」）。项目暂无 AGENTS.md/CLAUDE.md 与 rules/ 结构，条目停在「提醒中」。
+
+### 2026-11-17｜本机无 Flutter SDK，构建/analyze/UI 验证只能在构建机做
+- 触发：改 db 层要跑 drift codegen 和测试，本机找不到 flutter/dart，找了一圈确认没装
+- 根因：Flutter SDK 只在构建机上，本机是纯编辑环境，但按惯性先试了 flutter 命令
+- 规矩：本机用纯 Dart harness（stub 掉 path_provider、换 riverpod import）跑 drift build_runner 与数据层测试，产物拷回仓库，绝不手写 db.g.dart
+- 状态：提醒中
+
+### 2026-11-17｜SDK/大文件下载先走 storage.flutter-io.cn 镜像
+- 触发：googleapis 直连下 Dart SDK 只有 ~100KB/s，600s 前台超时被迫转后台还没下完
+- 根因：默认用官方源，没先想国内镜像
+- 规矩：Dart/Flutter 相关下载直接用 storage.flutter-io.cn 等镜像源，别直连 googleapis
+- 状态：提醒中
+
+### 2026-11-17｜drift 迁移测试必须用原生 sqlite3 造旧库
+- 触发：迁移测试用 AppDb(NativeDatabase(空文件)) 造 v1 库，drift 对空库直接走 onCreate 建出 v2 全部表，测试里的 CREATE TABLE 撞车报「table already exists」
+- 根因：不知道 drift 对空文件的建库路径绕不开迁移分支，用 drift 自己造旧库是死路
+- 规矩：模拟旧版本库一律用 sqlite3 原生 API 手建表 + 设 PRAGMA user_version，再用新版 AppDb 打开触发 onUpgrade
+- 状态：提醒中
+
+### 2026-11-17｜drift 的 DateTime 按秒存
+- 触发：recordOpen 测试同秒两次写入，断言 lastOpenedAt isAfter 翻车（Expected true, Actual false）
+- 根因：drift 默认把 DateTime 存成秒级 epoch，同秒写入分不出先后
+- 规矩：比较 drift 时间戳先后用 isBefore == false 这类不敏感于秒内精度的断言，或插入时显式错开秒
+- 状态：提醒中
+
+### 2026-11-17｜发版脚本 release.py 用了 Windows 的 copy 命令
+- 触发：盘点发版流程时发现 tools/release.py:16 用 `copy`，构建机（Linux）上必挂
+- 根因：脚本按 Windows 环境写的，且该脚本还没在任何机器上真跑通过
+- 规矩：下次发版前先把 copy 改成 cp，并确认 pubspec 版本号已 bump
+- 状态：提醒中
