@@ -107,15 +107,15 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   /// 每帧回调：自算帧间隔（AnimationController.repeat 的 lastElapsedDuration 是累计值，不能当 dt 用）。
   DateTime? _lastSecShown; // 秒数显示节流
   void _onTick() {
-    if (_paused || _userDragging || !_scroll.hasClients) return;
+    // 录音中每秒刷新一次计时显示（先于暂停/拖动 return，暂停时停 ticker，此处不依赖滚动）
     final now = DateTime.now();
+    if (_recording && now.difference(_lastSecShown ?? now).inSeconds >= 1) {
+      _lastSecShown = now;
+      if (mounted) setState(() {});
+    }
+    if (_paused || _userDragging || !_scroll.hasClients) return;
     final dt = _lastFrame == null ? 1 / 60 : now.difference(_lastFrame!).inMicroseconds / 1e6;
     _lastFrame = now;
-    // 录音中每秒刷新一次计时显示
-    if (_recording && now.difference(_lastSecShown ?? _startAt!).inSeconds >= 1) {
-      _lastSecShown = now;
-      setState(() {});
-    }
     if (dt <= 0 || dt > 0.5) return; // 切后台回来不猛冲
     final pos = _scroll.position;
     if (pos.pixels >= pos.maxScrollExtent - 0.5) {
@@ -346,32 +346,63 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                 },
                 child: const Text('回到顶部'),
               ),
-            // 控制条：录音大圆钮 + 暂停（仅录音中显示）
+            // 控制条：未录音=居中录音钮；录音中=结束/暂停等大分居两侧，AnimatedSwitcher 丝滑过渡
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // 录音钮：唯一大圆钮，录音中红色
-                  CircleAvatar(
-                    radius: 34,
-                    backgroundColor: _recording ? Colors.red : null,
-                    child: IconButton(
-                      icon: Icon(_recording ? Icons.stop : Icons.mic, size: 34),
-                      color: _recording ? Colors.white : null,
-                      onPressed: _toggleRecord,
-                    ),
-                  ),
-                  // 录音中才出现暂停/继续，紧邻录音钮
-                  if (_recording) ...[
-                    const SizedBox(width: 32),
-                    TextButton.icon(
-                      onPressed: _togglePause,
-                      icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
-                      label: Text(_paused ? '继续' : '暂停'),
-                    ),
-                  ],
-                ],
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: ScaleTransition(scale: Tween(begin: 0.92, end: 1.0).animate(anim), child: child),
+                ),
+                child: _recording
+                    ? Row(
+                        key: const ValueKey('recording-bar'),
+                        children: [
+                          // 结束：左侧等大按钮
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.red,
+                                minimumSize: const Size.fromHeight(56),
+                              ),
+                              icon: const Icon(Icons.stop, size: 28),
+                              label: const Text('结束', style: TextStyle(fontSize: 17)),
+                              onPressed: _toggleRecord,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          // 暂停/继续：右侧等大按钮
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(56),
+                              ),
+                              icon: Icon(
+                                  _paused ? Icons.play_arrow : Icons.pause,
+                                  size: 28),
+                              label: Text(_paused ? '继续' : '暂停',
+                                  style: const TextStyle(fontSize: 17)),
+                              onPressed: _togglePause,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Center(
+                        key: const ValueKey('idle-bar'),
+                        child: CircleAvatar(
+                          radius: 36,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primaryContainer,
+                          child: IconButton(
+                            icon: const Icon(Icons.mic, size: 34),
+                            color: Theme.of(context).colorScheme.onPrimaryContainer,
+                            onPressed: _toggleRecord,
+                          ),
+                        ),
+                      ),
               ),
             ),
           ]);

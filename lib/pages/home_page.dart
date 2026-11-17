@@ -195,55 +195,63 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: Card(
         margin: const EdgeInsets.all(4),
         clipBehavior: Clip.antiAlias,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // 分类色条：与筛选 chip 同色呼应
-          Container(width: 4, color: accent),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Flexible(
-                        child: Text(m.title,
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.bold))),
-                    Icon(Icons.circle, size: 8, color: accent.withValues(alpha: 0.6)),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text(m.author,
-                      style: TextStyle(
-                          fontSize: 12, color: Theme.of(context).hintColor)),
-                  const SizedBox(height: 8),
-                  Text(clip,
-                      style: const TextStyle(fontSize: 13, height: 1.5),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
-                  // 角标行：点击次数 + 录音条数，让排序和产出可解释
-                  if (clicks > 0 || recs > 0) ...[
-                    const SizedBox(height: 6),
-                    Row(children: [
-                      if (clicks > 0) ...[
-                        Icon(Icons.menu_book, size: 12, color: accent),
-                        const SizedBox(width: 3),
-                        Text('读过 $clicks 次',
-                            style: TextStyle(fontSize: 11, color: accent)),
-                        const SizedBox(width: 8),
-                      ],
-                      if (recs > 0) ...[
-                        Icon(Icons.graphic_eq, size: 12, color: accent),
-                        const SizedBox(width: 3),
-                        Text('$recs 条录音',
-                            style: TextStyle(fontSize: 11, color: accent)),
-                      ],
-                    ]),
+        // IntrinsicHeight 让色条 stretch 拉满内容高（直接 stretch 在无界高度会 crash）
+        child: IntrinsicHeight(
+          child: Row(children: [
+            // 分类色条：与筛选 chip 同色呼应
+            Container(width: 4, color: accent),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                              child: Text(m.title,
+                                  style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold))),
+                          Icon(Icons.circle,
+                              size: 8, color: accent.withValues(alpha: 0.6)),
+                        ]),
+                    const SizedBox(height: 4),
+                    Text(m.author,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).hintColor)),
+                    const SizedBox(height: 8),
+                    Text(clip,
+                        style: const TextStyle(fontSize: 13, height: 1.5),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    // 角标行：点击次数 + 录音条数，让排序和产出可解释
+                    if (clicks > 0 || recs > 0) ...[
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        if (clicks > 0) ...[
+                          Icon(Icons.menu_book, size: 12, color: accent),
+                          const SizedBox(width: 3),
+                          Text('读过 $clicks 次',
+                              style: TextStyle(fontSize: 11, color: accent)),
+                          const SizedBox(width: 8),
+                        ],
+                        if (recs > 0) ...[
+                          Icon(Icons.graphic_eq, size: 12, color: accent),
+                          const SizedBox(width: 3),
+                          Text('$recs 条录音',
+                              style: TextStyle(fontSize: 11, color: accent)),
+                        ],
+                      ]),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       ),
     );
   }
