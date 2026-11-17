@@ -16,6 +16,19 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   String? _filter; // null = 全部
 
+  /// 分类主题色：chip 选中态与卡片色条共用，气质对齐内容
+  static const _categoryColors = <String, Color>{
+    '古文经典': Color(0xFF8D6E4C), // 赭石
+    '童话故事': Color(0xFFF2994A), // 蜜橘
+    '诗词歌赋': Color(0xFF2F8F83), // 青
+    '散文随笔': Color(0xFF6B8E4E), // 茶绿
+    '口播训练': Color(0xFF4A69BD), // 靛蓝
+  };
+  static const _defaultColor = Color(0xFF2E6E5B); // 与主种子色一致
+
+  Color _colorOf(String? category) =>
+      category == null ? _defaultColor : (_categoryColors[category] ?? _defaultColor);
+
   @override
   Widget build(BuildContext context) {
     final materials = ref.watch(materialsProvider);
@@ -41,9 +54,20 @@ class _HomePageState extends ConsumerState<HomePage> {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              // 今日推荐
+              // 今日推荐：分类色渐变底
               Card(
-                child: Padding(
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        _colorOf(pick.category).withValues(alpha: 0.16),
+                        _colorOf(pick.category).withValues(alpha: 0.04),
+                      ],
+                    ),
+                  ),
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,6 +91,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                           style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 12),
                       FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                            backgroundColor: _colorOf(pick.category)),
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('开始跟读'),
                         onPressed: () => context.push('/read/${pick.id}'),
@@ -120,11 +146,17 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Widget _chip(String label, String? value) {
     final selected = _filter == value;
+    final color = _colorOf(value);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilterChip(
         label: Text(label),
         selected: selected,
+        selectedColor: color.withValues(alpha: 0.18),
+        checkmarkColor: color,
+        labelStyle: TextStyle(
+            color: selected ? color : null, fontWeight: selected ? FontWeight.w600 : null),
+        showCheckmark: true,
         onSelected: (_) => setState(() => _filter = value),
       ),
     );
@@ -157,55 +189,61 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget _card(BuildContext context, Material2 m, int clicks, int recs) {
     final preview = m.body.replaceAll('\n', ' ');
     final clip = preview.length > 42 ? '${preview.substring(0, 42)}…' : preview;
+    final accent = _colorOf(m.category);
     return GestureDetector(
       onTap: () => context.push('/read/${m.id}'),
       child: Card(
         margin: const EdgeInsets.all(4),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(m.title,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text(m.author,
-                  style: TextStyle(
-                      fontSize: 12, color: Theme.of(context).hintColor)),
-              const SizedBox(height: 8),
-              Text(clip,
-                  style: const TextStyle(fontSize: 13, height: 1.5),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis),
-              // 角标行：点击次数 + 录音条数，让排序和产出可解释
-              if (clicks > 0 || recs > 0) ...[
-                const SizedBox(height: 6),
-                Row(children: [
-                  if (clicks > 0) ...[
-                    Icon(Icons.menu_book,
-                        size: 12, color: Theme.of(context).hintColor),
-                    const SizedBox(width: 3),
-                    Text('读过 $clicks 次',
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: Theme.of(context).hintColor)),
-                    const SizedBox(width: 8),
+        clipBehavior: Clip.antiAlias,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // 分类色条：与筛选 chip 同色呼应
+          Container(width: 4, color: accent),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Flexible(
+                        child: Text(m.title,
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold))),
+                    Icon(Icons.circle, size: 8, color: accent.withValues(alpha: 0.6)),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(m.author,
+                      style: TextStyle(
+                          fontSize: 12, color: Theme.of(context).hintColor)),
+                  const SizedBox(height: 8),
+                  Text(clip,
+                      style: const TextStyle(fontSize: 13, height: 1.5),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
+                  // 角标行：点击次数 + 录音条数，让排序和产出可解释
+                  if (clicks > 0 || recs > 0) ...[
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      if (clicks > 0) ...[
+                        Icon(Icons.menu_book, size: 12, color: accent),
+                        const SizedBox(width: 3),
+                        Text('读过 $clicks 次',
+                            style: TextStyle(fontSize: 11, color: accent)),
+                        const SizedBox(width: 8),
+                      ],
+                      if (recs > 0) ...[
+                        Icon(Icons.graphic_eq, size: 12, color: accent),
+                        const SizedBox(width: 3),
+                        Text('$recs 条录音',
+                            style: TextStyle(fontSize: 11, color: accent)),
+                      ],
+                    ]),
                   ],
-                  if (recs > 0) ...[
-                    Icon(Icons.graphic_eq,
-                        size: 12, color: Theme.of(context).hintColor),
-                    const SizedBox(width: 3),
-                    Text('$recs 条录音',
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: Theme.of(context).hintColor)),
-                  ],
-                ]),
-              ],
-            ],
+                ],
+              ),
+            ),
           ),
-        ),
+        ]),
       ),
     );
   }
