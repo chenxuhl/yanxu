@@ -27,6 +27,12 @@ final materialStatsProvider =
   return ref.watch(dbProvider).allMaterialStats();
 });
 
+/// 各素材录音条数（materialId → 条数），首页卡片角标用。
+final recordingCountsProvider =
+    FutureProvider<Map<String, int>>((ref) async {
+  return ref.watch(dbProvider).recordingCounts();
+});
+
 /// 首页「全部素材」排序：点击多的在前；次数相同最近打开的在前；
 /// 都没点过的保持素材原顺序（排在整个列表末尾段）。
 List<Material2> sortByClicks(

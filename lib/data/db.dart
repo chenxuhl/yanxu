@@ -152,8 +152,26 @@ class AppDb extends _$AppDb {
         .get();
   }
 
+  /// 各素材的录音条数，首页卡片角标用。
+  Future<Map<String, int>> recordingCounts() async {
+    final rows = await customSelect(
+      'SELECT material_id, COUNT(*) AS c FROM recordings GROUP BY material_id',
+      readsFrom: {recordings},
+    ).get();
+    return {for (final r in rows) r.read<String>('material_id'): r.read<int>('c')};
+  }
+
   Future<Recording?> lastRecording() {
     return (select(recordings)
+          ..orderBy([(r) => OrderingTerm.desc(r.id)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  /// 某素材最近一次录音。
+  Future<Recording?> lastRecordingOf(String materialId) {
+    return (select(recordings)
+          ..where((r) => r.materialId.equals(materialId))
           ..orderBy([(r) => OrderingTerm.desc(r.id)])
           ..limit(1))
         .getSingleOrNull();

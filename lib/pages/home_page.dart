@@ -35,6 +35,8 @@ class _HomePageState extends ConsumerState<HomePage> {
           final pick = dailyPick(all, DateTime.now());
           final clicks = ref.watch(materialStatsProvider).valueOrNull ??
               const <String, MaterialStat>{};
+          final recCounts = ref.watch(recordingCountsProvider).valueOrNull ??
+              const <String, int>{};
           final ordered = sortByClicks(all, clicks);
           return ListView(
             padding: const EdgeInsets.all(12),
@@ -102,7 +104,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 child: Text('全部素材',
                     style: Theme.of(context).textTheme.labelMedium),
               ),
-              _waterfall(context, _filtered(ordered), clicks),
+              _waterfall(context, _filtered(ordered), clicks, recCounts),
             ],
           );
         },
@@ -130,7 +132,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// 两列瀑布流：按奇偶分列，卡片高度随内容自然错落。
   Widget _waterfall(BuildContext context, List<Material2> all,
-      Map<String, MaterialStat> clicks) {
+      Map<String, MaterialStat> clicks, Map<String, int> recCounts) {
     final cols = [[], []];
     for (var i = 0; i < all.length; i++) {
       cols[i % 2].add(all[i]);
@@ -142,7 +144,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           Expanded(
             child: Column(
               children: [
-                for (final m in col) _card(context, m, clicks[m.id]?.openCount ?? 0)
+                for (final m in col)
+                  _card(context, m, clicks[m.id]?.openCount ?? 0,
+                      recCounts[m.id] ?? 0)
               ],
             ),
           ),
@@ -150,7 +154,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _card(BuildContext context, Material2 m, int clicks) {
+  Widget _card(BuildContext context, Material2 m, int clicks, int recs) {
     final preview = m.body.replaceAll('\n', ' ');
     final clip = preview.length > 42 ? '${preview.substring(0, 42)}…' : preview;
     return GestureDetector(
@@ -174,16 +178,29 @@ class _HomePageState extends ConsumerState<HomePage> {
                   style: const TextStyle(fontSize: 13, height: 1.5),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis),
-              // 点击次数角标：让「按点击排序」的顺序可解释
-              if (clicks > 0) ...[
+              // 角标行：点击次数 + 录音条数，让排序和产出可解释
+              if (clicks > 0 || recs > 0) ...[
                 const SizedBox(height: 6),
                 Row(children: [
-                  Icon(Icons.graphic_eq,
-                      size: 12, color: Theme.of(context).hintColor),
-                  const SizedBox(width: 3),
-                  Text('读过 $clicks 次',
-                      style: TextStyle(
-                          fontSize: 11, color: Theme.of(context).hintColor)),
+                  if (clicks > 0) ...[
+                    Icon(Icons.menu_book,
+                        size: 12, color: Theme.of(context).hintColor),
+                    const SizedBox(width: 3),
+                    Text('读过 $clicks 次',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).hintColor)),
+                    const SizedBox(width: 8),
+                  ],
+                  if (recs > 0) ...[
+                    Icon(Icons.graphic_eq,
+                        size: 12, color: Theme.of(context).hintColor),
+                    const SizedBox(width: 3),
+                    Text('$recs 条录音',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).hintColor)),
+                  ],
                 ]),
               ],
             ],

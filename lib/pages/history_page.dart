@@ -131,6 +131,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       if (await f.exists()) await f.delete();
                       await db.deleteRecording(r.id);
                       ref.invalidate(homeStatsProvider);
+                      ref.invalidate(recordingCountsProvider);
                       setState(() {});
                     },
                   ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/materials.dart';
 import '../data/providers.dart';
+import 'history_page.dart' show resolveRecordingPath;
 
 /// 滚速：按人的读速定义，单位「行/分钟」。字号变化时按行高等比缩放，读速恒定。
 /// 参考锚点：中文正常朗读 ~240字/分；一行约16字 → 正常 ≈ 15行/分。
@@ -61,6 +63,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   String? _path;
   bool _reachedEnd = false;
   bool _userDragging = false;
+  bool _playingLast = false;
   DateTime? _lastFrame;
 
   @override
@@ -76,6 +79,12 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   void initState() {
     super.initState();
     _restorePrefs();
+    // 回放自然结束时复位按钮状态
+    _player.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed && mounted) {
+        setState(() => _playingLast = false);
+      }
+    });
     // 点击计数：进入跟读页记一次，首页「全部素材」按此频率排序
     ref
         .read(dbProvider)
@@ -159,6 +168,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
             .read(dbProvider)
             .addRecording(widget.materialId, p.basename(_path!), sec);
         ref.invalidate(homeStatsProvider);
+        ref.invalidate(recordingCountsProvider);
         if (mounted) {
           ScaffoldMessenger.of(context)
               .showSnackBar(const SnackBar(content: Text('已保存，打卡 +1')));
@@ -218,13 +228,39 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
     }
   }
 
-  Future<void> _playLast() async {
-    if (_path == null) return;
+  /// 回放：查库取本素材最近一次录音（不依赖本次会话）。
+  Future<void> _togglePlayLast() async {
+    if (_playingLast) {
+      await _player.stop();
+      if (mounted) setState(() => _playingLast = false);
+      return;
+    }
+    if (_recording) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('录音中，先结束录音再回放')));
+      }
+      return;
+    }
+    final last = await ref.read(dbProvider).lastRecordingOf(widget.materialId);
+    if (last == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('还没有这篇的录音')));
+      }
+      return;
+    }
+    setState(() => _playingLast = true);
     try {
-      await _player.setFilePath(_path!);
+      final path = await resolveRecordingPath(last.filePath);
+      if (!await File(path).exists()) {
+        throw Exception('文件不存在');
+      }
+      await _player.setFilePath(path);
       await _player.play();
     } catch (e) {
       if (mounted) {
+        setState(() => _playingLast = false);
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('回放失败：$e')));
       }
@@ -361,13 +397,19 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                 },
                 child: const Text('回到顶部'),
               ),
-            // 控制条：录音大钮（红）+ 文字按钮（暂停/继续）
+            // 控制条：暂停（左）· 录音大圆钮（中）· 回放（右）
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  // 录音钮：唯一 filled 大圆钮，录音中红色
+                  // 暂停/继续
+                  TextButton.icon(
+                    onPressed: _recording ? _togglePause : null,
+                    icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
+                    label: Text(_paused ? '继续' : '暂停'),
+                  ),
+                  // 录音钮：唯一大圆钮，录音中红色
                   GestureDetector(
                     onLongPress: _recording ? _toggleRecord : null,
                     child: CircleAvatar(
@@ -381,18 +423,11 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 24),
-                  // 暂停/继续：文字按钮，样式与录音钮强区分
+                  // 回放：播放本素材最近一次录音（从库里查，不依赖本次会话）
                   TextButton.icon(
-                    onPressed: _recording ? _togglePause : null,
-                    icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
-                    label: Text(_paused ? '继续' : '暂停'),
-                  ),
-                  const SizedBox(width: 24),
-                  TextButton.icon(
-                    onPressed: _path == null ? null : _playLast,
-                    icon: const Icon(Icons.volume_up),
-                    label: const Text('回放'),
+                    onPressed: _togglePlayLast,
+                    icon: Icon(_playingLast ? Icons.stop : Icons.volume_up),
+                    label: Text(_playingLast ? '停止' : '回放'),
                   ),
                 ],
               ),
