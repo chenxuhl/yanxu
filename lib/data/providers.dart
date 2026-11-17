@@ -9,6 +9,9 @@ final dbProvider = Provider<AppDb>((ref) {
   return db;
 });
 
+/// 时钟注入点：生产=系统墙钟；测试=可控假钟（验证录音秒数前进）。
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// 打卡与录音的快照，首页用。
 class HomeStats {
   final int streak;

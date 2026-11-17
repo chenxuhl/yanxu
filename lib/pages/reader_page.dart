@@ -126,6 +126,8 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
     _lastFrame = now;
     if (dt <= 0 || dt > 0.5) return; // 切后台回来不猛冲
     final pos = _scroll.position;
+    // 内容不足一屏（maxScrollExtent==0）时谈不上「到底」，否则每帧误置 _reachedEnd
+    if (pos.maxScrollExtent <= 0) return;
     if (pos.pixels >= pos.maxScrollExtent - 0.5) {
       if (!_reachedEnd) setState(() => _reachedEnd = true);
       return;
@@ -181,7 +183,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       final title =
           ms == null ? widget.materialId : materialById(ms, widget.materialId).title;
       final session = RecordingSession(
-          clock: DateTime.now,
+          clock: ref.read(clockProvider),
           path: p.join(dir.path, recordingFileName(title, DateTime.now())));
       bool started;
       try {
@@ -328,12 +330,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                _reachedEnd
-                    ? '已读到底部'
-                    : recording
-                        ? (paused
-                            ? '已暂停 ${session!.elapsed().inSeconds}s'
-                            : '录音中 ${session!.elapsed().inSeconds}s')
+                // 录音状态优先于到底提示（短篇素材 maxScrollExtent==0 曾把时长挤掉）
+                recording
+                    ? (paused
+                        ? '已暂停 ${session!.elapsed().inSeconds}s'
+                        : '录音中 ${session!.elapsed().inSeconds}s')
+                    : _reachedEnd
+                        ? '已读到底部'
                         : '准备就绪',
                 style: TextStyle(
                     fontSize: 13,
