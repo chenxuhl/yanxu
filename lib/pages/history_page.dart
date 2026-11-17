@@ -126,8 +126,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         await _player.stop();
                         setState(() => _playingId = null);
                       }
-                      // 删库 + 删文件
-                      final f = File(r.filePath);
+                      // 删库 + 删文件（库里存文件名，必须 resolve 回绝对路径）
+                      final f = File(await resolveRecordingPath(r.filePath));
                       if (await f.exists()) await f.delete();
                       await db.deleteRecording(r.id);
                       ref.invalidate(homeStatsProvider);

@@ -108,11 +108,17 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   double get _linesPerMin => linesPerMinOfSlider(_speedT);
 
   /// 每帧回调：自算帧间隔（AnimationController.repeat 的 lastElapsedDuration 是累计值，不能当 dt 用）。
+  DateTime? _lastSecShown; // 秒数显示节流
   void _onTick() {
     if (_paused || _userDragging || !_scroll.hasClients) return;
     final now = DateTime.now();
     final dt = _lastFrame == null ? 1 / 60 : now.difference(_lastFrame!).inMicroseconds / 1e6;
     _lastFrame = now;
+    // 录音中每秒刷新一次计时显示
+    if (_recording && now.difference(_lastSecShown ?? _startAt!).inSeconds >= 1) {
+      _lastSecShown = now;
+      setState(() {});
+    }
     if (dt <= 0 || dt > 0.5) return; // 切后台回来不猛冲
     final pos = _scroll.position;
     if (pos.pixels >= pos.maxScrollExtent - 0.5) {
@@ -228,7 +234,35 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   @override
   Widget build(BuildContext context) {
     final materials = ref.watch(materialsProvider);
-    return Scaffold(
+    return PopScope(
+      canPop: !_recording,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        // 录音中返回：确认后再走，防止误触丢录音
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('正在录音'),
+            content: const Text('离开页面将丢弃本次录音，确定吗？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('继续录音'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('丢弃并离开'),
+              ),
+            ],
+          ),
+        );
+        if (ok == true && mounted) {
+          await _recorder.stop();
+          _ticker.stop();
+          if (context.mounted) Navigator.pop(context);
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(materials.valueOrNull
                 ?.firstWhere((m) => m.id == widget.materialId)
@@ -308,7 +342,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                 _reachedEnd
                     ? '已读到底部'
                     : _recording
-                        ? (_paused ? '已暂停' : '录音中 ${_accumulated.inSeconds}s')
+                        ? (_paused
+                            ? '已暂停 ${_accumulated.inSeconds}s'
+                            : '录音中 ${_accumulated.inSeconds + DateTime.now().difference(_startAt!).inSeconds}s')
                         : '准备就绪',
                 style: TextStyle(
                     fontSize: 13,
@@ -363,6 +399,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
             ),
           ]);
         },
+      ),
       ),
     );
   }
