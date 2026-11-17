@@ -177,8 +177,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             child: Column(
               children: [
                 for (final m in col)
-                  _card(context, m, clicks[m.id]?.openCount ?? 0,
-                      recCounts[m.id] ?? 0)
+                  _card(context, m, recCounts[m.id] ?? 0)
               ],
             ),
           ),
@@ -186,7 +185,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _card(BuildContext context, Material2 m, int clicks, int recs) {
+  Widget _card(BuildContext context, Material2 m, int recs) {
     final preview = m.body.replaceAll('\n', ' ');
     final clip = preview.length > 42 ? '${preview.substring(0, 42)}…' : preview;
     final accent = _colorOf(m.category);
@@ -227,23 +226,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                         style: const TextStyle(fontSize: 13, height: 1.5),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis),
-                    // 角标行：点击次数 + 录音条数，让排序和产出可解释
-                    if (clicks > 0 || recs > 0) ...[
+                    // 角标：只显示录音条数
+                    if (recs > 0) ...[
                       const SizedBox(height: 6),
                       Row(children: [
-                        if (clicks > 0) ...[
-                          Icon(Icons.menu_book, size: 12, color: accent),
-                          const SizedBox(width: 3),
-                          Text('读过 $clicks 次',
-                              style: TextStyle(fontSize: 11, color: accent)),
-                          const SizedBox(width: 8),
-                        ],
-                        if (recs > 0) ...[
-                          Icon(Icons.graphic_eq, size: 12, color: accent),
-                          const SizedBox(width: 3),
-                          Text('$recs 条录音',
-                              style: TextStyle(fontSize: 11, color: accent)),
-                        ],
+                        Icon(Icons.graphic_eq, size: 12, color: accent),
+                        const SizedBox(width: 3),
+                        Text('$recs 条录音',
+                            style: TextStyle(fontSize: 11, color: accent)),
                       ]),
                     ],
                   ],

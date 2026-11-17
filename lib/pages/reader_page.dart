@@ -107,14 +107,17 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   double get _linesPerMin => linesPerMinOfSlider(_speedT);
 
   /// 每帧回调：帧间隔自算（AnimationController.repeat 的 lastElapsedDuration 是累计值）。
+  int _shownSec = -1; // 已显示的秒数，变化才 setState（修复：时间戳比较永假导致计时不跳）
   void _onTick() {
     final now = DateTime.now();
-    // 会话计时每秒刷新一次显示
+    // 会话计时：实际秒数变了才刷新
     final s = _session;
-    if (s != null && s.isActive &&
-        now.difference(_lastSecShown ?? now).inSeconds >= 1) {
-      _lastSecShown = now;
-      if (mounted) setState(() {});
+    if (s != null && s.isActive) {
+      final sec = s.elapsed().inSeconds;
+      if (sec != _shownSec) {
+        _shownSec = sec;
+        if (mounted) setState(() {});
+      }
     }
     if (s == null || s.isPaused || _userDragging || !_scroll.hasClients) return;
     final dt = _lastFrame == null
@@ -130,8 +133,6 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
     final pxPerSec = pxPerSecOf(_linesPerMin, _fontSize);
     pos.jumpTo(math.min(pos.pixels + pxPerSec * dt, pos.maxScrollExtent));
   }
-
-  DateTime? _lastSecShown;
 
   void _onDragStart() {
     _dragReleaseTimer?.cancel(); // 修复：取消未触发的清除，避免和手指打架
@@ -199,7 +200,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
         return;
       }
       _session = session;
-      _lastSecShown = null;
+      _shownSec = -1;
       setState(() => _reachedEnd = false);
       _ticker.forward(from: 0);
       _ticker.repeat();
@@ -365,50 +366,50 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                 child: recording
                     ? Row(
                         key: const ValueKey('recording-bar'),
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.red,
-                                minimumSize: const Size.fromHeight(56),
-                              ),
-                              icon: const Icon(Icons.stop, size: 28),
-                              label: const Text('结束',
-                                  style: TextStyle(fontSize: 17)),
-                              onPressed: _toggleRecord,
-                            ),
+                          // 结束：纯圆形钮，与录音钮同尺寸
+                          _circleBtn(
+                            context,
+                            icon: Icons.stop,
+                            label: '结束',
+                            background: Colors.red,
+                            foreground: Colors.white,
+                            onPressed: _toggleRecord,
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: FilledButton.tonalIcon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size.fromHeight(56),
-                              ),
-                              icon: Icon(
-                                  paused ? Icons.play_arrow : Icons.pause,
-                                  size: 28),
-                              label: Text(paused ? '继续' : '暂停',
-                                  style: const TextStyle(fontSize: 17)),
-                              onPressed: _togglePause,
-                            ),
+                          // 暂停/继续：纯圆形钮，同尺寸
+                          _circleBtn(
+                            context,
+                            icon: paused ? Icons.play_arrow : Icons.pause,
+                            label: paused ? '继续' : '暂停',
+                            background: Theme.of(context).colorScheme.secondaryContainer,
+                            foreground: Theme.of(context).colorScheme.onSecondaryContainer,
+                            onPressed: _togglePause,
                           ),
                         ],
                       )
                     : Center(
                         key: const ValueKey('idle-bar'),
-                        child: CircleAvatar(
-                          radius: 36,
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          child: IconButton(
-                            icon: const Icon(Icons.mic, size: 34),
-                            color: Theme.of(context)
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          CircleAvatar(
+                            radius: 36,
+                            backgroundColor: Theme.of(context)
                                 .colorScheme
-                                .onPrimaryContainer,
-                            onPressed: _toggleRecord,
+                                .primaryContainer,
+                            child: IconButton(
+                              icon: const Icon(Icons.mic, size: 34),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                              onPressed: _toggleRecord,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          Text('开始录音',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).hintColor)),
+                        ]),
                       ),
               ),
             ),
@@ -421,6 +422,33 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
 
   String _speedLabel() =>
       '${(_linesPerMin / normalLinesPerMin).toStringAsFixed(1)}x';
+
+  /// 圆形控制钮：与录音钮同尺寸（radius 36），下方 12px 小字标签。
+  Widget _circleBtn(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color background,
+    required Color foreground,
+    required VoidCallback onPressed,
+  }) {
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      CircleAvatar(
+        radius: 36,
+        backgroundColor: background,
+        child: IconButton(
+          icon: Icon(icon, size: 34),
+          color: foreground,
+          onPressed: onPressed,
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(label,
+          style: TextStyle(
+              fontSize: 12,
+              color: label == '结束' ? Colors.red : Theme.of(context).hintColor)),
+    ]);
+  }
 
   Future<void> _saveSpeed(double t) async {
     final prefs = await SharedPreferences.getInstance();
