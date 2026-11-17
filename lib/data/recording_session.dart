@@ -33,7 +33,7 @@ class RecordingSession {
           ? _now().difference(_segStart!)
           : Duration.zero;
 
-  /// 开始录音。返回 false = 权限被拒（调用方提示）。
+  /// 开始录音。false = 权限被拒（调用方提示）；异常向上抛（调用方 catch 提示）。
   Future<bool> start() async {
     if (!await _recorder.hasPermission()) return false;
     await _recorder.start(
@@ -65,7 +65,7 @@ class RecordingSession {
     _paused = false;
   }
 
-  /// 结束并落盘。返回（时长, 是否成功停止）。
+  /// 结束并落盘。ok=false 表示 recorder.stop 失败——文件不完整应丢弃。
   Future<(Duration, bool)> stop() async {
     if (!_active) return (Duration.zero, false);
     if (!_paused && _segStart != null) {
@@ -77,7 +77,14 @@ class RecordingSession {
       await _recorder.stop();
       return (_accumulated, true);
     } catch (_) {
-      return (_accumulated, false); // stop 失败也返回已计时长
+      // stop 失败：文件可能不完整，删掉防泄漏
+      final f = File(_path);
+      if (await f.exists()) {
+        try {
+          await f.delete();
+        } catch (_) {}
+      }
+      return (_accumulated, false);
     }
   }
 

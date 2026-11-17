@@ -46,3 +46,11 @@ Material2 dailyPick(List<Material2> all, DateTime now) {
   final day = now.year * 10000 + now.month * 100 + now.day;
   return all[day % all.length];
 }
+
+/// 找不到素材时的兜底显示模型（坏路由参数/素材被删）——全 app 唯一实现。
+Material2 fallbackMaterial(String id) => Material2(
+    id: id, title: id, author: '', body: '', annotated: '', sentences: const []);
+
+/// 按 id 找素材，找不到返回兜底（永不抛 StateError）。
+Material2 materialById(List<Material2> all, String id) =>
+    all.firstWhere((m) => m.id == id, orElse: () => fallbackMaterial(id));

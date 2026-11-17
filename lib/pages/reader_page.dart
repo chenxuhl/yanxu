@@ -165,30 +165,37 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
               .showSnackBar(const SnackBar(content: Text('已保存，打卡 +1')));
         }
       } else if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('不足 10 秒，未打卡')));
+        // stop 失败（文件不完整已清理）与时长不足分开提示，不再误报
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(ok ? '不足 10 秒，未打卡' : '录音保存失败，请重试')));
       }
+      // 会话用完即弃：release 平台录音器，防每次录音泄漏一个
+      await s.dispose();
+      if (s == _session) _session = null;
+      if (mounted) setState(() {});
     } else {
       // 开始
       final dir = await getApplicationDocumentsDirectory();
-      final title = ref.read(materialsProvider).valueOrNull
-              ?.firstWhere((x) => x.id == widget.materialId, orElse: () => _m(widget.materialId))
-              .title ??
-          widget.materialId;
+      final ms = ref.read(materialsProvider).valueOrNull;
+      final title =
+          ms == null ? widget.materialId : materialById(ms, widget.materialId).title;
       final session = RecordingSession(
           clock: DateTime.now,
           path: p.join(dir.path, recordingFileName(title, DateTime.now())));
-      final started = await session.start();
+      bool started;
+      try {
+        started = await session.start();
+      } catch (_) {
+        started = false;
+      }
       if (!mounted) {
-        await session.discard();
+        await session.dispose();
         return;
       }
       if (!started) {
         await session.dispose();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('未授予录音权限，请在系统设置中开启')));
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('无法开始录音：请检查麦克风权限')));
         return;
       }
       _session = session;
@@ -199,9 +206,6 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       _lastFrame = null;
     }
   }
-
-  Material2 _m(String id) => Material2(
-      id: id, title: id, author: '', body: '', annotated: '', sentences: const []);
 
   Future<void> _togglePause() async {
     final s = _session;
@@ -252,10 +256,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       },
       child: Scaffold(
       appBar: AppBar(
-        title: Text(materials.valueOrNull
-                ?.firstWhere((m) => m.id == widget.materialId, orElse: () => _m(widget.materialId))
-                .title ??
-            widget.materialId),
+        title: Text(materials.valueOrNull == null
+            ? widget.materialId
+            : materialById(materials.valueOrNull!, widget.materialId).title),
         actions: [
           IconButton(
             icon: const Icon(Icons.text_decrease),
@@ -277,8 +280,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('加载失败: $e')),
         data: (all) {
-          final m = all.firstWhere((x) => x.id == widget.materialId,
-              orElse: () => _m(widget.materialId));
+          final m = materialById(all, widget.materialId);
           return Column(children: [
             Expanded(
               // 手动拖动时暂停自动滚（可取消 Timer，防竞态）

@@ -6,7 +6,8 @@ import '../data/paths.dart';
 import '../data/providers.dart';
 import '../data/recording_list.dart';
 
-/// 单素材录音历史。播放/分享/删除全部委托共享控制器，本页只是列表 UI 壳。
+/// 单素材录音历史。播放/分享/删除全部委托共享控制器，列表数据来自
+/// familyHistoryProvider——控制器删除后自动刷新。
 class HistoryPage extends ConsumerWidget {
   final String materialId;
   const HistoryPage({super.key, required this.materialId});
@@ -15,70 +16,61 @@ class HistoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.watch(dbProvider);
     final playingId = ref.watch(recordingListProvider);
+    final rows = ref.watch(familyHistoryProvider(materialId)).valueOrNull ?? [];
     return Scaffold(
       appBar: AppBar(title: const Text('录音历史')),
-      body: FutureBuilder(
-        future: db.recordingsOf(materialId),
-        builder: (_, snap) {
-          final rows = snap.data ?? [];
-          if (rows.isEmpty) {
-            return const Center(child: Text('暂无录音'));
-          }
-          return ListView.builder(
-            itemCount: rows.length,
-            itemBuilder: (_, i) => _tile(
-                context, ref, db, rows[i], rows[i].id == playingId),
-          );
-        },
-      ),
+      body: rows.isEmpty
+          ? const Center(child: Text('暂无录音'))
+          : ListView.builder(
+              itemCount: rows.length,
+              itemBuilder: (_, i) => recordingRow(
+                  context, ref, db, rows[i], rows[i].id == playingId,
+                  title: fmtDateTime(rows[i].createdAt)),
+            ),
     );
   }
 }
 
-/// 两个列表页共用的行 UI（历史页与全部录音页外观一致）。
-Widget _tile(BuildContext context, WidgetRef ref, AppDb db, Recording r,
-    bool playing) {
+/// 两个列表页共用的行 UI 与操作（播放/分享/删除走控制器，错误统一提示）。
+/// [title] 默认为录音时间；全部录音页传素材名。
+Widget recordingRow(BuildContext context, WidgetRef ref, AppDb db, Recording r,
+    bool playing,
+    {String? title, Key? key}) {
   final controller = ref.read(recordingListProvider.notifier);
+  Future<void> guarded(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('$e'.replaceFirst('Exception: ', ''))));
+      }
+    }
+  }
+
   return ListTile(
+    key: key,
     leading: Icon(playing ? Icons.graphic_eq : Icons.play_circle_outline,
         color: playing ? Colors.red : null),
-    title: Text(fmtDateTime(r.createdAt), style: const TextStyle(fontSize: 14)),
-    subtitle:
-        Text('${r.durationSec} 秒${playing ? ' · 播放中' : ''}',
-            style: const TextStyle(fontSize: 12)),
+    title: Text(title ?? fmtDateTime(r.createdAt),
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+    subtitle: Text(
+        '${fmtDateTime(r.createdAt)} · ${r.durationSec} 秒${playing ? ' · 播放中' : ''}',
+        style: const TextStyle(fontSize: 12)),
     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(
         icon: Icon(playing ? Icons.stop : Icons.play_arrow),
-        onPressed: () async {
-          try {
-            await controller.togglePlay(r.id, r.filePath);
-          } catch (e) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
-            }
-          }
-        },
+        onPressed: () =>
+            guarded(() => controller.togglePlay(r.id, r.filePath)),
       ),
       IconButton(
         icon: const Icon(Icons.ios_share),
         tooltip: '导出/分享',
-        onPressed: () async {
-          try {
-            await controller.share(r.filePath);
-          } catch (e) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
-            }
-          }
-        },
+        onPressed: () => guarded(() => controller.share(r.filePath)),
       ),
       IconButton(
         icon: const Icon(Icons.delete_outline),
-        onPressed: () async {
-          await controller.delete(db, r);
-        },
+        onPressed: () => guarded(() => controller.delete(db, r)),
       ),
     ]),
   );

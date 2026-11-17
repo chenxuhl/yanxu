@@ -33,6 +33,18 @@ final recordingCountsProvider =
   return ref.watch(dbProvider).recordingCounts();
 });
 
+/// 单素材录音列表（历史页 watch；控制器删除后 invalidate 它刷新）。
+final familyHistoryProvider =
+    FutureProvider.family.autoDispose<List<Recording>, String>((ref, id) {
+  return ref.watch(dbProvider).recordingsOf(id);
+});
+
+/// 全部录音列表（全部录音页 watch）。
+final allRecordingsProvider =
+    FutureProvider.autoDispose<List<Recording>>((ref) {
+  return ref.watch(dbProvider).allRecordings();
+});
+
 /// 首页「全部素材」排序：点击多的在前；次数相同最近打开的在前；
 /// 都没点过的保持素材原顺序（排在整个列表末尾段）。
 List<Material2> sortByClicks(
