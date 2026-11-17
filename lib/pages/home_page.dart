@@ -6,11 +6,18 @@ import '../data/db.dart';
 import '../data/materials.dart';
 import '../data/providers.dart';
 
-class HomePage extends ConsumerWidget {
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends ConsumerState<HomePage> {
+  String? _filter; // null = 全部
+
+  @override
+  Widget build(BuildContext context) {
     final materials = ref.watch(materialsProvider);
     final stats = ref.watch(homeStatsProvider);
     return Scaffold(
@@ -78,15 +85,45 @@ class HomePage extends ConsumerWidget {
                       .push('/history/${stats.value!.last!.materialId}'),
                 ),
               const Divider(height: 8),
+              // 分类筛选
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _chip('全部', null),
+                    for (final c in _categoriesOf(all)) _chip(c, c),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text('全部素材',
                     style: Theme.of(context).textTheme.labelMedium),
               ),
-              _waterfall(context, ordered, clicks),
+              _waterfall(context, _filtered(ordered), clicks),
             ],
           );
         },
+      ),
+    );
+  }
+
+  List<String> _categoriesOf(List<Material2> all) =>
+      all.map((m) => m.category).where((c) => c.isNotEmpty).toSet().toList();
+
+  List<Material2> _filtered(List<Material2> ordered) =>
+      _filter == null ? ordered : ordered.where((m) => m.category == _filter).toList();
+
+  Widget _chip(String label, String? value) {
+    final selected = _filter == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: FilterChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => setState(() => _filter = value),
       ),
     );
   }

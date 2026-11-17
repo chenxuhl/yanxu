@@ -11,6 +11,7 @@ class Material2 {
   final String body;
   final String annotated;
   final List<String> sentences;
+  final String category;
 
   Material2({
     required this.id,
@@ -19,6 +20,7 @@ class Material2 {
     required this.body,
     required this.annotated,
     required this.sentences,
+    this.category = '',
   });
 }
 
@@ -34,6 +36,7 @@ final materialsProvider = FutureProvider<List<Material2>>((ref) async {
             body: m['body'] as String,
             annotated: m['annotated'] as String,
             sentences: (m['sentences'] as List).cast<String>(),
+            category: (m['category'] ?? '') as String,
           ))
       .toList();
 });

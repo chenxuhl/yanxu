@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""言序素材管线：assets_src/texts/*.txt -> assets/materials.json
+"""言序素材管线：assets_src/texts/<分类>/*.txt -> assets/materials.json
 
-txt 格式：
+目录名即分类。txt 格式：
   第1行：标题
   第2行：作者
   第3行（可选）：!pinyin 开头的行，列出需要标音的字词，如 "!pinyin 翼轸(yì zhěn) 睢(suī)"
@@ -81,6 +81,7 @@ def parse_txt(path: Path) -> dict | None:
         print(f"[skip] {path.name}: 正文为空")
         return None
     return {"id": path.stem, "title": title, "author": author, "body": body,
+            "category": path.parent.name,
             "annotated": annotate(body, manual_pinyin), "sentences": split_sentences(body)}
 
 
@@ -127,7 +128,7 @@ async def main(with_tts: bool):
         globals()["edge_tts"] = edge_tts
         OUT_AUDIO.mkdir(parents=True, exist_ok=True)
     materials = []
-    for path in sorted(SRC.glob("*.txt")):
+    for path in sorted(SRC.glob("*/*.txt")):  # 一级子目录 = 分类
         m = parse_txt(path)
         if m:
             materials.append(m)
