@@ -10,13 +10,16 @@ typedef Clock = DateTime Function();
 class RecordingSession {
   final AudioRecorder _recorder = AudioRecorder();
   final Clock _now;
-  final String _path;
+  String _path;
 
   RecordingSession({required Clock clock, required String path})
       : _now = clock,
         _path = path;
 
   String get path => _path;
+
+  /// 乐观 UI 用：录音器启动前先占位路径，文档目录解析完成后改正式路径。
+  void retargetPath(String newPath) => _path = newPath;
   bool _active = false;
   bool _paused = false;
   DateTime? _segStart; // 当前未入账片段的起点

@@ -177,16 +177,26 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       if (s == _session) _session = null;
       if (mounted) setState(() {});
     } else {
-      // 开始
-      final dir = await getApplicationDocumentsDirectory();
+      // 开始：乐观 UI——先切录音界面（点击即响应，不等平台通道往返），
+      // 录音器在后台启动；失败则回滚界面并提示
       final ms = ref.read(materialsProvider).valueOrNull;
       final title =
           ms == null ? widget.materialId : materialById(ms, widget.materialId).title;
       final session = RecordingSession(
           clock: ref.read(clockProvider),
-          path: p.join(dir.path, recordingFileName(title, DateTime.now())));
-      bool started;
+          path: p.join('recs', recordingFileName(title, DateTime.now())));
+      _session = session;
+      _shownSec = -1;
+      setState(() => _reachedEnd = false);
+      _ticker.forward(from: 0);
+      _ticker.repeat();
+      _lastFrame = null;
+
+      bool started = false;
       try {
+        // 文档目录解析 + 启动录音器（原为点击路径上的两次 await，感知卡顿来源）
+        final dir = await getApplicationDocumentsDirectory();
+        session.retargetPath(p.join(dir.path, p.basename(session.path)));
         started = await session.start();
       } catch (_) {
         started = false;
@@ -196,17 +206,14 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
         return;
       }
       if (!started) {
+        await session.discard();
         await session.dispose();
+        _session = null;
+        _ticker.stop();
+        setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('无法开始录音：请检查麦克风权限')));
-        return;
       }
-      _session = session;
-      _shownSec = -1;
-      setState(() => _reachedEnd = false);
-      _ticker.forward(from: 0);
-      _ticker.repeat();
-      _lastFrame = null;
     }
   }
 
@@ -294,9 +301,12 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                   controller: _scroll,
                   physics: const ClampingScrollPhysics(),
                   padding: const EdgeInsets.all(24),
-                  child: Text(
-                    m.annotated,
-                    style: TextStyle(fontSize: _fontSize, height: 2.0),
+                  // RepaintBoundary：计时 setState 不再触发全文重绘（录音中每秒一次）
+                  child: RepaintBoundary(
+                    child: Text(
+                      m.annotated,
+                      style: TextStyle(fontSize: _fontSize, height: 2.0),
+                    ),
                   ),
                 ),
               ),

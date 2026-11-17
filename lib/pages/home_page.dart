@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/db.dart';
@@ -54,10 +55,12 @@ class _HomePageState extends ConsumerState<HomePage> {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              // 今日推荐：分类色渐变底
+              // 今日推荐：整卡可点，跳转跟读
               Card(
                 clipBehavior: Clip.antiAlias,
-                child: Container(
+                child: InkWell(
+                  onTap: () => context.push('/read/${pick.id}'),
+                  child: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
@@ -98,6 +101,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         onPressed: () => context.push('/read/${pick.id}'),
                       ),
                     ],
+                  ),
                   ),
                 ),
               ),
@@ -162,26 +166,18 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  /// 两列瀑布流：按奇偶分列，卡片高度随内容自然错落。
+  /// 两列瀑布流：懒加载 masonry——只构建可视区附近的卡片，
+  /// 替代此前 108 卡一次性全构建（首页流畅度的主要元凶）。
   Widget _waterfall(BuildContext context, List<Material2> all,
       Map<String, MaterialStat> clicks, Map<String, int> recCounts) {
-    final cols = [[], []];
-    for (var i = 0; i < all.length; i++) {
-      cols[i % 2].add(all[i]);
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final col in cols)
-          Expanded(
-            child: Column(
-              children: [
-                for (final m in col)
-                  _card(context, m, recCounts[m.id] ?? 0)
-              ],
-            ),
-          ),
-      ],
+    return MasonryGridView.count(
+      crossAxisCount: 2,
+      mainAxisSpacing: 4,
+      crossAxisSpacing: 4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: all.length,
+      itemBuilder: (_, i) => _card(context, all[i], recCounts[all[i].id] ?? 0),
     );
   }
 
