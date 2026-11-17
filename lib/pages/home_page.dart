@@ -53,73 +53,98 @@ class _HomePageState extends ConsumerState<HomePage> {
               const <String, int>{};
           final ordered = sortByClicks(all, clicks);
           return ListView(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              // 今日推荐：整卡可点，跳转跟读
+              // 今日推荐：整卡可点，渐变底 + 右上角分类徽章
               Card(
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => context.push('/read/${pick.id}'),
                   child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        _colorOf(pick.category).withValues(alpha: 0.16),
-                        _colorOf(pick.category).withValues(alpha: 0.04),
-                      ],
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('今日推荐',
-                              style: Theme.of(context).textTheme.labelMedium),
-                          Row(children: [
-                            const Icon(Icons.local_fire_department,
-                                color: Colors.orange, size: 18),
-                            Text('${stats.value?.streak ?? 0} 天'),
-                          ]),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          _colorOf(pick.category).withValues(alpha: 0.18),
+                          _colorOf(pick.category).withValues(alpha: 0.04),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(pick.title,
-                          style: Theme.of(context).textTheme.headlineSmall),
-                      Text(pick.author,
-                          style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                            backgroundColor: _colorOf(pick.category)),
-                        icon: const Icon(Icons.play_arrow),
-                        label: const Text('开始跟读'),
-                        onPressed: () => context.push('/read/${pick.id}'),
-                      ),
-                    ],
-                  ),
+                    ),
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(children: [
+                              Icon(Icons.auto_awesome,
+                                  size: 15,
+                                  color: _colorOf(pick.category)),
+                              const SizedBox(width: 4),
+                              Text('今日推荐',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.copyWith(
+                                          color: _colorOf(pick.category),
+                                          fontWeight: FontWeight.w600)),
+                            ]),
+                            Row(children: [
+                              const Icon(Icons.local_fire_department,
+                                  color: Colors.deepOrange, size: 16),
+                              const SizedBox(width: 2),
+                              Text('${stats.value?.streak ?? 0} 天',
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600)),
+                            ]),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(pick.title,
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Row(children: [
+                          Text(pick.author,
+                              style: Theme.of(context).textTheme.bodySmall),
+                          const Spacer(),
+                          // 阅读引导：整卡可点，箭头即语义
+                          Icon(Icons.arrow_forward_rounded,
+                              size: 18, color: _colorOf(pick.category)),
+                        ]),
+                      ],
+                    ),
                   ),
                 ),
               ),
               if (stats.value?.last != null)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: const Icon(Icons.graphic_eq),
-                  title: const Text('上次录音', style: TextStyle(fontSize: 14)),
-                  subtitle: Text(_fmt(stats.value!.last!.createdAt),
-                      style: const TextStyle(fontSize: 12)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context
-                      .push('/history/${stats.value!.last!.materialId}'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Card(
+                    child: ListTile(
+                      dense: true,
+                      shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(16))),
+                      leading: const Icon(Icons.graphic_eq, size: 20),
+                      title: const Text('上次录音',
+                          style: TextStyle(fontSize: 14)),
+                      subtitle: Text(_fmt(stats.value!.last!.createdAt),
+                          style: const TextStyle(fontSize: 12)),
+                      trailing: const Icon(Icons.chevron_right, size: 20),
+                      onTap: () => context
+                          .push('/history/${stats.value!.last!.materialId}'),
+                    ),
+                  ),
                 ),
-              const Divider(height: 8),
+              const SizedBox(height: 12),
               // 分类筛选
               SizedBox(
-                height: 36,
+                height: 40,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   children: [
@@ -128,12 +153,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text('全部素材',
-                    style: Theme.of(context).textTheme.labelMedium),
-              ),
+              const SizedBox(height: 8),
               _waterfall(context, _filtered(ordered), clicks, recCounts),
             ],
           );
@@ -153,15 +173,21 @@ class _HomePageState extends ConsumerState<HomePage> {
     final color = _colorOf(value);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        label: Text(label),
-        selected: selected,
-        selectedColor: color.withValues(alpha: 0.18),
-        checkmarkColor: color,
-        labelStyle: TextStyle(
-            color: selected ? color : null, fontWeight: selected ? FontWeight.w600 : null),
-        showCheckmark: true,
-        onSelected: (_) => setState(() => _filter = value),
+      child: AnimatedScale(
+        scale: selected ? 1.05 : 1.0,
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        child: FilterChip(
+          label: Text(label),
+          selected: selected,
+          selectedColor: color.withValues(alpha: 0.15),
+          checkmarkColor: color,
+          labelStyle: TextStyle(
+              color: selected ? color : null,
+              fontWeight: selected ? FontWeight.w600 : null),
+          showCheckmark: true,
+          onSelected: (_) => setState(() => _filter = value),
+        ),
       ),
     );
   }
@@ -185,7 +211,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final preview = m.body.replaceAll('\n', ' ');
     final clip = preview.length > 42 ? '${preview.substring(0, 42)}…' : preview;
     final accent = _colorOf(m.category);
-    return GestureDetector(
+    return _PressableCard(
       onTap: () => context.push('/read/${m.id}'),
       child: Card(
         margin: const EdgeInsets.all(4),
@@ -201,36 +227,47 @@ class _HomePageState extends ConsumerState<HomePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                              child: Text(m.title,
-                                  style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold))),
-                          Icon(Icons.circle,
-                              size: 8, color: accent.withValues(alpha: 0.6)),
-                        ]),
-                    const SizedBox(height: 4),
+                    Text(m.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 3),
                     Text(m.author,
                         style: TextStyle(
                             fontSize: 12,
                             color: Theme.of(context).hintColor)),
                     const SizedBox(height: 8),
                     Text(clip,
-                        style: const TextStyle(fontSize: 13, height: 1.5),
+                        style: TextStyle(
+                            fontSize: 13,
+                            height: 1.5,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: 0.75)),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis),
-                    // 角标：只显示录音条数
+                    // 角标：录音条数胶囊
                     if (recs > 0) ...[
-                      const SizedBox(height: 6),
-                      Row(children: [
-                        Icon(Icons.graphic_eq, size: 12, color: accent),
-                        const SizedBox(width: 3),
-                        Text('$recs 条录音',
-                            style: TextStyle(fontSize: 11, color: accent)),
-                      ]),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.graphic_eq, size: 11, color: accent),
+                          const SizedBox(width: 3),
+                          Text('$recs 条录音',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: accent,
+                                  fontWeight: FontWeight.w600)),
+                        ]),
+                      ),
                     ],
                   ],
                 ),
@@ -244,4 +281,33 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   String _fmt(DateTime d) =>
       '${d.month}月${d.day}日 ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+}
+
+/// 按压缩放卡片：0.97 缩放 + 130ms 弹性，触摸即时反馈（丝滑感）。
+class _PressableCard extends StatefulWidget {
+  final VoidCallback onTap;
+  final Widget child;
+  const _PressableCard({required this.onTap, required this.child});
+
+  @override
+  State<_PressableCard> createState() => _PressableCardState();
+}
+
+class _PressableCardState extends State<_PressableCard> {
+  bool _down = false;
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _down = true),
+      onTapUp: (_) => setState(() => _down = false),
+      onTapCancel: () => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.97 : 1.0,
+        duration: const Duration(milliseconds: 130),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
 }
