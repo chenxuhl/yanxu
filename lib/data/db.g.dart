@@ -844,22 +844,20 @@ abstract class _$AppDb extends GeneratedDatabase {
   ];
 }
 
-typedef $$RecordingsTableCreateCompanionBuilder =
-    RecordingsCompanion Function({
-      Value<int> id,
-      required String materialId,
-      required String filePath,
-      required DateTime createdAt,
-      required int durationSec,
-    });
-typedef $$RecordingsTableUpdateCompanionBuilder =
-    RecordingsCompanion Function({
-      Value<int> id,
-      Value<String> materialId,
-      Value<String> filePath,
-      Value<DateTime> createdAt,
-      Value<int> durationSec,
-    });
+typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
+  Value<int> id,
+  required String materialId,
+  required String filePath,
+  required DateTime createdAt,
+  required int durationSec,
+});
+typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
+  Value<int> id,
+  Value<String> materialId,
+  Value<String> filePath,
+  Value<DateTime> createdAt,
+  Value<int> durationSec,
+});
 
 class $$RecordingsTableFilterComposer
     extends Composer<_$AppDb, $RecordingsTable> {
@@ -1045,10 +1043,14 @@ typedef $$RecordingsTableProcessedTableManager =
       Recording,
       PrefetchHooks Function()
     >;
-typedef $$DailyStateTableCreateCompanionBuilder =
-    DailyStateCompanion Function({Value<int> day, Value<bool> done});
-typedef $$DailyStateTableUpdateCompanionBuilder =
-    DailyStateCompanion Function({Value<int> day, Value<bool> done});
+typedef $$DailyStateTableCreateCompanionBuilder = DailyStateCompanion Function({
+  Value<int> day,
+  Value<bool> done,
+});
+typedef $$DailyStateTableUpdateCompanionBuilder = DailyStateCompanion Function({
+  Value<int> day,
+  Value<bool> done,
+});
 
 class $$DailyStateTableFilterComposer
     extends Composer<_$AppDb, $DailyStateTable> {
@@ -1135,16 +1137,14 @@ class $$DailyStateTableTableManager
               $$DailyStateTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$DailyStateTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> day = const Value.absent(),
-                Value<bool> done = const Value.absent(),
-              }) => DailyStateCompanion(day: day, done: done),
-          createCompanionCallback:
-              ({
-                Value<int> day = const Value.absent(),
-                Value<bool> done = const Value.absent(),
-              }) => DailyStateCompanion.insert(day: day, done: done),
+          updateCompanionCallback: ({
+            Value<int> day = const Value.absent(),
+            Value<bool> done = const Value.absent(),
+          }) => DailyStateCompanion(day: day, done: done),
+          createCompanionCallback: ({
+            Value<int> day = const Value.absent(),
+            Value<bool> done = const Value.absent(),
+          }) => DailyStateCompanion.insert(day: day, done: done),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (

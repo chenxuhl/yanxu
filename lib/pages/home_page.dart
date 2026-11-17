@@ -14,7 +14,13 @@ class HomePage extends ConsumerWidget {
     final materials = ref.watch(materialsProvider);
     final stats = ref.watch(homeStatsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('言序')),
+      appBar: AppBar(title: const Text('言序'), actions: [
+        IconButton(
+          icon: const Icon(Icons.library_music),
+          tooltip: '全部录音',
+          onPressed: () => context.push('/recordings'),
+        ),
+      ]),
       body: materials.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('素材加载失败: $e')),

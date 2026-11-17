@@ -4,6 +4,7 @@ import 'pages/home_page.dart';
 import 'pages/library_page.dart';
 import 'pages/reader_page.dart';
 import 'pages/history_page.dart';
+import 'pages/recordings_page.dart';
 
 final router = GoRouter(
   routes: [
@@ -17,5 +18,7 @@ final router = GoRouter(
       path: '/history/:id',
       builder: (_, s) => HistoryPage(materialId: s.pathParameters['id']!),
     ),
+    GoRoute(
+        path: '/recordings', builder: (_, __) => const RecordingsPage()),
   ],
 );

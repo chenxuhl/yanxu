@@ -68,4 +68,12 @@ void main() {
   test('最慢档 6行/分 = 0.4x 读速，慢速练习可用', () {
     expect(minLinesPerMin / normalLinesPerMin, closeTo(0.4, 0.01));
   });
+
+  test('录音文件名：标题安全化去非法字符', () {
+    String safe(String s) =>
+        s.replaceAll(RegExp(r'[\\/:*?"<>|\s]'), '_');
+    expect(safe('滕王阁序'), '滕王阁序');
+    expect(safe('a/b\\c*d?e'), 'a_b_c_d_e');
+    expect(safe('再别 康桥'), '再别_康桥');
+  });
 }

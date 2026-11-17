@@ -129,6 +129,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
     pos.jumpTo(target);
   }
 
+  /// 文件名安全化：去掉路径非法字符，限长防超文件系统上限。
+  String _safeFileName(String s) => s
+      .replaceAll(RegExp(r'[\\/:*?"<>|\s]'), '_')
+      .substring(0, s.length > 30 ? 30 : s.length);
+
+  String _two(int n) => n.toString().padLeft(2, '0');
+
   Future<void> _toggleRecord() async {
     if (_recording) {
       // 结束：未暂停则补上最后一段时长；已暂停的时长在 pause 时已累计
@@ -156,8 +163,14 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       }
     } else {
       final dir = await getApplicationDocumentsDirectory();
-      _path = p.join(dir.path,
-          'rec_${widget.materialId}_${DateTime.now().millisecondsSinceEpoch}.m4a');
+      // 文件名 = 素材标题 + 时间（如 滕王阁序_20261117_153012.m4a）
+      final m = ref.read(materialsProvider).valueOrNull
+          ?.firstWhere((x) => x.id == widget.materialId);
+      final title = _safeFileName(m?.title ?? widget.materialId);
+      final now = DateTime.now();
+      final stamp = '${now.year}${_two(now.month)}${_two(now.day)}_'
+          '${_two(now.hour)}${_two(now.minute)}${_two(now.second)}';
+      _path = p.join(dir.path, '${title}_$stamp.m4a');
       if (await _recorder.hasPermission()) {
         // 显式 AAC-LC + m4a 容器，避免默认编码器与容器不匹配导致文件不可播
         await _recorder.start(

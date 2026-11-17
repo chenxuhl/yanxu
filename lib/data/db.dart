@@ -145,6 +145,13 @@ class AppDb extends _$AppDb {
         .get();
   }
 
+  /// 全部录音（总列表页），最新在前。
+  Future<List<Recording>> allRecordings() {
+    return (select(recordings)
+          ..orderBy([(r) => OrderingTerm.desc(r.id)]))
+        .get();
+  }
+
   Future<Recording?> lastRecording() {
     return (select(recordings)
           ..orderBy([(r) => OrderingTerm.desc(r.id)])

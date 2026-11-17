@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../data/providers.dart';
 
@@ -67,6 +68,23 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     }
   }
 
+  /// 分享导出：系统分享面板，可存本地/发微信等。
+  Future<void> _share(String storedPath) async {
+    try {
+      final path = await resolveRecordingPath(storedPath);
+      if (!await File(path).exists()) {
+        throw Exception('文件不存在');
+      }
+      await Share.shareXFiles([XFile(path)],
+          subject: '言序跟读录音', text: '言序跟读录音');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('分享失败：$e')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final db = ref.watch(dbProvider);
@@ -95,6 +113,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   IconButton(
                     icon: Icon(playing ? Icons.stop : Icons.play_arrow),
                     onPressed: () => _togglePlay(r.id, r.filePath),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.ios_share),
+                    tooltip: '导出/分享',
+                    onPressed: () => _share(r.filePath),
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete_outline),
