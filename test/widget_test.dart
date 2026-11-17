@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:yanxu/data/materials.dart';
+import 'package:yanxu/data/recording_session.dart' show recordingFileName;
 import 'package:yanxu/pages/reader_page.dart'
     show
         linesPerMinOfSlider,
@@ -10,7 +11,8 @@ import 'package:yanxu/pages/reader_page.dart'
         pxPerSecOf,
         minLinesPerMin,
         maxLinesPerMin,
-        normalLinesPerMin;
+        normalLinesPerMin,
+        minRecordingSec;
 
 Material2 _m(String id) => Material2(
     id: id,
@@ -69,11 +71,15 @@ void main() {
     expect(minLinesPerMin / normalLinesPerMin, closeTo(0.4, 0.01));
   });
 
-  test('录音文件名：标题安全化去非法字符', () {
-    String safe(String s) =>
-        s.replaceAll(RegExp(r'[\\/:*?"<>|\s]'), '_');
-    expect(safe('滕王阁序'), '滕王阁序');
-    expect(safe('a/b\\c*d?e'), 'a_b_c_d_e');
-    expect(safe('再别 康桥'), '再别_康桥');
+  test('录音文件名：标题安全化（import 真实现，不再重复 regex）', () {
+    expect(
+        recordingFileName('滕王阁序', DateTime(2026, 11, 17, 15, 30, 12)),
+        '滕王阁序_20261117_153012.m4a');
+    expect(recordingFileName('再别 康桥', DateTime(2026, 1, 1)),
+        '再别_康桥_20260101_000000.m4a');
+  });
+
+  test('≥10 秒入库/打卡的产品规则常量', () {
+    expect(minRecordingSec, 10);
   });
 }

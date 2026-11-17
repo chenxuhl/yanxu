@@ -1,0 +1,111 @@
+import 'dart:io';
+
+import 'package:record/record.dart';
+
+/// 录音会话：深模块，拥有一次录音的全部状态。
+/// Interface：start/pause/resume/stop + elapsed()/path；时长公式唯一，三处消费不漂移。
+/// [Clock] 注入生产=DateTime.now，测试=假钟 → 「≥10s 入库」业务规则可测。
+typedef Clock = DateTime Function();
+
+class RecordingSession {
+  final AudioRecorder _recorder = AudioRecorder();
+  final Clock _now;
+  final String _path;
+
+  RecordingSession({required Clock clock, required String path})
+      : _now = clock,
+        _path = path;
+
+  String get path => _path;
+  bool _active = false;
+  bool _paused = false;
+  DateTime? _segStart; // 当前未入账片段的起点
+  Duration _accumulated = Duration.zero;
+
+  bool get isActive => _active;
+  bool get isPaused => _paused;
+
+  /// 唯一时长公式：已入账 + 未入账片段。
+  Duration elapsed() => _accumulated + _currentSeg();
+
+  Duration _currentSeg() =>
+      (_active && !_paused && _segStart != null)
+          ? _now().difference(_segStart!)
+          : Duration.zero;
+
+  /// 开始录音。返回 false = 权限被拒（调用方提示）。
+  Future<bool> start() async {
+    if (!await _recorder.hasPermission()) return false;
+    await _recorder.start(
+        const RecordConfig(
+            encoder: AudioEncoder.aacLc,
+            sampleRate: 44100,
+            numChannels: 1,
+            bitRate: 64000),
+        path: _path);
+    _active = true;
+    _paused = false;
+    _segStart = _now();
+    _accumulated = Duration.zero;
+    return true;
+  }
+
+  Future<void> pause() async {
+    if (!_active || _paused) return;
+    _accumulated += _now().difference(_segStart!);
+    _segStart = null;
+    await _recorder.pause();
+    _paused = true;
+  }
+
+  Future<void> resume() async {
+    if (!_active || !_paused) return;
+    await _recorder.resume();
+    _segStart = _now();
+    _paused = false;
+  }
+
+  /// 结束并落盘。返回（时长, 是否成功停止）。
+  Future<(Duration, bool)> stop() async {
+    if (!_active) return (Duration.zero, false);
+    if (!_paused && _segStart != null) {
+      _accumulated += _now().difference(_segStart!);
+    }
+    _segStart = null;
+    _active = false;
+    try {
+      await _recorder.stop();
+      return (_accumulated, true);
+    } catch (_) {
+      return (_accumulated, false); // stop 失败也返回已计时长
+    }
+  }
+
+  /// 丢弃会话并删除半成品文件（PopScope 离开路径）。
+  Future<void> discard() async {
+    if (_active) {
+      try {
+        await _recorder.stop();
+      } catch (_) {}
+    }
+    _active = false;
+    final f = File(_path);
+    if (await f.exists()) {
+      try {
+        await f.delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> dispose() => _recorder.dispose();
+}
+
+/// 录音文件名：素材标题 + 时间戳（如 滕王阁序_20261117_153012.m4a）。
+/// 公开纯函数，测试直接 import 不再重复实现。
+String recordingFileName(String title, DateTime at) {
+  final safe = title.replaceAll(RegExp(r'[\\/:*?"<>|\s]'), '_');
+  final t = safe.length > 30 ? safe.substring(0, 30) : safe;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t}_${at.year}${two(at.month)}${two(at.day)}'
+      '_${two(at.hour)}${two(at.minute)}${two(at.second)}.m4a';
+}
