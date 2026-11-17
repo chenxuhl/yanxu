@@ -168,15 +168,6 @@ class AppDb extends _$AppDb {
         .getSingleOrNull();
   }
 
-  /// 某素材最近一次录音。
-  Future<Recording?> lastRecordingOf(String materialId) {
-    return (select(recordings)
-          ..where((r) => r.materialId.equals(materialId))
-          ..orderBy([(r) => OrderingTerm.desc(r.id)])
-          ..limit(1))
-        .getSingleOrNull();
-  }
-
   Future<void> deleteRecording(int id) =>
       (delete(recordings)..where((r) => r.id.equals(id))).go();
 }
