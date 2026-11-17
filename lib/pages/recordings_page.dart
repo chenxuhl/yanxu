@@ -1,37 +1,193 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/db.dart';
 import '../data/materials.dart';
+import '../data/paths.dart';
 import '../data/providers.dart';
 import '../data/recording_list.dart';
 import 'history_page.dart' show recordingRow;
 
-/// 全部录音（跨素材总列表）。列表数据来自 allRecordingsProvider，
-/// 控制器删除后自动刷新；行 UI 复用 history 页的 recordingRow。
-class RecordingsPage extends ConsumerWidget {
+/// 全部录音（跨素材总列表）。支持多选批量操作：
+/// 长按进入多选 → 点选/全选 → 批量删除 / 批量导出。
+class RecordingsPage extends ConsumerStatefulWidget {
   const RecordingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RecordingsPage> createState() => _RecordingsPageState();
+}
+
+class _RecordingsPageState extends ConsumerState<RecordingsPage> {
+  bool _selectMode = false;
+  final Set<int> _selected = {};
+
+  void _exitSelect() => setState(() {
+        _selectMode = false;
+        _selected.clear();
+      });
+
+  Future<void> _batchDelete(AppDb db, List<Recording> rows) async {
+    final list = rows.where((r) => _selected.contains(r.id)).toList();
+    if (list.isEmpty) return;
+    // 确认弹窗
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('删除 ${list.length} 条录音'),
+        content: const Text('录音文件将一并删除，不可恢复。确定吗？'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('删除')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final (done, fail) =
+        await ref.read(recordingListProvider.notifier).deleteAll(db, list);
+    if (!mounted) return;
+    _exitSelect();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(fail > 0
+            ? '已删除 $done 条，$fail 条失败'
+            : '已删除 $done 条录音')));
+  }
+
+  Future<void> _batchShare(List<Recording> rows) async {
+    final list = rows.where((r) => _selected.contains(r.id)).toList();
+    if (list.isEmpty) return;
+    try {
+      final (done, fail) =
+          await ref.read(recordingListProvider.notifier).shareAll(list);
+      if (!mounted) return;
+      _exitSelect();
+      if (fail > 0) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$fail 个文件不存在，已跳过')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('导出失败：$e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final db = ref.watch(dbProvider);
     final playingId = ref.watch(recordingListProvider);
     final rows = ref.watch(allRecordingsProvider).valueOrNull ?? [];
     final titles = ref.watch(materialsProvider).valueOrNull;
+    final allSelected = _selected.isNotEmpty && _selected.length == rows.length;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('全部录音')),
+      appBar: AppBar(
+        title: Text(_selectMode
+            ? '已选 ${_selected.length} 项'
+            : '全部录音'),
+        leading: _selectMode
+            ? IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: _exitSelect,
+              )
+            : null,
+        actions: [
+          if (_selectMode) ...[
+            // 全选/取消全选
+            IconButton(
+              icon: Icon(allSelected
+                  ? Icons.deselect
+                  : Icons.select_all),
+              tooltip: allSelected ? '取消全选' : '全选',
+              onPressed: () => setState(() {
+                if (allSelected) {
+                  _selected.clear();
+                } else {
+                  _selected.addAll(rows.map((r) => r.id));
+                }
+              }),
+            ),
+          ],
+        ],
+      ),
       body: rows.isEmpty
           ? const Center(child: Text('还没有录音'))
           : ListView.builder(
               itemCount: rows.length,
               itemBuilder: (_, i) {
                 final r = rows[i];
+                final playing = r.id == playingId;
                 final title = titles == null
                     ? r.materialId
                     : materialById(titles, r.materialId).title;
-                return recordingRow(context, ref, db, r, r.id == playingId,
+                final row = recordingRow(context, ref, db, r, playing,
                     key: ValueKey(r.id), title: title);
+
+                if (!_selectMode) {
+                  // 普通模式：长按进入多选
+                  return GestureDetector(
+                    onLongPress: () =>
+                        setState(() {
+                          _selectMode = true;
+                          _selected.add(r.id);
+                        }),
+                    child: row,
+                  );
+                }
+                // 多选模式：点击切换勾选
+                return CheckboxListTile(
+                  value: _selected.contains(r.id),
+                  onChanged: (_) => setState(() {
+                    _selected.contains(r.id)
+                        ? _selected.remove(r.id)
+                        : _selected.add(r.id);
+                  }),
+                  secondary: Icon(
+                      playing ? Icons.graphic_eq : Icons.play_circle_outline,
+                      color: playing ? Colors.red : null),
+                  title: Text(title,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w500)),
+                  subtitle: Text(
+                      '${fmtDateTime(r.createdAt)} · ${r.durationSec} 秒',
+                      style: const TextStyle(fontSize: 12)),
+                  controlAffinity: ListTileControlAffinity.leading,
+                );
               },
             ),
+      // 批量操作栏（多选模式时出现）
+      bottomNavigationBar: _selectMode
+          ? SafeArea(
+              child: BottomAppBar(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    TextButton.icon(
+                      onPressed: _selected.isEmpty
+                          ? null
+                          : () => _batchShare(rows),
+                      icon: const Icon(Icons.ios_share),
+                      label: const Text('导出'),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                          foregroundColor: Colors.red),
+                      onPressed: _selected.isEmpty
+                          ? null
+                          : () => _batchDelete(db, rows),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('删除'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : null,
     );
   }
 }

@@ -42,4 +42,43 @@ void main() {
         await container.read(familyHistoryProvider('m1').future);
     expect(family.length, 1);
   });
+
+  test('批量删除：逐条删除并刷新列表，全部 provider 同步', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const tempDir = './.test_tmp';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => tempDir);
+
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [dbProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    await db.addRecording('m1', 'a.m4a', 30);
+    await db.addRecording('m1', 'b.m4a', 40);
+    await db.addRecording('m2', 'c.m4a', 50);
+
+    final rows = await container.read(allRecordingsProvider.future);
+    expect(rows.length, 3);
+
+    // 批量删 m1 的两条
+    final controller = container.read(recordingListProvider.notifier);
+    final batch = rows.where((r) => r.materialId == 'm1').toList();
+    final (ok, fail) = await controller.deleteAll(db, batch);
+    expect(ok, 2);
+    expect(fail, 0);
+
+    // 列表只剩 1 条，两个 family 同步
+    final after = await container.read(allRecordingsProvider.future);
+    expect(after.length, 1);
+    expect(after.first.materialId, 'm2');
+    expect(
+        (await container.read(familyHistoryProvider('m1').future)).length, 0);
+    expect(
+        (await container.read(familyHistoryProvider('m2').future)).length, 1);
+  });
 }

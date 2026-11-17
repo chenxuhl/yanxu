@@ -102,6 +102,69 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
     ref.invalidate(allRecordingsProvider);
     ref.invalidate(familyHistoryProvider(r.materialId));
   }
+
+  /// 批量删除：返回（成功数, 失败数）。逐条容错，一条失败不阻塞其余。
+  Future<(int, int)> deleteAll(AppDb db, List<Recording> list) async {
+    if (state != null) {
+      // 正在播放的行若在删除范围，先停
+      final playing = list.where((r) => r.id == state).toList();
+      if (playing.isNotEmpty) {
+        state = null;
+        await _player?.stop();
+      }
+    }
+    var ok = 0, fail = 0;
+    for (final r in list) {
+      try {
+        if (state == r.id) {
+          state = null;
+          await _player?.stop();
+        }
+        final f = File(await resolveRecordingPath(r.filePath));
+        if (await f.exists()) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+        await db.deleteRecording(r.id);
+        ok++;
+      } catch (_) {
+        fail++;
+      }
+    }
+    if (ok > 0) {
+      ref.invalidate(homeStatsProvider);
+      ref.invalidate(recordingCountsProvider);
+      ref.invalidate(allRecordingsProvider);
+      // family 逐素材失效
+      for (final id in list.map((r) => r.materialId).toSet()) {
+        ref.invalidate(familyHistoryProvider(id));
+      }
+    }
+    return (ok, fail);
+  }
+
+  /// 批量导出：一次分享面板带出全部文件。返回（成功数, 失败数）。
+  Future<(int, int)> shareAll(List<Recording> list) async {
+    final files = <XFile>[];
+    var fail = 0;
+    for (final r in list) {
+      try {
+        final path = await resolveRecordingPath(r.filePath);
+        if (await File(path).exists()) {
+          files.add(XFile(path));
+        } else {
+          fail++;
+        }
+      } catch (_) {
+        fail++;
+      }
+    }
+    if (files.isNotEmpty) {
+      await Share.shareXFiles(files, subject: '言序跟读录音（${files.length} 个）');
+    }
+    return (files.length, fail);
+  }
 }
 
 final recordingListProvider =
