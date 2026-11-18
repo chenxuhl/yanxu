@@ -21,7 +21,16 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
     final counts = ref.watch(attemptCountsProvider).valueOrNull ??
         const <String, int>{};
     return Scaffold(
-      appBar: AppBar(title: const Text('即兴话题')),
+      appBar: AppBar(
+        title: const Text('即兴话题'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.library_music_outlined),
+            tooltip: '挑战录音库',
+            onPressed: () => context.push('/attempts-library'),
+          ),
+        ],
+      ),
       body: topics.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('题库加载失败: $e')),

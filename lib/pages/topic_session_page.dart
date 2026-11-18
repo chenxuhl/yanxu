@@ -298,6 +298,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       const SizedBox(height: 8),
       if (!inRecording && _stage != _Stage.done && _stage != _Stage.failed)
         _buildHintCard(context, topic),
+      // idle 且练过：给历史录音入口（否则退出重进后录音「消失」）
+      if (_stage == _Stage.idle) _buildHistoryEntry(context, topic),
       // 录音中：构思卡缩为当前模板一行提示
       if (inRecording && _template != null)
         Padding(
@@ -393,6 +395,30 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           ),
         ),
     ]);
+  }
+
+  /// idle 态的历史入口：练过才显示，直达该话题的挑战历史页。
+  Widget _buildHistoryEntry(BuildContext context, Topic topic) {
+    final counts =
+        ref.watch(attemptCountsProvider).valueOrNull ?? const <String, int>{};
+    final n = counts[topic.id] ?? 0;
+    if (n == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+      child: Row(children: [
+        Icon(Icons.history, size: 14, color: Theme.of(context).hintColor),
+        const SizedBox(width: 4),
+        Text('已练 $n 次',
+            style: TextStyle(
+                fontSize: 12, color: Theme.of(context).hintColor)),
+        const Spacer(),
+        TextButton.icon(
+          icon: const Icon(Icons.play_circle_outline, size: 16),
+          label: const Text('历史录音', style: TextStyle(fontSize: 13)),
+          onPressed: () => context.push('/topic-history/${topic.id}'),
+        ),
+      ]),
+    );
   }
 
   /// 构思提示卡：切入角度 + 结构模板 chips。

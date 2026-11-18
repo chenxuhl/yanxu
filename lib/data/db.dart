@@ -233,6 +233,13 @@ class AppDb extends _$AppDb {
     }
     return counts;
   }
+
+  /// 全部即兴尝试（挑战录音库总览），最新在前。
+  Future<List<SpeechAttempt>> allAttempts() {
+    return (select(speechAttempts)
+          ..orderBy([(s) => OrderingTerm.desc(s.id)]))
+        .get();
+  }
 }
 
 LazyDatabase _open() {

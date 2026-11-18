@@ -68,6 +68,12 @@ final allRecordingsProvider =
   return ref.watch(dbProvider).allRecordings();
 });
 
+/// 全部即兴尝试（挑战录音库总览 watch）。
+final allAttemptsProvider =
+    FutureProvider.autoDispose<List<SpeechAttempt>>((ref) {
+  return ref.watch(dbProvider).allAttempts();
+});
+
 /// 首页「全部素材」排序：点击多的在前；次数相同最近打开的在前；
 /// 都没点过的保持素材原顺序（排在整个列表末尾段）。
 List<Material2> sortByClicks(

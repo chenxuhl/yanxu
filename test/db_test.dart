@@ -70,6 +70,15 @@ void main() {
     expect(await db.streak(), 3);
   });
 
+  test('allAttempts 全表倒序（录音库总览用）', () async {
+    await db.addAttempt('a', 'f1.m4a', 90);
+    await Future.delayed(const Duration(milliseconds: 50));
+    await db.addAttempt('b', 'f2.m4a', 90);
+    final rows = await db.allAttempts();
+    expect(rows.length, 2);
+    expect(rows.first.filePath, 'f2.m4a');
+  });
+
   test('recordOpen 累计点击次数并更新最近打开时间', () async {
     await db.recordOpen('a');
     await db.recordOpen('a');

@@ -3,8 +3,13 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'review_result.dart';
+
+export 'review_result.dart' show ReviewResult, parseReview;
+
 /// 硅基流动服务层：转写（SenseVoice，免费档）+ 评审（DeepSeek Flash）。
 /// key 从 SharedPreferences 读，禁止硬编码/打包进 APK。
+/// 评审结果/解析在 review_result.dart（纯 Dart，供统计层复用）。
 
 const kSiliconFlowTranscribeModel = 'FunAudioLLM/SenseVoiceSmall';
 const kSiliconFlowReviewModel = 'deepseek-ai/DeepSeek-V4.1-Flash';
@@ -12,70 +17,10 @@ const kTranscribeEndpoint = 'https://api.siliconflow.cn/v1/audio/transcriptions'
 const kChatEndpoint = 'https://api.siliconflow.cn/v1/chat/completions';
 const kKeyPref = 'siliconflow_api_key';
 
-/// 评审结果：四维分数 + 点评 + 建议。
-class ReviewResult {
-  final Map<String, int> scores;
-  final Map<String, String> comments;
-  final List<String> suggestions;
-
-  const ReviewResult({
-    required this.scores,
-    required this.comments,
-    required this.suggestions,
-  });
-}
-
 /// 读用户配置的 API key（未配置返回 null）。
 Future<String?> siliconflowKey() async {
   final prefs = await SharedPreferences.getInstance();
   return prefs.getString(kKeyPref);
-}
-
-/// 剥 ```json 围栏：LLM 常带 markdown fence，直接 jsonDecode 会炸。
-String _stripFence(String body) {
-  var s = body.trim();
-  if (s.startsWith('```')) {
-    // 去首行 fence 标记
-    final firstNl = s.indexOf('\n');
-    if (firstNl > 0) s = s.substring(firstNl + 1);
-    if (s.endsWith('```')) {
-      s = s.substring(0, s.length - 3);
-    }
-    s = s.trim();
-  }
-  return s;
-}
-
-/// 解析评审 JSON：缺三键之一抛 FormatException（宁可不展示也不展示残缺报告）。
-ReviewResult parseReview(String body) {
-  final data = jsonDecode(_stripFence(body));
-  if (data is! Map<String, dynamic>) {
-    throw const FormatException('评审输出顶层必须是 JSON 对象');
-  }
-  final scores = data['scores'];
-  final comments = data['comments'];
-  final suggestions = data['suggestions'];
-  if (scores is! Map<String, dynamic> ||
-      comments is! Map<String, dynamic> ||
-      suggestions is! List) {
-    throw const FormatException('评审输出缺 scores/comments/suggestions');
-  }
-  // 分值必须是 int：字符串 "8"/小数 7.5 一律拒收（宁缺不残），上层走重试
-  for (final v in scores.values) {
-    if (v is! int) {
-      throw const FormatException('分值必须是整数');
-    }
-  }
-  for (final v in comments.values) {
-    if (v is! String) {
-      throw const FormatException('点评必须是字符串');
-    }
-  }
-  return ReviewResult(
-    scores: {for (final e in scores.entries) e.key: e.value as int},
-    comments: {for (final e in comments.entries) e.key: e.value as String},
-    suggestions: [for (final s in suggestions) if (s is String) s],
-  );
 }
 
 /// 组装评审 prompt：面试类用面试官四维，其余用表达教练四维。
