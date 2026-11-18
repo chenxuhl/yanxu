@@ -11,48 +11,122 @@ void main() {
   runApp(const ProviderScope(child: YanxuApp()));
 }
 
-/// 言序暖纸墨主题 + 双 tab 骨架：跟读（首页）/ 即兴挑战（话题库）。
+/// 言序 · 纸墨设计系统（v2）
+/// 三层纸色 + 墨绿主色 + 衬线标题字 + 极简控件皮肤。
+/// 「丑」的来源逐一治理：默认字体没气质 / 层次扁平 / 控件浮于通用样式。
 class YanxuApp extends StatelessWidget {
   const YanxuApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF3D6B5C);
-    final scheme = ColorScheme.fromSeed(seedColor: seed);
-    final base = ThemeData(
+    const seed = Color(0xFF3D6B5C); // 松绿墨
+    const paper = Color(0xFFF7F4EE); // 纸面
+    final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
+      surface: paper,
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: paper,
+    );
+
+    final textTheme = ThemeData(brightness: Brightness.light).textTheme;
+    const serifFamily = 'serif'; // 系统衬线栈：安卓映射思源宋/丝黑宋，iOS 映射宋体
+    final theme = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
-      scaffoldBackgroundColor: const Color(0xFFFAF8F4), // 暖纸白
+      fontFamilyFallback: const ['serif'],
+      textTheme: textTheme.apply(
+        bodyColor: const Color(0xFF2E3328),
+        displayColor: const Color(0xFF2E3328),
+      ).copyWith(
+        // 标题级全衬线化——「言之有序」的书卷气从 typography 开始
+        displayLarge: textTheme.displayLarge?.copyWith(fontFamily: serifFamily),
+        displayMedium: textTheme.displayMedium?.copyWith(fontFamily: serifFamily),
+        displaySmall: textTheme.displaySmall?.copyWith(fontFamily: serifFamily),
+        headlineLarge:
+            textTheme.headlineLarge?.copyWith(fontFamily: serifFamily),
+        headlineMedium:
+            textTheme.headlineMedium?.copyWith(fontFamily: serifFamily),
+        headlineSmall:
+            textTheme.headlineSmall?.copyWith(fontFamily: serifFamily),
+        titleLarge: textTheme.titleLarge?.copyWith(fontFamily: serifFamily),
+        titleMedium: textTheme.titleMedium?.copyWith(fontFamily: serifFamily),
+      ),
+      scaffoldBackgroundColor: const Color(0xFFEFEAE0), // 桌面底衬：纸外灰襪
       appBarTheme: const AppBarTheme(
         centerTitle: true,
-        backgroundColor: Color(0xFFFAF8F4),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
+        foregroundColor: Color(0xFF304A3F),
       ),
-      cardTheme: const CardThemeData(
+      cardTheme: CardThemeData(
         elevation: 0,
-        color: Colors.white,
-        surfaceTintColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
+        color: paper,
+        surfaceTintColor: Colors.transparent,
+        margin: EdgeInsets.zero,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+          side: BorderSide(color: Color(0xFFE3DDCE), width: 1),
         ),
+      ),
+      chipTheme: const ChipThemeData(
+        side: BorderSide.none,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: seed,
+          foregroundColor: Colors.white,
+          shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14))),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: seed),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: paper,
+        indicatorColor: seed.withValues(alpha: 0.12),
+        surfaceTintColor: Colors.transparent,
+        height: 68,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 26,
+            color: selected ? seed : const Color(0xFF9A9689),
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 11.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+            color: selected ? seed : const Color(0xFF9A9689),
+          );
+        }),
       ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        backgroundColor: Color(0xFF304A3F),
+        contentTextStyle: TextStyle(color: Colors.white, fontSize: 14),
       ),
+      dividerTheme: const DividerThemeData(color: Color(0xFFE3DDCE)),
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       }),
     );
+
     return MaterialApp.router(
       title: '言序',
-      theme: base,
+      theme: theme,
       routerConfig: router,
     );
   }
 }
 
 /// 底部导航壳：跟读 / 即兴挑战 两个主 tab（('/')路由挂载，深链/二级页仍走 go_router）。
+/// 纸墨导航：位于内容之上，四周留边，悬浮纸卡形态。
 class ShellTabs extends StatefulWidget {
   const ShellTabs({super.key});
 
@@ -72,22 +146,29 @@ class _ShellTabsState extends State<ShellTabs> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _index, children: _tabs),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
-            label: '跟读',
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.menu_book_outlined),
+                selectedIcon: Icon(Icons.menu_book),
+                label: '跟读',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.forum_outlined),
+                selectedIcon: Icon(Icons.forum),
+                label: '即兴挑战',
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.forum_outlined),
-            selectedIcon: Icon(Icons.forum),
-            label: '即兴挑战',
-          ),
-        ],
+        ),
       ),
+
     );
   }
 }

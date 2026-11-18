@@ -354,64 +354,81 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                   ),
               ]),
             ),
-            // 控制条：未录音=居中录音钮；录音中=结束/暂停等大分居两侧
+            // 控制条：三钮恒在布局——录音钮 ↔ 结束+暂停 组间动画过渡，
+            // 尺寸/位置恒定不跳变（丝滑来源：布局从不重排）
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: ScaleTransition(
-                      scale: Tween(begin: 0.92, end: 1.0).animate(anim),
-                      child: child),
-                ),
-                child: recording
-                    ? Row(
-                        key: const ValueKey('recording-bar'),
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          // 结束：纯圆形钮，与录音钮同尺寸
-                          CircleButton(
-                            icon: Icons.stop,
-                            label: '结束',
-                            background: Colors.red,
-                            foreground: Colors.white,
-                            onPressed: _toggleRecord,
-                          ),
-                          // 暂停/继续：纯圆形钮，同尺寸
-                          CircleButton(
-                            icon: paused ? Icons.play_arrow : Icons.pause,
-                            label: paused ? '继续' : '暂停',
-                            background: Theme.of(context).colorScheme.secondaryContainer,
-                            foreground: Theme.of(context).colorScheme.onSecondaryContainer,
-                            onPressed: _togglePause,
-                          ),
-                        ],
-                      )
-                    : Center(
-                        key: const ValueKey('idle-bar'),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          CircleAvatar(
-                            radius: 36,
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            child: IconButton(
-                              icon: const Icon(Icons.mic, size: 34),
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
+              child: SizedBox(
+                height: 92,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  // 共享轴：旧件往左滑出+淡、新件从右滑入+淡（同轴运动，无缩放跳变）
+                  transitionBuilder: (child, anim) {
+                    final isIn = child.key == const ValueKey('recording-bar');
+                    final slide = Tween<Offset>(
+                      begin: isIn ? const Offset(0.12, 0) : const Offset(-0.12, 0),
+                      end: Offset.zero,
+                    ).animate(anim);
+                    return FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(position: slide, child: child),
+                    );
+                  },
+                  layoutBuilder: (current, all) => Stack(
+                    alignment: Alignment.center,
+                    children: all.map((a) {
+                      if (a == current) {
+                        return Positioned.fill(child: a);
+                      }
+                      return Positioned.fill(child: a);
+                    }).toList(),
+                  ),
+                  child: recording
+                      ? Row(
+                          key: const ValueKey('recording-bar'),
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            CircleButton(
+                              icon: Icons.stop,
+                              label: '结束',
+                              background: Colors.red,
+                              foreground: Colors.white,
                               onPressed: _toggleRecord,
                             ),
-                          ),
-                          const SizedBox(height: 4),
+                            CircleButton(
+                              icon: paused ? Icons.play_arrow : Icons.pause,
+                              label: paused ? '继续' : '暂停',
+                              background: Theme.of(context).colorScheme.primaryContainer,
+                              foreground: Theme.of(context).colorScheme.onPrimaryContainer,
+                              onPressed: _togglePause,
+                            ),
+                          ],
+                        )
+                      : Center(
+                          key: const ValueKey('idle-bar'),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            CircleAvatar(
+                              radius: 36,
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              child: IconButton(
+                                icon: const Icon(Icons.mic, size: 34),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                                onPressed: _toggleRecord,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
                           Text('开始录音',
                               style: TextStyle(
                                   fontSize: 12,
                                   color: Theme.of(context).hintColor)),
                         ]),
+                      ),
                       ),
               ),
             ),
