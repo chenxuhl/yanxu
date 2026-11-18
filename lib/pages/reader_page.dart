@@ -354,12 +354,12 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                   ),
               ]),
             ),
-            // 控制条：三钮恒在布局——录音钮 ↔ 结束+暂停 组间动画过渡，
-            // 尺寸/位置恒定不跳变（丝滑来源：布局从不重排）
+            // 控制条：固定高度盒（钮 72 + gap 4 + 标签 ~17 + 余量 = 100），
+            // 修 v0.5.0 裁切 bug：92px 盒装不下 93px 内容，idle 态被裁不可见
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: SizedBox(
-                height: 92,
+                height: 100,
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 240),
                   switchInCurve: Curves.easeOutCubic,
@@ -376,15 +376,8 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                       child: SlideTransition(position: slide, child: child),
                     );
                   },
-                  layoutBuilder: (current, all) => Stack(
-                    alignment: Alignment.center,
-                    children: all.map((a) {
-                      if (a == current) {
-                        return Positioned.fill(child: a);
-                      }
-                      return Positioned.fill(child: a);
-                    }).toList(),
-                  ),
+                  // 默认 layoutBuilder（Center 收 children）即可满足共享轴；
+                  // 自定义 Stack+Positioned.fill 组合曾把 idle 态整个吞掉（真机+测试双复现）
                   child: recording
                       ? Row(
                           key: const ValueKey('recording-bar'),
@@ -408,7 +401,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                         )
                       : Center(
                           key: const ValueKey('idle-bar'),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
                             CircleAvatar(
                               radius: 36,
                               backgroundColor: Theme.of(context)
@@ -428,6 +423,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                                   fontSize: 12,
                                   color: Theme.of(context).hintColor)),
                         ]),
+                          ),
                       ),
                       ),
               ),
