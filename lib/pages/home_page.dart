@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../data/db.dart';
 import '../data/materials.dart';
 import '../data/providers.dart';
+import '../data/topics.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -146,6 +147,67 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   ),
                 ),
+              const SizedBox(height: 12),
+              // 即兴挑战入口：今日一题 + 全部话题
+              ref.watch(topicsProvider).when(
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, __) => const SizedBox.shrink(),
+                    data: (topics) {
+                      final t = dailyTopicPick(topics, DateTime.now());
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => context.push('/topic-session/${t.id}'),
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(children: [
+                                  const Icon(Icons.forum_outlined,
+                                      size: 15, color: Color(0xFF4A69BD)),
+                                  const SizedBox(width: 4),
+                                  Text('即兴挑战',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                              color: const Color(0xFF4A69BD),
+                                              fontWeight: FontWeight.w600)),
+                                  const Spacer(),
+                                  Text('${t.category} · ${t.timeLimitSec ~/ 60} 分钟',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: Theme.of(context).hintColor)),
+                                ]),
+                                const SizedBox(height: 8),
+                                Text(t.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 8),
+                                Row(children: [
+                                  FilledButton.tonal(
+                                    onPressed: () =>
+                                        context.push('/topic-session/${t.id}'),
+                                    child: const Text('开始挑战'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  TextButton(
+                                    onPressed: () => context.push('/topics'),
+                                    child: const Text('全部话题',
+                                        style: TextStyle(fontSize: 13)),
+                                  ),
+                                ]),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
               const SizedBox(height: 12),
               // 分类筛选
               SizedBox(
