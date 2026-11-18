@@ -3,14 +3,15 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'pages/home_page.dart';
+import 'pages/topics_page.dart';
 import 'router.dart';
 
 void main() {
   runApp(const ProviderScope(child: YanxuApp()));
 }
 
-/// 言序暖纸墨主题：贴合「言之有序」的文气。
-/// 主色松绿墨、背景暖纸白、圆角/投影基线全 app 统一。
+/// 言序暖纸墨主题 + 双 tab 骨架：跟读（首页）/ 即兴挑战（话题库）。
 class YanxuApp extends StatelessWidget {
   const YanxuApp({super.key});
 
@@ -39,7 +40,7 @@ class YanxuApp extends StatelessWidget {
         behavior: SnackBarBehavior.floating,
       ),
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: CupertinoPageTransitionsBuilder(), // 右滑返回 + 共享轴感
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       }),
     );
@@ -47,6 +48,46 @@ class YanxuApp extends StatelessWidget {
       title: '言序',
       theme: base,
       routerConfig: router,
+    );
+  }
+}
+
+/// 底部导航壳：跟读 / 即兴挑战 两个主 tab（('/')路由挂载，深链/二级页仍走 go_router）。
+class ShellTabs extends StatefulWidget {
+  const ShellTabs({super.key});
+
+  @override
+  State<ShellTabs> createState() => _ShellTabsState();
+}
+
+class _ShellTabsState extends State<ShellTabs> {
+  int _index = 0;
+
+  static const _tabs = <Widget>[
+    HomePage(),
+    TopicsPage(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(index: _index, children: _tabs),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book),
+            label: '跟读',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.forum_outlined),
+            selectedIcon: Icon(Icons.forum),
+            label: '即兴挑战',
+          ),
+        ],
+      ),
     );
   }
 }

@@ -63,11 +63,12 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   }
 
   Duration get _elapsed => _accumulated +
-      (_segStart == null && (_stage != _Stage.recording)
-          ? Duration.zero
-          : (_segStart != null
-              ? DateTime.now().difference(_segStart!)
-              : Duration.zero));
+      ((_segStart != null && _stage == _Stage.recording)
+          ? _now().difference(_segStart!)
+          : Duration.zero);
+
+  /// 注入时钟：生产=墙钟，测试=假钟（时长核算可测的前提，同 reader 的 clockProvider）。
+  DateTime _now() => ref.read(clockProvider)();
 
   String _fmt(Duration d) =>
       '${(d.inMinutes % 60).toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -100,7 +101,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             bitRate: 64000),
         path: _path!);
     _accumulated = Duration.zero;
-    _segStart = DateTime.now();
+    _segStart = _now();
     setState(() {
       _stage = _Stage.recording;
       _hintExpanded = false;
@@ -114,13 +115,13 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   Future<void> _togglePause() async {
     if (_stage == _Stage.recording) {
-      _accumulated += DateTime.now().difference(_segStart!);
+      _accumulated += _now().difference(_segStart!);
       _segStart = null;
       await _recorder.pause();
       setState(() => _stage = _Stage.paused);
     } else if (_stage == _Stage.paused) {
       await _recorder.resume();
-      _segStart = DateTime.now();
+      _segStart = _now();
       setState(() => _stage = _Stage.recording);
     }
   }
@@ -129,7 +130,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   Future<void> _stop() async {
     if (_stage != _Stage.recording && _stage != _Stage.paused) return;
     if (_segStart != null) {
-      _accumulated += DateTime.now().difference(_segStart!);
+      _accumulated += _now().difference(_segStart!);
       _segStart = null;
     }
     _uiTicker?.cancel();

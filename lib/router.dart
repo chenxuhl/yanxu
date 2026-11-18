@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 
-import 'pages/home_page.dart';
+import 'main.dart' show ShellTabs;
 import 'pages/reader_page.dart';
 import 'pages/history_page.dart';
 import 'pages/recordings_page.dart';
@@ -11,7 +11,7 @@ import 'pages/topic_history_page.dart';
 
 final router = GoRouter(
   routes: [
-    GoRoute(path: '/', builder: (_, __) => const HomePage()),
+    GoRoute(path: '/', builder: (_, __) => const ShellTabs()),
     GoRoute(
       path: '/read/:id',
       builder: (_, s) => ReaderPage(materialId: s.pathParameters['id']!),

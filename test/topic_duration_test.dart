@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/native.dart';
+
+import 'package:yanxu/data/db.dart';
+import 'package:yanxu/data/providers.dart';
+import 'package:yanxu/data/topics.dart';
+import 'package:yanxu/pages/topic_session_page.dart';
+import 'package:go_router/go_router.dart';
+
+/// 即兴录音时长核算回归：假钟推进 45s（中途暂停 5s 不计时），
+/// 结束后 attempts 表 durationSec 必须 = 40±。防御时长双计/漏计。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('即兴录音时长：45s 中含 5s 暂停，入库 40s', (tester) async {
+    var fakeNow = DateTime(2026, 11, 18, 20, 0, 0);
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      clockProvider.overrideWithValue(() => fakeNow),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'cur-001',
+              category: '时事观点',
+              title: '时长测试题',
+              timeLimitSec: 300),
+        ];
+      }),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    // record / path_provider 的平台通道 mock
+    Future<Object?>? handler(MethodCall call) async {
+      switch (call.method) {
+        case 'start':
+          return true;
+        case 'hasPermission':
+          return true;
+        case 'stop':
+          return '/tmp/fake.m4a';
+        default:
+          return null;
+      }
+    }
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('com.llfbandit.record/messages'),
+            handler);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => './.test_tmp');
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) =>
+              const TopicSessionPage(topicId: 'cur-001')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 开始录音
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byIcon(Icons.stop), findsOneWidget, reason: '进入录音态');
+
+    // 前进 20s
+    fakeNow = fakeNow.add(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 1));
+
+    // 暂停 5s（墙钟在走但不计时）——点 IconButton 的 pause 图标（文本不可点）
+    await tester.tap(find.byIcon(Icons.pause));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // 中间断言：是否真的进入暂停态
+    expect(find.textContaining('已暂停'), findsOneWidget,
+        reason: '点暂停后必须进入暂停态（未进入说明状态机断链）');
+    fakeNow = fakeNow.add(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+
+    // 继续录 20s（暂停态图标是 play_arrow，点 IconButton）
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    fakeNow = fakeNow.add(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 1));
+
+    // 结束（40s ≥ 30 → 入库）
+    await tester.tap(find.byIcon(Icons.stop));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+
+    final rows = await db.attemptsOf('cur-001');
+    expect(rows, isNotEmpty, reason: '40s 录音必须入库');
+    expect(rows.first.durationSec, 40,
+        reason: '20+20 计 40s，暂停 5s 不计（时长双计/漏计回归锁）');
+  });
+}

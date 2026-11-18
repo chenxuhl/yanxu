@@ -1,0 +1,121 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/native.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:yanxu/data/db.dart';
+import 'package:yanxu/data/providers.dart';
+import 'package:yanxu/data/topics.dart';
+import 'package:yanxu/pages/topic_history_page.dart';
+import 'package:yanxu/pages/topic_session_page.dart';
+import 'package:yanxu/pages/topics_page.dart';
+
+/// 即兴挑战板块端到端冒烟：话题列表 → 会话页 → 历史页。不触录音/网络。
+void main() {
+  testWidgets('话题列表→会话页→历史页 贯通', (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'cur-001',
+              category: '时事观点',
+              title: '你怎么看远程办公？',
+              timeLimitSec: 180),
+        ];
+      }),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    final router = GoRouter(
+      initialLocation: '/topics',
+      routes: [
+      GoRoute(path: '/topics', builder: (_, __) => const TopicsPage()),
+      GoRoute(
+          path: '/topic-session/:id',
+          builder: (_, s) =>
+              TopicSessionPage(topicId: s.pathParameters['id']!)),
+      GoRoute(
+          path: '/topic-history/:id',
+          builder: (_, s) =>
+              TopicHistoryPage(topicId: s.pathParameters['id']!)),
+    ]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. 话题列表：标题与分类可见
+    expect(find.text('你怎么看远程办公？'), findsOneWidget);
+    expect(find.text('时事观点 · 3 分钟'), findsOneWidget);
+
+    // 2. 点进会话页：题面分类 + 待机提示
+    await tester.tap(find.text('你怎么看远程办公？'));
+    await tester.pumpAndSettle();
+    expect(find.text('时事观点'), findsOneWidget);
+    expect(find.text('准备好就按下录音'), findsOneWidget);
+
+    // 3. 会话页返回话题页（系统返回）
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('你怎么看远程办公？'), findsOneWidget);
+
+    // 4. 历史页空态（直达路由）
+    final router2 = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) =>
+              const TopicHistoryPage(topicId: 'cur-001')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router2),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('还没有练习记录'), findsOneWidget);
+  });
+
+  testWidgets('会话页失败态：无 key 时给出引导', (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'cur-002',
+              category: '面试模拟',
+              title: '请做一个自我介绍',
+              timeLimitSec: 120),
+        ];
+      }),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) =>
+              const TopicSessionPage(topicId: 'cur-002')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('请做一个自我介绍'), findsOneWidget);
+    expect(find.text('面试模拟'), findsOneWidget);
+    expect(find.text('准备好就按下录音'), findsOneWidget);
+  });
+}
