@@ -4,6 +4,7 @@ import 'pages/home_page.dart';
 import 'pages/reader_page.dart';
 import 'pages/history_page.dart';
 import 'pages/recordings_page.dart';
+import 'pages/settings_page.dart';
 
 final router = GoRouter(
   routes: [
@@ -18,5 +19,7 @@ final router = GoRouter(
     ),
     GoRoute(
         path: '/recordings', builder: (_, __) => const RecordingsPage()),
+    GoRoute(
+        path: '/settings', builder: (_, __) => const SettingsPage()),
   ],
 );

@@ -41,6 +41,11 @@ class _HomePageState extends ConsumerState<HomePage> {
           tooltip: '全部录音',
           onPressed: () => context.push('/recordings'),
         ),
+        IconButton(
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: '设置',
+          onPressed: () => context.push('/settings'),
+        ),
       ]),
       body: materials.when(
         loading: () => const Center(child: CircularProgressIndicator()),
