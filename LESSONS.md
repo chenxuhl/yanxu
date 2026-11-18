@@ -6,7 +6,7 @@
 - 触发：改 db 层要跑 drift codegen 和测试，本机找不到 flutter/dart，找了一圈确认没装
 - 根因：Flutter SDK 只在构建机上，本机是纯编辑环境，但按惯性先试了 flutter 命令
 - 规矩：本机用纯 Dart harness（stub 掉 path_provider、换 riverpod import）跑 drift build_runner 与数据层测试，产物拷回仓库，绝不手写 db.g.dart
-- 状态：提醒中
+- 状态：已解除（2026-11-17 已在本机安装 C:lutter 并入 PATH，直接 flutter 命令）
 
 ### 2026-11-17｜SDK/大文件下载先走 storage.flutter-io.cn 镜像
 - 触发：googleapis 直连下 Dart SDK 只有 ~100KB/s，600s 前台超时被迫转后台还没下完
@@ -30,4 +30,10 @@
 - 触发：盘点发版流程时发现 tools/release.py:16 用 `copy`，构建机（Linux）上必挂
 - 根因：脚本按 Windows 环境写的，且该脚本还没在任何机器上真跑通过
 - 规矩：下次发版前先把 copy 改成 cp，并确认 pubspec 版本号已 bump
-- 状态：提醒中
+- 状态：已解除（现役环境即 Windows，copy 可用；若迁 Linux 构建机时再翻回）
+
+### 2026-11-18｜PowerShell 文本管道会毁坏中文文件（重复 2 次）
+- 触发：`Get-Content | -replace | Set-Content` 改 .dart/.md，产出「合法 UTF-8 但内容是 GBK 乱码」，flutter 仍能编过
+- 根因：PS 5.1 管道对无 BOM UTF-8 按 ANSI 读写，重编码无声丢失
+- 规矩：中文文件的批量改动一律用 python 脚本或 Edit 工具，PS 管道只用于纯 ASCII；已装 pre-commit UTF-8/BOM 检查（tools/check_utf8.py）兜底
+- 状态：已升级（pre-commit 强制检查）

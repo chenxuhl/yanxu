@@ -1,0 +1,32 @@
+# AGENTS.md — 言序（yanxu）导航指针
+
+## 命令
+
+- 测试 `flutter test`（49 个，全绿是放行标准）；静态 `flutter analyze`
+- 素材管线 `python tools/build_materials.py`（txt→materials.json，重跑前素材在 assets_src/texts/<分类>/）
+- 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`）
+- 发版 `python tools/release.py`（构建+标准命名 yanxu-vX.Y.Z-release.apk）
+- 提交钩子已装：pre-commit 跑 UTF-8/BOM 检查 + analyze error 门
+
+## 中文文件改动红线
+
+PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文的文件（PS 5.1 按 ANSI 重编码）。改 .dart/.md 用 Edit 工具或 python；pre-commit 会拦，别浪费一轮提交。
+
+## 测试环境的平台 mock（写测试直接抄）
+
+- record 录音插件：MethodChannel `com.llfbandit.record/messages`；mock 方法 `hasPermission`→true、`start`→true、`pause`/`resume`/`dispose`→null、`stop`→路径字符串
+- path_provider：MethodChannel `plugins.flutter.io/path_provider` → 返回临时目录字符串
+- widget 测试里 pump 推进的是虚拟时钟，**Duration.now 不跟 fake 钟走**；时长类测试必须 override `clockProvider`（时序类的曾因缺它白查一轮）
+
+## 模拟器（Orca emulator 子命令）
+
+- 起不来先杀残留：`Get-Process | ? {$_.ProcessName -match "qemu|emulator"} | Stop-Process -Force`——残留 qemu 会触发「multiple emulators same AVD」Fatal
+- 冷启动 8 分钟级；`orca emulator attach` 内置等待较短，超时≠失败，冷启动后 attach
+- release 包不可 `run-as`（not debuggable）；真机截图用 `adb shell screencap -p /sdcard/x.png` + `adb pull`（PS 重定向 `>` 会毁 PNG 字节流）
+- Release 的 Flutter 页面不上报文本到无障碍树（ax dump 只有 contentDesc 碎片）——验证页面前先 `adb shell dumpsys activity | grep mCurrentFocus` 确认路由，再截图判读；误判页面曾浪费一整轮排查
+
+## 架构决策（背后原因见 docs/superpowers/specs 与 IDEAS.md）
+
+- 录音会话时长唯一公式在 RecordingSession（lib/data/recording_session.dart）；会话页（即兴挑战）暂有手写副本——改时长逻辑两处都要动，迁移债记录于 2026-11-17 grilling 共识
+- LLM 评审 schema：非整数分一律拒收（`parseReview` FormatException→重试），评审 JSON 用 jsonEncode 存库
+- key 从不硬编码：SharedPreferences `siliconflow_api_key`，设置页自填
