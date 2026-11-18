@@ -827,12 +827,474 @@ class MaterialStatsCompanion extends UpdateCompanion<MaterialStat> {
   }
 }
 
+class $SpeechAttemptsTable extends SpeechAttempts
+    with TableInfo<$SpeechAttemptsTable, SpeechAttempt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SpeechAttemptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _topicIdMeta = const VerificationMeta(
+    'topicId',
+  );
+  @override
+  late final GeneratedColumn<String> topicId = GeneratedColumn<String>(
+    'topic_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _filePathMeta = const VerificationMeta(
+    'filePath',
+  );
+  @override
+  late final GeneratedColumn<String> filePath = GeneratedColumn<String>(
+    'file_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _durationSecMeta = const VerificationMeta(
+    'durationSec',
+  );
+  @override
+  late final GeneratedColumn<int> durationSec = GeneratedColumn<int>(
+    'duration_sec',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transcriptMeta = const VerificationMeta(
+    'transcript',
+  );
+  @override
+  late final GeneratedColumn<String> transcript = GeneratedColumn<String>(
+    'transcript',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reviewMeta = const VerificationMeta('review');
+  @override
+  late final GeneratedColumn<String> review = GeneratedColumn<String>(
+    'review',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    topicId,
+    filePath,
+    createdAt,
+    durationSec,
+    transcript,
+    review,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'speech_attempts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SpeechAttempt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('topic_id')) {
+      context.handle(
+        _topicIdMeta,
+        topicId.isAcceptableOrUnknown(data['topic_id']!, _topicIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_topicIdMeta);
+    }
+    if (data.containsKey('file_path')) {
+      context.handle(
+        _filePathMeta,
+        filePath.isAcceptableOrUnknown(data['file_path']!, _filePathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_filePathMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('duration_sec')) {
+      context.handle(
+        _durationSecMeta,
+        durationSec.isAcceptableOrUnknown(
+          data['duration_sec']!,
+          _durationSecMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_durationSecMeta);
+    }
+    if (data.containsKey('transcript')) {
+      context.handle(
+        _transcriptMeta,
+        transcript.isAcceptableOrUnknown(data['transcript']!, _transcriptMeta),
+      );
+    }
+    if (data.containsKey('review')) {
+      context.handle(
+        _reviewMeta,
+        review.isAcceptableOrUnknown(data['review']!, _reviewMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SpeechAttempt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SpeechAttempt(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      topicId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic_id'],
+      )!,
+      filePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_path'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      durationSec: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_sec'],
+      )!,
+      transcript: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transcript'],
+      ),
+      review: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}review'],
+      ),
+    );
+  }
+
+  @override
+  $SpeechAttemptsTable createAlias(String alias) {
+    return $SpeechAttemptsTable(attachedDatabase, alias);
+  }
+}
+
+class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
+  final int id;
+  final String topicId;
+  final String filePath;
+  final DateTime createdAt;
+  final int durationSec;
+  final String? transcript;
+  final String? review;
+  const SpeechAttempt({
+    required this.id,
+    required this.topicId,
+    required this.filePath,
+    required this.createdAt,
+    required this.durationSec,
+    this.transcript,
+    this.review,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['topic_id'] = Variable<String>(topicId);
+    map['file_path'] = Variable<String>(filePath);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['duration_sec'] = Variable<int>(durationSec);
+    if (!nullToAbsent || transcript != null) {
+      map['transcript'] = Variable<String>(transcript);
+    }
+    if (!nullToAbsent || review != null) {
+      map['review'] = Variable<String>(review);
+    }
+    return map;
+  }
+
+  SpeechAttemptsCompanion toCompanion(bool nullToAbsent) {
+    return SpeechAttemptsCompanion(
+      id: Value(id),
+      topicId: Value(topicId),
+      filePath: Value(filePath),
+      createdAt: Value(createdAt),
+      durationSec: Value(durationSec),
+      transcript: transcript == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transcript),
+      review: review == null && nullToAbsent
+          ? const Value.absent()
+          : Value(review),
+    );
+  }
+
+  factory SpeechAttempt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SpeechAttempt(
+      id: serializer.fromJson<int>(json['id']),
+      topicId: serializer.fromJson<String>(json['topicId']),
+      filePath: serializer.fromJson<String>(json['filePath']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      durationSec: serializer.fromJson<int>(json['durationSec']),
+      transcript: serializer.fromJson<String?>(json['transcript']),
+      review: serializer.fromJson<String?>(json['review']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'topicId': serializer.toJson<String>(topicId),
+      'filePath': serializer.toJson<String>(filePath),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'durationSec': serializer.toJson<int>(durationSec),
+      'transcript': serializer.toJson<String?>(transcript),
+      'review': serializer.toJson<String?>(review),
+    };
+  }
+
+  SpeechAttempt copyWith({
+    int? id,
+    String? topicId,
+    String? filePath,
+    DateTime? createdAt,
+    int? durationSec,
+    Value<String?> transcript = const Value.absent(),
+    Value<String?> review = const Value.absent(),
+  }) => SpeechAttempt(
+    id: id ?? this.id,
+    topicId: topicId ?? this.topicId,
+    filePath: filePath ?? this.filePath,
+    createdAt: createdAt ?? this.createdAt,
+    durationSec: durationSec ?? this.durationSec,
+    transcript: transcript.present ? transcript.value : this.transcript,
+    review: review.present ? review.value : this.review,
+  );
+  SpeechAttempt copyWithCompanion(SpeechAttemptsCompanion data) {
+    return SpeechAttempt(
+      id: data.id.present ? data.id.value : this.id,
+      topicId: data.topicId.present ? data.topicId.value : this.topicId,
+      filePath: data.filePath.present ? data.filePath.value : this.filePath,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      durationSec: data.durationSec.present
+          ? data.durationSec.value
+          : this.durationSec,
+      transcript: data.transcript.present
+          ? data.transcript.value
+          : this.transcript,
+      review: data.review.present ? data.review.value : this.review,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SpeechAttempt(')
+          ..write('id: $id, ')
+          ..write('topicId: $topicId, ')
+          ..write('filePath: $filePath, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('durationSec: $durationSec, ')
+          ..write('transcript: $transcript, ')
+          ..write('review: $review')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    topicId,
+    filePath,
+    createdAt,
+    durationSec,
+    transcript,
+    review,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SpeechAttempt &&
+          other.id == this.id &&
+          other.topicId == this.topicId &&
+          other.filePath == this.filePath &&
+          other.createdAt == this.createdAt &&
+          other.durationSec == this.durationSec &&
+          other.transcript == this.transcript &&
+          other.review == this.review);
+}
+
+class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
+  final Value<int> id;
+  final Value<String> topicId;
+  final Value<String> filePath;
+  final Value<DateTime> createdAt;
+  final Value<int> durationSec;
+  final Value<String?> transcript;
+  final Value<String?> review;
+  const SpeechAttemptsCompanion({
+    this.id = const Value.absent(),
+    this.topicId = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.durationSec = const Value.absent(),
+    this.transcript = const Value.absent(),
+    this.review = const Value.absent(),
+  });
+  SpeechAttemptsCompanion.insert({
+    this.id = const Value.absent(),
+    required String topicId,
+    required String filePath,
+    required DateTime createdAt,
+    required int durationSec,
+    this.transcript = const Value.absent(),
+    this.review = const Value.absent(),
+  }) : topicId = Value(topicId),
+       filePath = Value(filePath),
+       createdAt = Value(createdAt),
+       durationSec = Value(durationSec);
+  static Insertable<SpeechAttempt> custom({
+    Expression<int>? id,
+    Expression<String>? topicId,
+    Expression<String>? filePath,
+    Expression<DateTime>? createdAt,
+    Expression<int>? durationSec,
+    Expression<String>? transcript,
+    Expression<String>? review,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (topicId != null) 'topic_id': topicId,
+      if (filePath != null) 'file_path': filePath,
+      if (createdAt != null) 'created_at': createdAt,
+      if (durationSec != null) 'duration_sec': durationSec,
+      if (transcript != null) 'transcript': transcript,
+      if (review != null) 'review': review,
+    });
+  }
+
+  SpeechAttemptsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? topicId,
+    Value<String>? filePath,
+    Value<DateTime>? createdAt,
+    Value<int>? durationSec,
+    Value<String?>? transcript,
+    Value<String?>? review,
+  }) {
+    return SpeechAttemptsCompanion(
+      id: id ?? this.id,
+      topicId: topicId ?? this.topicId,
+      filePath: filePath ?? this.filePath,
+      createdAt: createdAt ?? this.createdAt,
+      durationSec: durationSec ?? this.durationSec,
+      transcript: transcript ?? this.transcript,
+      review: review ?? this.review,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (topicId.present) {
+      map['topic_id'] = Variable<String>(topicId.value);
+    }
+    if (filePath.present) {
+      map['file_path'] = Variable<String>(filePath.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (durationSec.present) {
+      map['duration_sec'] = Variable<int>(durationSec.value);
+    }
+    if (transcript.present) {
+      map['transcript'] = Variable<String>(transcript.value);
+    }
+    if (review.present) {
+      map['review'] = Variable<String>(review.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SpeechAttemptsCompanion(')
+          ..write('id: $id, ')
+          ..write('topicId: $topicId, ')
+          ..write('filePath: $filePath, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('durationSec: $durationSec, ')
+          ..write('transcript: $transcript, ')
+          ..write('review: $review')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDb extends GeneratedDatabase {
   _$AppDb(QueryExecutor e) : super(e);
   $AppDbManager get managers => $AppDbManager(this);
   late final $RecordingsTable recordings = $RecordingsTable(this);
   late final $DailyStateTable dailyState = $DailyStateTable(this);
   late final $MaterialStatsTable materialStats = $MaterialStatsTable(this);
+  late final $SpeechAttemptsTable speechAttempts = $SpeechAttemptsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -841,6 +1303,7 @@ abstract class _$AppDb extends GeneratedDatabase {
     recordings,
     dailyState,
     materialStats,
+    speechAttempts,
   ];
 }
 
@@ -1354,6 +1817,251 @@ typedef $$MaterialStatsTableProcessedTableManager =
       MaterialStat,
       PrefetchHooks Function()
     >;
+typedef $$SpeechAttemptsTableCreateCompanionBuilder =
+    SpeechAttemptsCompanion Function({
+      Value<int> id,
+      required String topicId,
+      required String filePath,
+      required DateTime createdAt,
+      required int durationSec,
+      Value<String?> transcript,
+      Value<String?> review,
+    });
+typedef $$SpeechAttemptsTableUpdateCompanionBuilder =
+    SpeechAttemptsCompanion Function({
+      Value<int> id,
+      Value<String> topicId,
+      Value<String> filePath,
+      Value<DateTime> createdAt,
+      Value<int> durationSec,
+      Value<String?> transcript,
+      Value<String?> review,
+    });
+
+class $$SpeechAttemptsTableFilterComposer
+    extends Composer<_$AppDb, $SpeechAttemptsTable> {
+  $$SpeechAttemptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topicId => $composableBuilder(
+    column: $table.topicId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationSec => $composableBuilder(
+    column: $table.durationSec,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transcript => $composableBuilder(
+    column: $table.transcript,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get review => $composableBuilder(
+    column: $table.review,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SpeechAttemptsTableOrderingComposer
+    extends Composer<_$AppDb, $SpeechAttemptsTable> {
+  $$SpeechAttemptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get topicId => $composableBuilder(
+    column: $table.topicId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationSec => $composableBuilder(
+    column: $table.durationSec,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get transcript => $composableBuilder(
+    column: $table.transcript,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get review => $composableBuilder(
+    column: $table.review,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SpeechAttemptsTableAnnotationComposer
+    extends Composer<_$AppDb, $SpeechAttemptsTable> {
+  $$SpeechAttemptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get topicId =>
+      $composableBuilder(column: $table.topicId, builder: (column) => column);
+
+  GeneratedColumn<String> get filePath =>
+      $composableBuilder(column: $table.filePath, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get durationSec => $composableBuilder(
+    column: $table.durationSec,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get transcript => $composableBuilder(
+    column: $table.transcript,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get review =>
+      $composableBuilder(column: $table.review, builder: (column) => column);
+}
+
+class $$SpeechAttemptsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDb,
+          $SpeechAttemptsTable,
+          SpeechAttempt,
+          $$SpeechAttemptsTableFilterComposer,
+          $$SpeechAttemptsTableOrderingComposer,
+          $$SpeechAttemptsTableAnnotationComposer,
+          $$SpeechAttemptsTableCreateCompanionBuilder,
+          $$SpeechAttemptsTableUpdateCompanionBuilder,
+          (
+            SpeechAttempt,
+            BaseReferences<_$AppDb, $SpeechAttemptsTable, SpeechAttempt>,
+          ),
+          SpeechAttempt,
+          PrefetchHooks Function()
+        > {
+  $$SpeechAttemptsTableTableManager(_$AppDb db, $SpeechAttemptsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SpeechAttemptsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SpeechAttemptsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SpeechAttemptsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> topicId = const Value.absent(),
+                Value<String> filePath = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> durationSec = const Value.absent(),
+                Value<String?> transcript = const Value.absent(),
+                Value<String?> review = const Value.absent(),
+              }) => SpeechAttemptsCompanion(
+                id: id,
+                topicId: topicId,
+                filePath: filePath,
+                createdAt: createdAt,
+                durationSec: durationSec,
+                transcript: transcript,
+                review: review,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String topicId,
+                required String filePath,
+                required DateTime createdAt,
+                required int durationSec,
+                Value<String?> transcript = const Value.absent(),
+                Value<String?> review = const Value.absent(),
+              }) => SpeechAttemptsCompanion.insert(
+                id: id,
+                topicId: topicId,
+                filePath: filePath,
+                createdAt: createdAt,
+                durationSec: durationSec,
+                transcript: transcript,
+                review: review,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SpeechAttemptsTable, SpeechAttempt>(table),
+                  BaseReferences<_$AppDb, $SpeechAttemptsTable, SpeechAttempt>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SpeechAttemptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDb,
+      $SpeechAttemptsTable,
+      SpeechAttempt,
+      $$SpeechAttemptsTableFilterComposer,
+      $$SpeechAttemptsTableOrderingComposer,
+      $$SpeechAttemptsTableAnnotationComposer,
+      $$SpeechAttemptsTableCreateCompanionBuilder,
+      $$SpeechAttemptsTableUpdateCompanionBuilder,
+      (
+        SpeechAttempt,
+        BaseReferences<_$AppDb, $SpeechAttemptsTable, SpeechAttempt>,
+      ),
+      SpeechAttempt,
+      PrefetchHooks Function()
+    >;
 
 class $AppDbManager {
   final _$AppDb _db;
@@ -1364,4 +2072,6 @@ class $AppDbManager {
       $$DailyStateTableTableManager(_db, _db.dailyState);
   $$MaterialStatsTableTableManager get materialStats =>
       $$MaterialStatsTableTableManager(_db, _db.materialStats);
+  $$SpeechAttemptsTableTableManager get speechAttempts =>
+      $$SpeechAttemptsTableTableManager(_db, _db.speechAttempts);
 }

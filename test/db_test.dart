@@ -114,4 +114,61 @@ void main() {
     await v2.close();
     dir.deleteSync(recursive: true);
   });
+
+  test('v2 旧库升级到 v3：历史数据保留，speech_attempts 可用', () async {
+    final dir = Directory.systemTemp.createTempSync();
+    final dbFile = File('${dir.path}/m23.db');
+    final raw = sqlite3.open(dbFile.path);
+    raw.execute(
+        'CREATE TABLE recordings (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'material_id TEXT NOT NULL, file_path TEXT NOT NULL, '
+        'created_at INTEGER NOT NULL, duration_sec INTEGER NOT NULL)');
+    raw.execute(
+        'CREATE TABLE daily_state (day INTEGER NOT NULL PRIMARY KEY, '
+        'done INTEGER NOT NULL DEFAULT 0)');
+    raw.execute(
+        'CREATE TABLE material_stats (material_id TEXT NOT NULL PRIMARY KEY, '
+        'open_count INTEGER NOT NULL DEFAULT 0, last_opened_at INTEGER NOT NULL)');
+    raw.execute(
+        "INSERT INTO recordings (material_id, file_path, created_at, duration_sec) "
+        "VALUES ('m1', 'rec.m4a', 0, 30)");
+    raw.execute('PRAGMA user_version = 2');
+    raw.close();
+
+    final v3 = AppDb(NativeDatabase(dbFile));
+    expect((await v3.recordingsOf('m1')).length, 1, reason: '录音记录必须保留');
+    await v3.addAttempt('cur-001', 'a.m4a', 90);
+    expect((await v3.attemptsOf('cur-001')).length, 1, reason: '新表可用');
+    await v3.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('即兴尝试 ≥60 秒计入打卡，<60 秒不计', () async {
+    await db.addAttempt('cur-001', 'a.m4a', 30);
+    expect(await db.streak(), 0);
+    await db.addAttempt('cur-001', 'b.m4a', 90);
+    expect(await db.streak(), 1);
+  });
+
+  test('尝试回填转写与评审，attemptsOf 按 id 倒序', () async {
+    await db.addAttempt('cur-001', 'a.m4a', 120);
+    await Future.delayed(const Duration(milliseconds: 50));
+    await db.addAttempt('cur-001', 'b.m4a', 120);
+    final rows = await db.attemptsOf('cur-001');
+    expect(rows.first.filePath, 'b.m4a');
+    await db.updateAttemptTranscript(rows.first.id, '大家好');
+    await db.updateAttemptReview(rows.first.id, '{"scores":{}}');
+    final after = (await db.attemptsOf('cur-001')).first;
+    expect(after.transcript, '大家好');
+    expect(after.review, '{"scores":{}}');
+  });
+
+  test('attemptCounts 按题聚合次数', () async {
+    await db.addAttempt('cur-001', 'a.m4a', 90);
+    await db.addAttempt('cur-002', 'b.m4a', 90);
+    await db.addAttempt('cur-002', 'c.m4a', 90);
+    final counts = await db.attemptCounts();
+    expect(counts['cur-001'], 1);
+    expect(counts['cur-002'], 2);
+  });
 }

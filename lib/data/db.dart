@@ -35,12 +35,23 @@ class MaterialStats extends Table {
   Set<Column> get primaryKey => {materialId};
 }
 
-@DriftDatabase(tables: [Recordings, DailyState, MaterialStats])
+/// 即兴阐述尝试表：一次话题训练的录音/转写/评审全记录。
+class SpeechAttempts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get topicId => text()();
+  TextColumn get filePath => text()(); // 存文件名，播放时按文档目录拼回（v2 惯例）
+  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get durationSec => integer()();
+  TextColumn get transcript => text().nullable()(); // 转写成功后回填
+  TextColumn get review => text().nullable()(); // 评审 JSON，成功后回填
+}
+
+@DriftDatabase(tables: [Recordings, DailyState, MaterialStats, SpeechAttempts])
 class AppDb extends _$AppDb {
   AppDb([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +72,10 @@ class AppDb extends _$AppDb {
                         RecordingsCompanion(filePath: Value(name)));
               }
             }
+          }
+          if (from < 3) {
+            // v3 新增：即兴阐述尝试表
+            await m.createTable(speechAttempts);
           }
         },
       );
@@ -101,10 +116,11 @@ class AppDb extends _$AppDb {
       createdAt: DateTime.now(),
       durationSec: durationSec,
     ));
-    await _markTodayDone();
+    await markTodayDone();
   }
 
-  Future<void> _markTodayDone() async {
+  /// 打卡：跟读 addRecording 与即兴 addAttempt 共用。
+  Future<void> markTodayDone() async {
     final now = DateTime.now();
     final day = now.year * 10000 + now.month * 100 + now.day;
     final exist = await (select(dailyState)..where((d) => d.day.equals(day)))
@@ -170,6 +186,46 @@ class AppDb extends _$AppDb {
 
   Future<void> deleteRecording(int id) =>
       (delete(recordings)..where((r) => r.id.equals(id))).go();
+
+  /// 即兴尝试入库；≥60 秒计入打卡（门槛常量在调用侧）。
+  Future<void> addAttempt(
+      String topicId, String filePath, int durationSec) async {
+    await into(speechAttempts).insert(SpeechAttemptsCompanion.insert(
+      topicId: topicId,
+      filePath: filePath,
+      createdAt: DateTime.now(),
+      durationSec: durationSec,
+    ));
+    if (durationSec >= 60) {
+      await markTodayDone();
+    }
+  }
+
+  Future<void> updateAttemptTranscript(int id, String transcript) =>
+      (update(speechAttempts)..where((s) => s.id.equals(id)))
+          .write(SpeechAttemptsCompanion(transcript: Value(transcript)));
+
+  Future<void> updateAttemptReview(int id, String reviewJson) =>
+      (update(speechAttempts)..where((s) => s.id.equals(id)))
+          .write(SpeechAttemptsCompanion(review: Value(reviewJson)));
+
+  /// 某话题全部尝试，最新在前（id 倒序，时间戳秒级不可靠）。
+  Future<List<SpeechAttempt>> attemptsOf(String topicId) {
+    return (select(speechAttempts)
+          ..where((s) => s.topicId.equals(topicId))
+          ..orderBy([(s) => OrderingTerm.desc(s.id)]))
+        .get();
+  }
+
+  /// 各话题尝试次数聚合（列表页「已练 N 次」角标）。
+  Future<Map<String, int>> attemptCounts() async {
+    final rows = await select(speechAttempts).get();
+    final counts = <String, int>{};
+    for (final r in rows) {
+      counts[r.topicId] = (counts[r.topicId] ?? 0) + 1;
+    }
+    return counts;
+  }
 }
 
 LazyDatabase _open() {
