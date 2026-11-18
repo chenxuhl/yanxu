@@ -336,33 +336,37 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                         fontSize: 11, color: Theme.of(context).hintColor)),
               ]),
             ),
-            // 状态提示（时长唯一公式：session.elapsed()）
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                // 录音状态优先于到底提示（短篇素材 maxScrollExtent==0 曾把时长挤掉）
-                recording
-                    ? (paused
-                        ? '已暂停 ${session!.elapsed().inSeconds}s'
-                        : '录音中 ${session!.elapsed().inSeconds}s')
-                    : _reachedEnd
-                        ? '已读到底部'
-                        : '准备就绪',
-                style: TextStyle(
-                    fontSize: 13,
-                    color: recording && !paused
-                        ? Colors.red
-                        : Theme.of(context).hintColor),
-              ),
+            // 状态行 + 回到顶部按钮：固定高度容器，防止条件 UI 改变布局
+            // 反馈回滚动判定造成闪屏（按钮插入→视口变矮→max 变大→判未到底→
+            // 按钮移除→视口变高→又判到底，每帧抖动）
+            SizedBox(
+              height: 56,
+              child: Column(children: [
+                Text(
+                  // 录音状态优先于到底提示（短篇素材 maxScrollExtent==0 曾把时长挤掉）
+                  recording
+                      ? (paused
+                          ? '已暂停 ${session!.elapsed().inSeconds}s'
+                          : '录音中 ${session!.elapsed().inSeconds}s')
+                      : _reachedEnd
+                          ? '已读到底部'
+                          : '准备就绪',
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: recording && !paused
+                          ? Colors.red
+                          : Theme.of(context).hintColor),
+                ),
+                if (!recording && _reachedEnd)
+                  TextButton(
+                    onPressed: () {
+                      _scroll.jumpTo(0);
+                      setState(() => _reachedEnd = false);
+                    },
+                    child: const Text('回到顶部'),
+                  ),
+              ]),
             ),
-            if (_reachedEnd)
-              TextButton(
-                onPressed: () {
-                  _scroll.jumpTo(0);
-                  setState(() => _reachedEnd = false);
-                },
-                child: const Text('回到顶部'),
-              ),
             // 控制条：未录音=居中录音钮；录音中=结束/暂停等大分居两侧
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
