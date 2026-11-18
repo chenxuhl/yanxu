@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../data/db.dart';
 import '../data/materials.dart';
+import '../data/paths.dart' show fmtDateTime;
 import '../data/providers.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -138,7 +139,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       leading: const Icon(Icons.graphic_eq, size: 20),
                       title: const Text('上次录音',
                           style: TextStyle(fontSize: 14)),
-                      subtitle: Text(_fmt(stats.value!.last!.createdAt),
+                      subtitle: Text(fmtDateTime(stats.value!.last!.createdAt),
                           style: const TextStyle(fontSize: 12)),
                       trailing: const Icon(Icons.chevron_right, size: 20),
                       onTap: () => context
@@ -284,9 +285,6 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
     );
   }
-
-  String _fmt(DateTime d) =>
-      '${d.month}月${d.day}日 ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 }
 
 /// 按压缩放卡片：0.97 缩放 + 130ms 弹性，触摸即时反馈（丝滑感）。

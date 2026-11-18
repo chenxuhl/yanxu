@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,11 +9,15 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '../data/db.dart';
 import '../data/providers.dart';
 import '../data/topics.dart';
+import '../services/attempt_pipeline.dart';
 import '../services/siliconflow.dart';
 import '../data/recording_session.dart' show recordingFileName;
-import 'topic_history_page.dart' show ReviewCard;
+import '../widgets/circle_button.dart' show confirmDiscardRecording, CircleButton;
+import '../widgets/review_card.dart';
+import '../widgets/show_err.dart';
 
 /// 即兴挑战会话页：题面 → 限时录音 → 自动转写 → AI 评审 → 报告。
 /// 状态机：idle → recording ⇄ paused → saving → transcribing → reviewing
@@ -174,56 +177,60 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   }
 
   /// 转写 → 评审管线；重试时跳过已完成的阶段。
+  /// 管线委托 AttemptPipeline（转写→评审→回填唯一实现）。
   Future<void> _runPipeline() async {
-    final db = ref.read(dbProvider);
     final key = await siliconflowKey();
-    if (key == null || key.isEmpty) {
+    final attempt = await _currentAttempt();
+    if (attempt == null) return; // 页面已不留状态，无从续跑
+    final db = ref.read(dbProvider);
+    final topics = ref.read(topicsProvider).valueOrNull ?? [];
+    final topic = _topicOf(topics);
+    final outcome = await AttemptPipeline(
+      db: db,
+      apiKey: () => key ?? '',
+      resolveAudioPath: (f) async => p.join(
+          (await getApplicationDocumentsDirectory()).path, f),
+    ).run(attempt,
+        title: topic?.title ?? widget.topicId,
+        category: topic?.category ?? '');
+    if (!mounted) return;
+    if (outcome.missingKey) {
       _noKey = true;
-      if (mounted) {
-        setState(() {
-          _stage = _Stage.failed;
-          _failStage = 'key';
-        });
-      }
+      setState(() {
+        _stage = _Stage.failed;
+        _failStage = 'key';
+      });
       return;
     }
-    _noKey = false;
-    try {
-      if (_transcript == null) {
-        if (mounted) setState(() => _stage = _Stage.transcribing);
-        final t = SiliconFlowTranscript(key);
-        _transcript = await t.transcribe(_path!);
-        await db.updateAttemptTranscript(_attemptId!, _transcript!);
-      }
-      if (mounted) setState(() => _stage = _Stage.reviewing);
-      final topics = ref.read(topicsProvider).valueOrNull ?? [];
-      final topic = _topicOf(topics);
-      final r = SiliconFlowReview(key);
-      final result = await r.review(
-          title: topic?.title ?? widget.topicId,
-          category: topic?.category ?? '',
-          transcript: _transcript!);
-      // jsonEncode 序列化（手搓转义漏反斜杠/换行曾存出非法 JSON 成死局）
-      await db.updateAttemptReview(
-          _attemptId!,
-          jsonEncode({
-            'scores': result.scores,
-            'comments': result.comments,
-            'suggestions': result.suggestions,
-          }));
-      _review = result;
-      if (mounted) setState(() => _stage = _Stage.done);
-    } catch (e) {
-      // 页面已离开也要让库落定，只是不再碰 UI
-      if (mounted) {
-        setState(() {
-          _stage = _Stage.failed;
-          _failStage = _transcript == null ? 'transcribe' : 'review';
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('失败：$e'.replaceFirst('Exception: ', ''))));
-      }
+    if (outcome.ok) {
+      _review = outcome.review;
+      _transcript ??= attempt.transcript;
+      setState(() => _stage = _Stage.done);
+    } else {
+      _noKey = false;
+      setState(() {
+        _stage = _Stage.failed;
+        _failStage = outcome.failedAt == AttemptStage.transcribing
+            ? 'transcribe'
+            : 'review';
+      });
+      showErr(
+          context,
+          Exception(outcome.failedAt == AttemptStage.transcribing
+              ? '转写失败，可稍后重试'
+              : '评审失败，可稍后重试'));
     }
+  }
+
+  /// 从库里取本 attemptId 的当前行（管线跳过已完成阶段的依据）。
+  Future<SpeechAttempt?> _currentAttempt() async {
+    if (_attemptId == null) return null;
+    final rows =
+        await ref.read(dbProvider).attemptsOf(widget.topicId);
+    for (final r in rows) {
+      if (r.id == _attemptId) return r;
+    }
+    return null;
   }
 
   @override
@@ -233,22 +240,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       canPop: _stage != _Stage.recording && _stage != _Stage.paused,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('正在录音'),
-            content: const Text('离开页面将丢弃本次录音，确定吗？'),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('继续录音')),
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('丢弃并离开')),
-            ],
-          ),
-        );
-        if (ok == true && mounted) {
+        final discard = await confirmDiscardRecording(context);
+        if (discard && mounted) {
           _uiTicker?.cancel();
           try {
             await _recorder.stop();
@@ -367,13 +360,13 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _circle(context,
+              CircleButton(
                   icon: Icons.stop,
                   label: '结束',
                   background: Colors.red,
                   foreground: Colors.white,
                   onPressed: _stop),
-              _circle(context,
+              CircleButton(
                   icon: _stage == _Stage.paused
                       ? Icons.play_arrow
                       : Icons.pause,
@@ -543,26 +536,5 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         ]),
       ]),
     );
-  }
-
-  Widget _circle(BuildContext context,
-      {required IconData icon,
-      required String label,
-      required Color background,
-      required Color foreground,
-      required VoidCallback onPressed}) {
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      CircleAvatar(
-        radius: 36,
-        backgroundColor: background,
-        child: IconButton(
-          icon: Icon(icon, size: 34),
-          color: foreground,
-          onPressed: onPressed,
-        ),
-      ),
-      const SizedBox(height: 4),
-      Text(label, style: const TextStyle(fontSize: 12)),
-    ]);
   }
 }

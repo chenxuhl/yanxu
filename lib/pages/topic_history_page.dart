@@ -1,215 +1,65 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
 
 import '../data/db.dart';
 import '../data/paths.dart' show resolveRecordingPath;
 import '../data/providers.dart';
-import '../data/topics.dart';
+import '../data/recording_list.dart';
+import '../data/topics.dart' show Topic;
+import '../services/attempt_pipeline.dart';
 import '../services/siliconflow.dart';
+import '../widgets/review_card.dart';
+import '../widgets/show_err.dart';
 
-/// 评审结果卡：四维分数行 + 建议列表。会话页 done 态与历史页共用。
-class ReviewCard extends StatelessWidget {
-  final ReviewResult review;
-  final String? transcript;
-
-  const ReviewCard({super.key, required this.review, this.transcript});
-
-  @override
-  Widget build(BuildContext context) {
-    final dimNames = review.scores.keys.toList();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(Icons.assessment_outlined,
-                size: 18, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 6),
-            const Text('AI 评审',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-            const Spacer(),
-            // 分数标尺图例：1-10 的含义一句话讲清
-            Text('9-10 洞察级 · 6-8 扎实 · 3-5 平庸 · 1-2 偏题',
-                style: TextStyle(
-                    fontSize: 10, color: Theme.of(context).hintColor)),
-          ]),
-          const SizedBox(height: 12),
-          for (final dim in dimNames) ...[
-            Row(children: [
-              Expanded(child: Text(dim, style: const TextStyle(fontSize: 13))),
-              Text('${review.scores[dim]}/10',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: _scoreColor(context, review.scores[dim]!))),
-            ]),
-              ...(review.comments[dim] != null
-                  ? [
-                      Text(review.comments[dim]!,
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context).hintColor)),
-                    ]
-                  : []),
-              const SizedBox(height: 8),
-            ],
-          if (review.suggestions.isNotEmpty) ...[
-            const Divider(height: 4),
-            const SizedBox(height: 8),
-            const Text('改进建议',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            for (final s in review.suggestions)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('· ', style: TextStyle(
-                      fontSize: 12, color: Theme.of(context).colorScheme.primary)),
-                  Expanded(
-                      child: Text(s, style: const TextStyle(fontSize: 12))),
-                ]),
-              ),
-          ],
-          if (transcript != null && transcript!.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            const Divider(height: 4),
-            const SizedBox(height: 8),
-            const Text('你的阐述（转写）',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(transcript!, style: const TextStyle(fontSize: 12, height: 1.6)),
-          ],
-        ]),
-      ),
-    );
-  }
-
-  Color _scoreColor(BuildContext context, int score) {
-    if (score >= 8) return const Color(0xFF3D8B5F);
-    if (score >= 5) return const Color(0xFFD9912F);
-    return Theme.of(context).colorScheme.error;
-  }
-}
-
-/// 即兴尝试历史：某话题的全部练习记录，含录音回放与补转写/补评审。
-class TopicHistoryPage extends ConsumerStatefulWidget {
+/// 即兴尝试历史：某话题的全部练习记录。播放走共享 RecordingListController
+/// （唯一 AudioPlayer，此前本页私建播放器破坏「全 app 唯一声源」契约），
+/// 补跑走 AttemptPipeline，列表数据 watch attemptsProvider。
+class TopicHistoryPage extends ConsumerWidget {
   final String topicId;
   const TopicHistoryPage({super.key, required this.topicId});
 
   @override
-  ConsumerState<TopicHistoryPage> createState() => _TopicHistoryPageState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playingId = ref.watch(recordingListProvider);
+    final attemptsAsync = ref.watch(attemptsProvider(topicId));
+    return Scaffold(
+      appBar: AppBar(title: const Text('挑战历史')),
+      body: attemptsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('加载失败: $e')),
+        data: (rows) {
+          if (rows.isEmpty) {
+            return const Center(child: Text('还没有练习记录'));
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: rows.length,
+            itemBuilder: (_, i) =>
+                _AttemptRow(attempt: rows[i], playing: rows[i].id == playingId, topicId: topicId),
+          );
+        },
+      ),
+    );
+  }
 }
 
-class _TopicHistoryPageState extends ConsumerState<TopicHistoryPage> {
-  final _player = AudioPlayer();
-  int? _playingId;
-  String? _busyStage; // 补跑时的提示
-  StreamSubscription? _sub;
+/// 单条尝试记录行：无状态 UI 壳，动作外置到 controller/pipeline。
+class _AttemptRow extends ConsumerStatefulWidget {
+  final SpeechAttempt attempt;
+  final bool playing;
+  final String topicId;
+  const _AttemptRow(
+      {required this.attempt, required this.playing, required this.topicId});
 
   @override
-  void initState() {
-    super.initState();
-    _sub = _player.playerStateStream.listen((s) {
-      if (s.processingState == ProcessingState.completed && mounted) {
-        setState(() => _playingId = null);
-      }
-    });
-  }
+  ConsumerState<_AttemptRow> createState() => _AttemptRowState();
+}
 
-  @override
-  void dispose() {
-    _sub?.cancel();
-    _player.dispose();
-    super.dispose();
-  }
+class _AttemptRowState extends ConsumerState<_AttemptRow> {
+  String? _busyStage;
 
-  Future<void> _togglePlay(SpeechAttempt a) async {
-    if (_playingId == a.id) {
-      await _player.stop();
-      if (mounted) setState(() => _playingId = null);
-      return;
-    }
-    setState(() => _playingId = a.id);
-    try {
-      final path = await resolveRecordingPath(a.filePath);
-      if (!await File(path).exists()) {
-        throw Exception('文件不存在');
-      }
-      await _player.setFilePath(path);
-      await _player.play();
-    } catch (e) {
-      if (mounted) {
-        setState(() => _playingId = null);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('播放失败：$e'.replaceFirst('Exception: ', ''))));
-      }
-    }
-  }
-
-  /// 补转写（→自动接续评审）或补评审。失败仅提示不断流程。
-  Future<void> _fill(SpeechAttempt a, {required bool alsoReview}) async {
-    final key = await siliconflowKey();
-    if (key == null || key.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('未配置 API key，请先到设置页填写')));
-      }
-      return;
-    }
-    final db = ref.read(dbProvider);
-    // 口径修正：从题库查真实题面/类别（面试题必须走面试官四维，
-    // 此前硬编码「即兴挑战」导致补评审与当场评审维度不同）
-    final topic = _topicOf();
-    String transcript = a.transcript ?? '';
-    try {
-      setState(() => _busyStage = '转写中…');
-      if (a.transcript == null) {
-        final path = await resolveRecordingPath(a.filePath);
-        if (!await File(path).exists()) {
-          throw Exception('音频文件不存在');
-        }
-        transcript =
-            await SiliconFlowTranscript(key).transcribe(path);
-        await db.updateAttemptTranscript(a.id, transcript);
-      }
-      if (alsoReview) {
-        setState(() => _busyStage = '评审中…');
-        final r = await SiliconFlowReview(key).review(
-            title: topic?.title ?? widget.topicId,
-            category: topic?.category ?? '',
-            transcript: transcript);
-        await db.updateAttemptReview(
-            a.id,
-            jsonEncode({
-              'scores': r.scores,
-              'comments': r.comments,
-              'suggestions': r.suggestions,
-            }));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('失败：$e'.replaceFirst('Exception: ', ''))));
-      }
-    } finally {
-      if (mounted) setState(() => _busyStage = null);
-    }
-  }
-
-  Topic? _topicOf() {
-    final all = ref.read(topicsProvider).valueOrNull ?? [];
-    for (final t in all) {
-      if (t.id == widget.topicId) return t;
-    }
-    return null;
-  }
-
-  ReviewResult? _parse(String? raw) {
+  ReviewResult? get _review {
+    final raw = widget.attempt.review;
     if (raw == null) return null;
     try {
       return parseReview(raw);
@@ -218,78 +68,85 @@ class _TopicHistoryPageState extends ConsumerState<TopicHistoryPage> {
     }
   }
 
+  Future<void> _pipelineRun() async {
+    setState(() => _busyStage = '处理中…');
+    try {
+      final key = await siliconflowKey();
+      final topics =
+          ref.read(topicsProvider).valueOrNull ?? const <Topic>[];
+      final topic = topics.where((t) => t.id == widget.topicId).firstOrNull;
+      final outcome = await AttemptPipeline(
+        db: ref.read(dbProvider),
+        apiKey: () => key ?? '',
+        resolveAudioPath: resolveRecordingPath,
+      ).run(widget.attempt,
+          title: topic?.title ?? widget.topicId,
+          category: topic?.category ?? '');
+      if (!mounted) return;
+      if (outcome.missingKey) {
+        showErr(context, Exception('未配置 API key，请先到设置页填写'));
+      } else if (!outcome.ok) {
+        showErr(
+            context,
+            Exception(outcome.failedAt == AttemptStage.transcribing
+                ? '转写失败，可稍后重试'
+                : '评审失败，可稍后重试'));
+      }
+      ref.invalidate(attemptsProvider(widget.topicId));
+    } finally {
+      if (mounted) setState(() => _busyStage = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final db = ref.watch(dbProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('挑战历史')),
-      body: FutureBuilder(
-        future: db.attemptsOf(widget.topicId),
-        builder: (_, snap) {
-          final rows = snap.data ?? [];
-          if (rows.isEmpty) {
-            return const Center(child: Text('还没有练习记录'));
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: rows.length,
-            itemBuilder: (_, i) {
-              final a = rows[i];
-              final playing = _playingId == a.id;
-              final review = _parse(a.review);
-              return Column(key: ValueKey(a.id), children: [
-                ListTile(
-                  leading: Icon(playing ? Icons.graphic_eq : Icons.play_circle_outline,
-                      color: playing ? Colors.red : null),
-                  title: Text('${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'),
-                  trailing: IconButton(
-                    icon: Icon(playing ? Icons.stop : Icons.play_arrow),
-                    onPressed: () => _togglePlay(a),
-                  ),
-                ),
-                if (a.transcript == null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.cloud_upload_outlined, size: 16),
-                        label: const Text('补转写并评审'),
-                        onPressed: _busyStage == null
-                            ? () => _fill(a, alsoReview: true)
-                            : null,
-                      ),
-                    ),
-                  )
-                // 评审缺失或解析失败（坏 JSON）都走补评审——死局入口堵死
-                else if (a.review == null || review == null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.rate_review_outlined, size: 16),
-                        label: Text('补评审'),
-                        onPressed: _busyStage == null
-                            ? () => _fill(a, alsoReview: true)
-                            : null,
-                      ),
-                    ),
-                  )
-                else
-                  ReviewCard(review: review, transcript: a.transcript),
-                if (_busyStage != null && i == 0)
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(_busyStage!,
-                        style: const TextStyle(fontSize: 12)),
-                  ),
-                const SizedBox(height: 8),
-              ]);
-            },
-          );
-        },
+    final a = widget.attempt;
+    final review = _review;
+    return Column(key: ValueKey(a.id), children: [
+      ListTile(
+        leading: Icon(
+            widget.playing ? Icons.graphic_eq : Icons.play_circle_outline,
+            color: widget.playing ? Colors.red : null),
+        title:
+            Text('${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'),
+        trailing: IconButton(
+          icon: Icon(widget.playing ? Icons.stop : Icons.play_arrow),
+          onPressed: () async {
+            try {
+              await ref
+                  .read(recordingListProvider.notifier)
+                  .togglePlay(a.id, a.filePath);
+            } catch (e) {
+              if (context.mounted) showErr(context, e);
+            }
+          },
+        ),
       ),
-    );
+      if (a.transcript == null)
+        _actionBtn('补转写并评审', Icons.cloud_upload_outlined)
+      // 评审缺失或解析失败（坏 JSON）都走补评审——死局入口堵死
+      else if (a.review == null || review == null)
+        _actionBtn('补评审', Icons.rate_review_outlined)
+      else
+        ReviewCard(review: review, transcript: a.transcript),
+      if (_busyStage != null)
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(_busyStage!, style: const TextStyle(fontSize: 12)),
+        ),
+      const SizedBox(height: 8),
+    ]);
   }
+
+  Widget _actionBtn(String label, IconData icon) => Padding(
+        padding: const EdgeInsets.only(left: 16),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: Icon(icon, size: 16),
+            label: Text(label),
+            onPressed: _busyStage == null ? _pipelineRun : null,
+          ),
+        ),
+      );
 }

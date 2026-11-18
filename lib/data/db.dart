@@ -48,7 +48,13 @@ class SpeechAttempts extends Table {
 
 @DriftDatabase(tables: [Recordings, DailyState, MaterialStats, SpeechAttempts])
 class AppDb extends _$AppDb {
-  AppDb([QueryExecutor? executor]) : super(executor ?? _open());
+  /// 时钟注入：streak/打卡的跨天逻辑可用假日期测（生产默认墙钟）。
+  final DateTime Function() _now;
+  AppDb([QueryExecutor? executor, DateTime Function()? clock])
+      : _now = clock ?? DateTime.now,
+        super(executor ?? _open());
+
+  DateTime now() => _now();
 
   @override
   int get schemaVersion => 3;
@@ -82,7 +88,7 @@ class AppDb extends _$AppDb {
 
   /// 记一次打开素材（点击进跟读页计一次）。
   Future<void> recordOpen(String materialId) async {
-    final now = DateTime.now();
+    final today = now();
     final exist = await (select(materialStats)
           ..where((s) => s.materialId.equals(materialId)))
         .getSingleOrNull();
@@ -90,14 +96,14 @@ class AppDb extends _$AppDb {
       await into(materialStats).insert(MaterialStatsCompanion.insert(
         materialId: materialId,
         openCount: const Value(1),
-        lastOpenedAt: now,
+        lastOpenedAt: today,
       ));
     } else {
       await (update(materialStats)
             ..where((s) => s.materialId.equals(materialId)))
           .write(MaterialStatsCompanion(
         openCount: Value(exist.openCount + 1),
-        lastOpenedAt: Value(now),
+        lastOpenedAt: Value(today),
       ));
     }
   }
@@ -113,7 +119,7 @@ class AppDb extends _$AppDb {
     await into(recordings).insert(RecordingsCompanion.insert(
       materialId: materialId,
       filePath: filePath,
-      createdAt: DateTime.now(),
+      createdAt: now(),
       durationSec: durationSec,
     ));
     await markTodayDone();
@@ -121,8 +127,8 @@ class AppDb extends _$AppDb {
 
   /// 打卡：跟读 addRecording 与即兴 addAttempt 共用。
   Future<void> markTodayDone() async {
-    final now = DateTime.now();
-    final day = now.year * 10000 + now.month * 100 + now.day;
+    final today = now();
+    final day = today.year * 10000 + today.month * 100 + today.day;
     final exist = await (select(dailyState)..where((d) => d.day.equals(day)))
         .getSingleOrNull();
     if (exist == null) {
@@ -139,7 +145,7 @@ class AppDb extends _$AppDb {
     final rows = await select(dailyState).get();
     final days = rows.where((r) => r.done).map((r) => r.day).toSet();
     var count = 0;
-    var cursor = DateTime.now();
+    var cursor = now();
     // 今天未读不归零，从昨天起算
     if (!days.contains(_key(cursor))) {
       cursor = cursor.subtract(const Duration(days: 1));
@@ -193,7 +199,7 @@ class AppDb extends _$AppDb {
     final id = await into(speechAttempts).insert(SpeechAttemptsCompanion.insert(
       topicId: topicId,
       filePath: filePath,
-      createdAt: DateTime.now(),
+      createdAt: now(),
       durationSec: durationSec,
     ));
     if (durationSec >= 60) {

@@ -7,6 +7,11 @@ import 'package:record/record.dart';
 /// [Clock] 注入生产=DateTime.now，测试=假钟 → 「≥10s 入库」业务规则可测。
 typedef Clock = DateTime Function();
 
+/// stop 失败时的文件策略（两处合法调用点的差异显式进接口）：
+/// - discard：跟读——文件可能不完整，删掉防泄漏/防误导回放
+/// - keep：即兴——时长已计、录音是资产，宁入库后补跑
+enum StopFailPolicy { discard, keep }
+
 class RecordingSession {
   final AudioRecorder _recorder = AudioRecorder();
   final Clock _now;
@@ -68,8 +73,8 @@ class RecordingSession {
     _paused = false;
   }
 
-  /// 结束并落盘。ok=false 表示 recorder.stop 失败——文件不完整应丢弃。
-  Future<(Duration, bool)> stop() async {
+  /// 结束并落盘。ok=false 表示 recorder.stop 失败。
+  Future<(Duration, bool)> stop({StopFailPolicy onFail = StopFailPolicy.discard}) async {
     if (!_active) return (Duration.zero, false);
     if (!_paused && _segStart != null) {
       _accumulated += _now().difference(_segStart!);
@@ -80,12 +85,13 @@ class RecordingSession {
       await _recorder.stop();
       return (_accumulated, true);
     } catch (_) {
-      // stop 失败：文件可能不完整，删掉防泄漏
-      final f = File(_path);
-      if (await f.exists()) {
-        try {
-          await f.delete();
-        } catch (_) {}
+      if (onFail == StopFailPolicy.discard) {
+        final f = File(_path);
+        if (await f.exists()) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
       }
       return (_accumulated, false);
     }

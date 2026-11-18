@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/materials.dart';
 import '../data/providers.dart';
 import '../data/recording_session.dart';
+import '../widgets/circle_button.dart' show CircleButton, confirmDiscardRecording;
 
 /// 滚速：按人的读速定义，单位「行/分钟」。字号变化时按行高等比缩放，读速恒定。
 /// 参考锚点：中文正常朗读 ~240字/分；一行约16字 → 正常 ≈ 15行/分。
@@ -242,23 +243,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       canPop: !recording,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('正在录音'),
-            content: const Text('离开页面将丢弃本次录音，确定吗？'),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('继续录音')),
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('丢弃并离开')),
-            ],
-          ),
-        );
+        final discard = await confirmDiscardRecording(context);
         // 丢弃：删半成品文件（修复泄漏）再离开
-        if (ok == true && mounted && _session != null) {
+        if (discard && mounted && _session != null) {
           _ticker.stop();
           await _session!.discard();
           if (context.mounted) Navigator.pop(context);
@@ -386,8 +373,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           // 结束：纯圆形钮，与录音钮同尺寸
-                          _circleBtn(
-                            context,
+                          CircleButton(
                             icon: Icons.stop,
                             label: '结束',
                             background: Colors.red,
@@ -395,8 +381,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                             onPressed: _toggleRecord,
                           ),
                           // 暂停/继续：纯圆形钮，同尺寸
-                          _circleBtn(
-                            context,
+                          CircleButton(
                             icon: paused ? Icons.play_arrow : Icons.pause,
                             label: paused ? '继续' : '暂停',
                             background: Theme.of(context).colorScheme.secondaryContainer,
@@ -440,32 +425,6 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
   String _speedLabel() =>
       '${(_linesPerMin / normalLinesPerMin).toStringAsFixed(1)}x';
 
-  /// 圆形控制钮：与录音钮同尺寸（radius 36），下方 12px 小字标签。
-  Widget _circleBtn(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required Color background,
-    required Color foreground,
-    required VoidCallback onPressed,
-  }) {
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      CircleAvatar(
-        radius: 36,
-        backgroundColor: background,
-        child: IconButton(
-          icon: Icon(icon, size: 34),
-          color: foreground,
-          onPressed: onPressed,
-        ),
-      ),
-      const SizedBox(height: 4),
-      Text(label,
-          style: TextStyle(
-              fontSize: 12,
-              color: label == '结束' ? Colors.red : Theme.of(context).hintColor)),
-    ]);
-  }
 
   Future<void> _saveSpeed(double t) async {
     final prefs = await SharedPreferences.getInstance();

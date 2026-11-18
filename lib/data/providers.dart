@@ -55,6 +55,13 @@ final familyHistoryProvider =
   return ref.watch(dbProvider).recordingsOf(id);
 });
 
+/// 单话题即兴尝试列表（挑战历史页 watch；管线回填后 invalidate 刷新）。
+/// 此前历史页在 build 里直查 db——播放开关都会重拉。
+final attemptsProvider =
+    FutureProvider.family.autoDispose<List<SpeechAttempt>, String>((ref, id) {
+  return ref.watch(dbProvider).attemptsOf(id);
+});
+
 /// 全部录音列表（全部录音页 watch）。
 final allRecordingsProvider =
     FutureProvider.autoDispose<List<Recording>>((ref) {

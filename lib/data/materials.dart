@@ -24,21 +24,50 @@ class Material2 {
   });
 }
 
+/// materials.json 全文 → 列表。与 parseTopics 同级严谨度：
+/// 空/坏数据抛 FormatException，宁可失败也不静默加载半份素材库。
+List<Material2> parseMaterials(String raw) {
+  final data = jsonDecode(raw);
+  if (data is! Map<String, dynamic>) {
+    throw const FormatException('materials.json 顶层必须是对象');
+  }
+  final list = data['materials'];
+  if (list is! List || list.isEmpty) {
+    throw const FormatException('materials 列表为空');
+  }
+  return [
+    for (final m in list)
+      Material2(
+        id: _req<String>(m, 'id'),
+        title: _req<String>(m, 'title'),
+        author: _req<String>(m, 'author'),
+        body: _req<String>(m, 'body'),
+        annotated: _req<String>(m, 'annotated'),
+        sentences: m is Map<String, dynamic> && m['sentences'] is List
+            ? (m['sentences'] as List).cast<String>()
+            : const <String>[],
+        category: m is Map<String, dynamic>
+            ? (m['category'] ?? '') as String
+            : '',
+      ),
+  ];
+}
+
+T _req<T>(dynamic item, String key) {
+  if (item is! Map<String, dynamic>) {
+    throw FormatException('素材必须是对象: $item');
+  }
+  final v = item[key];
+  if (v is! T) {
+    throw FormatException('素材缺字段或类型不符: $key');
+  }
+  return v;
+}
+
 /// 全量素材（AssetBundle 只读，一次加载）。
 final materialsProvider = FutureProvider<List<Material2>>((ref) async {
   final raw = await rootBundle.loadString('assets/materials.json');
-  final data = jsonDecode(raw) as Map<String, dynamic>;
-  return (data['materials'] as List)
-      .map((m) => Material2(
-            id: m['id'] as String,
-            title: m['title'] as String,
-            author: m['author'] as String,
-            body: m['body'] as String,
-            annotated: m['annotated'] as String,
-            sentences: (m['sentences'] as List).cast<String>(),
-            category: (m['category'] ?? '') as String,
-          ))
-      .toList();
+  return parseMaterials(raw);
 });
 
 /// 每日推荐：按日期对素材总数取模，同一天稳定。
