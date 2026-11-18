@@ -22,6 +22,26 @@ void main() {
     expect(() => parseReview('{"scores":{},"comments":{}}'), throwsFormatException);
   });
 
+  test('分值非整数一律拒收（宁缺不残）', () {
+    // 字符串 "8"
+    expect(
+        () => parseReview(
+            '{"scores":{"内容深度":"8"},"comments":{},"suggestions":[]}'),
+        throwsFormatException);
+    // 小数 7.5
+    expect(
+        () => parseReview(
+            '{"scores":{"内容深度":7.5},"comments":{},"suggestions":[]}'),
+        throwsFormatException);
+  });
+
+  test('点评非字符串拒收', () {
+    expect(
+        () => parseReview(
+            '{"scores":{},"comments":{"内容深度":7},"suggestions":[]}'),
+        throwsFormatException);
+  });
+
   test('通用类 prompt 含教练四维并注明转写稿', () {
     final p = buildReviewPrompt(
         title: '你怎么看远程办公？', category: '时事观点', transcript: '大家好');

@@ -60,15 +60,20 @@ ReviewResult parseReview(String body) {
       suggestions is! List) {
     throw const FormatException('评审输出缺 scores/comments/suggestions');
   }
+  // 分值必须是 int：字符串 "8"/小数 7.5 一律拒收（宁缺不残），上层走重试
+  for (final v in scores.values) {
+    if (v is! int) {
+      throw const FormatException('分值必须是整数');
+    }
+  }
+  for (final v in comments.values) {
+    if (v is! String) {
+      throw const FormatException('点评必须是字符串');
+    }
+  }
   return ReviewResult(
-    scores: {
-      for (final e in scores.entries)
-        if (e.value is int) e.key: e.value as int,
-    },
-    comments: {
-      for (final e in comments.entries)
-        if (e.value is String) e.key: e.value as String,
-    },
+    scores: {for (final e in scores.entries) e.key: e.value as int},
+    comments: {for (final e in comments.entries) e.key: e.value as String},
     suggestions: [for (final s in suggestions) if (s is String) s],
   );
 }
@@ -122,7 +127,7 @@ class SiliconFlowTranscript {
       ..headers['Authorization'] = 'Bearer $apiKey'
       ..fields['model'] = kSiliconFlowTranscribeModel
       ..files.add(await http.MultipartFile.fromPath('file', path));
-    final resp = await req.send();
+    final resp = await req.send().timeout(const Duration(seconds: 60));
     if (resp.statusCode != 200) {
       throw Exception(_mapHttpError(resp.statusCode));
     }
@@ -145,25 +150,29 @@ class SiliconFlowReview {
     required String category,
     required String transcript,
   }) async {
-    final resp = await http.post(
-      Uri.parse(kChatEndpoint),
-      headers: {
-        'Authorization': 'Bearer $apiKey',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'model': kSiliconFlowReviewModel,
-        'messages': [
-          {
-            'role': 'user',
-            'content':
-                buildReviewPrompt(title: title, category: category, transcript: transcript),
+    final resp = await http
+        .post(
+          Uri.parse(kChatEndpoint),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
           },
-        ],
-        'max_tokens': 600,
-        'temperature': 0.3,
-      }),
-    );
+          body: jsonEncode({
+            'model': kSiliconFlowReviewModel,
+            'messages': [
+              {
+                'role': 'user',
+                'content':
+                    buildReviewPrompt(title: title, category: category, transcript: transcript),
+              },
+            ],
+            'max_tokens': 600,
+            'temperature': 0.3,
+            // 源头约束 JSON 合法性：偶发围栏/多余文字的格式异常大幅减少
+            'response_format': {'type': 'json_object'},
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
     if (resp.statusCode != 200) {
       throw Exception(_mapHttpError(resp.statusCode));
     }

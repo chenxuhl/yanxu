@@ -187,10 +187,10 @@ class AppDb extends _$AppDb {
   Future<void> deleteRecording(int id) =>
       (delete(recordings)..where((r) => r.id.equals(id))).go();
 
-  /// 即兴尝试入库；≥60 秒计入打卡（门槛常量在调用侧）。
-  Future<void> addAttempt(
+  /// 即兴尝试入库；≥60 秒计入打卡（门槛常量在调用侧）。返回自增 id。
+  Future<int> addAttempt(
       String topicId, String filePath, int durationSec) async {
-    await into(speechAttempts).insert(SpeechAttemptsCompanion.insert(
+    final id = await into(speechAttempts).insert(SpeechAttemptsCompanion.insert(
       topicId: topicId,
       filePath: filePath,
       createdAt: DateTime.now(),
@@ -199,6 +199,7 @@ class AppDb extends _$AppDb {
     if (durationSec >= 60) {
       await markTodayDone();
     }
+    return id;
   }
 
   Future<void> updateAttemptTranscript(int id, String transcript) =>

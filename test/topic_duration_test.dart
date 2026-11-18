@@ -110,4 +110,75 @@ void main() {
     expect(rows.first.durationSec, 40,
         reason: '20+20 计 40s，暂停 5s 不计（时长双计/漏计回归锁）');
   });
+
+  testWidgets('倒计时归零自动停止并入库（UI 承诺「到点自动保存评审」）', (tester) async {
+    var fakeNow = DateTime(2026, 11, 18, 21, 0, 0);
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      clockProvider.overrideWithValue(() => fakeNow),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'cur-001',
+              category: '时事观点',
+              title: '超时测试题',
+              timeLimitSec: 60), // 1 分钟限时
+        ];
+      }),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('com.llfbandit.record/messages'),
+            (call) async {
+      switch (call.method) {
+        case 'start':
+          return true;
+        case 'hasPermission':
+          return true;
+        case 'stop':
+          return '/tmp/fake.m4a';
+        default:
+          return null;
+      }
+    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => './.test_tmp');
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) =>
+              const TopicSessionPage(topicId: 'cur-001')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byIcon(Icons.stop), findsOneWidget);
+
+    // 假钟推进到 61 秒（每次 pump 让 1s timer 走一拍）
+    for (var i = 0; i < 62; i++) {
+      fakeNow = fakeNow.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+    }
+    // 到点必须触发自动停止：不再有结束按钮，且已入库
+    expect(find.byIcon(Icons.stop), findsNothing,
+        reason: '倒计时归零必须自动停止（此前录音无限继续）');
+    final rows = await db.attemptsOf('cur-001');
+    expect(rows, isNotEmpty, reason: '到点自动停止后必须入库');
+    expect(rows.first.durationSec, greaterThanOrEqualTo(55),
+        reason: '到点时长 ≈ 60s');
+  });
 }

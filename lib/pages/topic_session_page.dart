@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -106,10 +107,16 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       _stage = _Stage.recording;
       _hintExpanded = false;
     });
-    // 每秒驱动倒计时/计时显示（复用 ticker 模式）
+    // 每秒驱动倒计时；归零自动停止（不再只停在 00:00——UI 承诺必须兑现）
     _uiTicker?.cancel();
     _uiTicker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      final topic = _topicOf(ref.read(topicsProvider).valueOrNull ?? []);
+      if (topic != null && _stage == _Stage.recording &&
+          topic.timeLimitSec - _elapsed.inSeconds <= 0) {
+        _stop(); // 静默自动停，复用全路径
+      }
     });
   }
 
@@ -134,7 +141,16 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       _segStart = null;
     }
     _uiTicker?.cancel();
-    await _recorder.stop();
+    try {
+      await _recorder.stop();
+    } catch (e) {
+      // stop 失败：录音器异常，但已计时长与半成品文件仍在——
+      // 继续走保存（宁可入库后补跑，不让用户白录）
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('录音器异常：$e'.replaceFirst('Exception: ', ''))));
+      }
+    }
     final sec = _accumulated.inSeconds;
     if (sec < 30) {
       // 不足 30 秒：删半成品，不入库
@@ -150,11 +166,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     setState(() => _stage = _Stage.saving);
     // 先入库（资产优先），再跑转写评审
     final db = ref.read(dbProvider);
-    await db.addAttempt(widget.topicId, p.basename(_path!), sec);
+    _attemptId =
+        await db.addAttempt(widget.topicId, p.basename(_path!), sec);
     ref.invalidate(homeStatsProvider);
     ref.invalidate(attemptCountsProvider);
-    final rows = await db.attemptsOf(widget.topicId);
-    _attemptId = rows.first.id;
     await _runPipeline();
   }
 
@@ -164,21 +179,23 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     final key = await siliconflowKey();
     if (key == null || key.isEmpty) {
       _noKey = true;
-      setState(() {
-        _stage = _Stage.failed;
-        _failStage = 'key';
-      });
+      if (mounted) {
+        setState(() {
+          _stage = _Stage.failed;
+          _failStage = 'key';
+        });
+      }
       return;
     }
     _noKey = false;
     try {
       if (_transcript == null) {
-        setState(() => _stage = _Stage.transcribing);
+        if (mounted) setState(() => _stage = _Stage.transcribing);
         final t = SiliconFlowTranscript(key);
         _transcript = await t.transcribe(_path!);
         await db.updateAttemptTranscript(_attemptId!, _transcript!);
       }
-      setState(() => _stage = _Stage.reviewing);
+      if (mounted) setState(() => _stage = _Stage.reviewing);
       final topics = ref.read(topicsProvider).valueOrNull ?? [];
       final topic = _topicOf(topics);
       final r = SiliconFlowReview(key);
@@ -186,39 +203,28 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           title: topic?.title ?? widget.topicId,
           category: topic?.category ?? '',
           transcript: _transcript!);
-      // 原始 JSON 存库（scores 含维度名顺序，重放展示用）
+      // jsonEncode 序列化（手搓转义漏反斜杠/换行曾存出非法 JSON 成死局）
       await db.updateAttemptReview(
           _attemptId!,
-          '{"scores":${_encodeScores(result)},'
-          '"comments":${_encodeComments(result)},'
-          '"suggestions":${_encList(result.suggestions)}}');
+          jsonEncode({
+            'scores': result.scores,
+            'comments': result.comments,
+            'suggestions': result.suggestions,
+          }));
       _review = result;
-      setState(() => _stage = _Stage.done);
+      if (mounted) setState(() => _stage = _Stage.done);
     } catch (e) {
-      setState(() {
-        _stage = _Stage.failed;
-        _failStage = _transcript == null ? 'transcribe' : 'review';
-      });
+      // 页面已离开也要让库落定，只是不再碰 UI
       if (mounted) {
+        setState(() {
+          _stage = _Stage.failed;
+          _failStage = _transcript == null ? 'transcribe' : 'review';
+        });
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('失败：$e'.replaceFirst('Exception: ', ''))));
       }
     }
   }
-
-  // 简易 JSON 序列化（避免解析后再 import dart:convert 大改）
-  String _encodeScores(ReviewResult r) =>
-      '{' +
-      r.scores.entries.map((e) => '"${e.key}":${e.value}').join(',') +
-      '}';
-  String _encodeComments(ReviewResult r) =>
-      '{' +
-      r.comments.entries
-          .map((e) => '"${e.key}":"${e.value.replaceAll('"', '\\"')}"')
-          .join(',') +
-      '}';
-  String _encList(List<String> l) =>
-      '[' + l.map((s) => '"${s.replaceAll('"', '\\"')}"').join(',') + ']';
 
   @override
   Widget build(BuildContext context) {
@@ -320,15 +326,24 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                   ),
                   const SizedBox(height: 8),
                   if (inRecording)
-                    Text(
-                      _fmt(Duration(seconds: remain.clamp(0, topic.timeLimitSec))),
-                      style: TextStyle(
-                        fontSize: 56,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: remain <= 10
-                            ? Colors.red
-                            : Theme.of(context).colorScheme.primary,
+                    // 最后 10 秒：红色 + 字号逐级放大 + 轻微脉冲，压迫感拉满
+                    AnimatedScale(
+                      scale: remain <= 10 ? 1.3 : 1.0,
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 300),
+                        style: TextStyle(
+                          // 基准 56，进入最后 10 秒整体放大（AnimatedScale 承担）
+                          fontSize: 56,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: remain <= 10
+                              ? Colors.red
+                              : Theme.of(context).colorScheme.primary,
+                        ),
+                        child: Text(
+                            _fmt(Duration(seconds: remain.clamp(0, topic.timeLimitSec)))),
                       ),
                     ),
                   if (inRecording)

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:just_audio/just_audio.dart';
 import '../data/db.dart';
 import '../data/paths.dart' show resolveRecordingPath;
 import '../data/providers.dart';
+import '../data/topics.dart';
 import '../services/siliconflow.dart';
 
 /// 评审结果卡：四维分数行 + 建议列表。会话页 done 态与历史页共用。
@@ -30,6 +32,11 @@ class ReviewCard extends StatelessWidget {
             const SizedBox(width: 6),
             const Text('AI 评审',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            const Spacer(),
+            // 分数标尺图例：1-10 的含义一句话讲清
+            Text('9-10 洞察级 · 6-8 扎实 · 3-5 平庸 · 1-2 偏题',
+                style: TextStyle(
+                    fontSize: 10, color: Theme.of(context).hintColor)),
           ]),
           const SizedBox(height: 12),
           for (final dim in dimNames) ...[
@@ -155,6 +162,9 @@ class _TopicHistoryPageState extends ConsumerState<TopicHistoryPage> {
       return;
     }
     final db = ref.read(dbProvider);
+    // 口径修正：从题库查真实题面/类别（面试题必须走面试官四维，
+    // 此前硬编码「即兴挑战」导致补评审与当场评审维度不同）
+    final topic = _topicOf();
     String transcript = a.transcript ?? '';
     try {
       setState(() => _busyStage = '转写中…');
@@ -170,9 +180,16 @@ class _TopicHistoryPageState extends ConsumerState<TopicHistoryPage> {
       if (alsoReview) {
         setState(() => _busyStage = '评审中…');
         final r = await SiliconFlowReview(key).review(
-            title: '即兴挑战', category: '', transcript: transcript);
-        final encoded = _encode(r);
-        await db.updateAttemptReview(a.id, encoded);
+            title: topic?.title ?? widget.topicId,
+            category: topic?.category ?? '',
+            transcript: transcript);
+        await db.updateAttemptReview(
+            a.id,
+            jsonEncode({
+              'scores': r.scores,
+              'comments': r.comments,
+              'suggestions': r.suggestions,
+            }));
       }
     } catch (e) {
       if (mounted) {
@@ -184,15 +201,12 @@ class _TopicHistoryPageState extends ConsumerState<TopicHistoryPage> {
     }
   }
 
-  String _encode(ReviewResult r) {
-    String esc(String s) => s.replaceAll('"', r'\"');
-    return '{"scores":{'
-        '${r.scores.entries.map((e) => '"${e.key}":${e.value}').join(',')}'
-        '},"comments":{'
-        '${r.comments.entries.map((e) => '"${e.key}":"${esc(e.value)}"').join(',')}'
-        '},"suggestions":['
-        '${r.suggestions.map((s) => '"${esc(s)}"').join(',')}'
-        ']}';
+  Topic? _topicOf() {
+    final all = ref.read(topicsProvider).valueOrNull ?? [];
+    for (final t in all) {
+      if (t.id == widget.topicId) return t;
+    }
+    return null;
   }
 
   ReviewResult? _parse(String? raw) {
@@ -247,25 +261,23 @@ class _TopicHistoryPageState extends ConsumerState<TopicHistoryPage> {
                       ),
                     ),
                   )
-                else if (a.review == null)
+                // 评审缺失或解析失败（坏 JSON）都走补评审——死局入口堵死
+                else if (a.review == null || review == null)
                   Padding(
                     padding: const EdgeInsets.only(left: 16),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
                         icon: const Icon(Icons.rate_review_outlined, size: 16),
-                        label: const Text('补评审'),
+                        label: Text('补评审'),
                         onPressed: _busyStage == null
                             ? () => _fill(a, alsoReview: true)
                             : null,
                       ),
                     ),
                   )
-                else if (review != null)
-                  ReviewCard(review: review, transcript: a.transcript)
                 else
-                  const Text('评审格式异常',
-                      style: TextStyle(fontSize: 12)),
+                  ReviewCard(review: review, transcript: a.transcript),
                 if (_busyStage != null && i == 0)
                   Padding(
                     padding: const EdgeInsets.all(8),
