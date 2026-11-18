@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'db.dart';
 import 'materials.dart';
+import 'topics.dart';
 
 final dbProvider = Provider<AppDb>((ref) {
   final db = AppDb();
@@ -11,6 +13,17 @@ final dbProvider = Provider<AppDb>((ref) {
 
 /// 时钟注入点：生产=系统墙钟；测试=可控假钟（验证录音秒数前进）。
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// 话题题库（AssetBundle 只读，一次加载）。
+final topicsProvider = FutureProvider<List<Topic>>((ref) async {
+  final raw = await rootBundle.loadString('assets/topics.json');
+  return parseTopics(raw);
+});
+
+/// 各话题尝试次数（topicId → 次数），列表页「已练 N 次」角标。
+final attemptCountsProvider = FutureProvider<Map<String, int>>((ref) async {
+  return ref.watch(dbProvider).attemptCounts();
+});
 
 /// 打卡与录音的快照，首页用。
 class HomeStats {
