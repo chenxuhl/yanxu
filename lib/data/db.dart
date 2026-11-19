@@ -193,6 +193,10 @@ class AppDb extends _$AppDb {
   Future<void> deleteRecording(int id) =>
       (delete(recordings)..where((r) => r.id.equals(id))).go();
 
+  /// 删除即兴尝试行（文件由调用方删——控制器批量操作持有 resolve 逻辑）。
+  Future<void> deleteAttempt(int id) =>
+      (delete(speechAttempts)..where((s) => s.id.equals(id))).go();
+
   /// 即兴尝试入库；≥60 秒计入打卡（门槛常量在调用侧）。返回自增 id。
   Future<int> addAttempt(
       String topicId, String filePath, int durationSec) async {

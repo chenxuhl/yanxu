@@ -165,6 +165,60 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
     }
     return (files.length, fail);
   }
+
+  /// 批量删除即兴尝试（挑战录音库用）：文件 + 库行，逐条容错。
+  Future<(int, int)> deleteAttempts(AppDb db, List<SpeechAttempt> list) async {
+    if (state != null && list.any((a) => a.id == state)) {
+      state = null;
+      await _player?.stop();
+    }
+    var ok = 0, fail = 0;
+    for (final a in list) {
+      try {
+        final f = File(await resolveRecordingPath(a.filePath));
+        if (await f.exists()) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+        await db.deleteAttempt(a.id);
+        ok++;
+      } catch (_) {
+        fail++;
+      }
+    }
+    if (ok > 0) {
+      ref.invalidate(homeStatsProvider);
+      ref.invalidate(allAttemptsProvider);
+      for (final id in list.map((a) => a.topicId).toSet()) {
+        ref.invalidate(attemptsProvider(id));
+        ref.invalidate(attemptCountsProvider);
+      }
+    }
+    return (ok, fail);
+  }
+
+  /// 批量导出即兴尝试。
+  Future<(int, int)> shareAttempts(List<SpeechAttempt> list) async {
+    final files = <XFile>[];
+    var fail = 0;
+    for (final a in list) {
+      try {
+        final path = await resolveRecordingPath(a.filePath);
+        if (await File(path).exists()) {
+          files.add(XFile(path));
+        } else {
+          fail++;
+        }
+      } catch (_) {
+        fail++;
+      }
+    }
+    if (files.isNotEmpty) {
+      await Share.shareXFiles(files, subject: '言序挑战录音（${files.length} 个）');
+    }
+    return (files.length, fail);
+  }
 }
 
 final recordingListProvider =

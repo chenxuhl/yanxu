@@ -397,27 +397,36 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     ]);
   }
 
-  /// idle 态的历史入口：练过才显示，直达该话题的挑战历史页。
+  /// idle 态的历史入口：练过才显示，卡片式直达该话题的挑战历史页。
   Widget _buildHistoryEntry(BuildContext context, Topic topic) {
     final counts =
         ref.watch(attemptCountsProvider).valueOrNull ?? const <String, int>{};
     final n = counts[topic.id] ?? 0;
     if (n == 0) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-      child: Row(children: [
-        Icon(Icons.history, size: 14, color: Theme.of(context).hintColor),
-        const SizedBox(width: 4),
-        Text('已练 $n 次',
-            style: TextStyle(
-                fontSize: 12, color: Theme.of(context).hintColor)),
-        const Spacer(),
-        TextButton.icon(
-          icon: const Icon(Icons.play_circle_outline, size: 16),
-          label: const Text('历史录音', style: TextStyle(fontSize: 13)),
-          onPressed: () => context.push('/topic-history/${topic.id}'),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => context.push('/topic-history/${topic.id}'),
+          child: Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(children: [
+              Icon(Icons.history,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('已练 $n 次 · 点击查看本话题挑战记录',
+                    style:
+                        const TextStyle(fontSize: 13.5)),
+              ),
+              const Icon(Icons.chevron_right, size: 18),
+            ]),
+          ),
         ),
-      ]),
+      ),
     );
   }
 

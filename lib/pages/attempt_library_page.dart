@@ -11,15 +11,98 @@ import '../widgets/show_err.dart';
 
 /// 挑战录音库：全部即兴尝试总览 + 进步概览（次数/时长/打卡/评分趋势）。
 /// 行点击进该话题的挑战历史；播放走全 app 唯一声源 RecordingListController。
-class AttemptLibraryPage extends ConsumerWidget {
+/// 长按进入多选：批量删除 / 批量导出（对齐跟读全部录音页交互）。
+class AttemptLibraryPage extends ConsumerStatefulWidget {
   const AttemptLibraryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AttemptLibraryPage> createState() => _AttemptLibraryPageState();
+}
+
+class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
+  bool _selectMode = false;
+  final Set<int> _selected = {};
+
+  void _exitSelect() => setState(() {
+        _selectMode = false;
+        _selected.clear();
+      });
+
+  Future<void> _batchDelete(AppDb db, List<SpeechAttempt> rows) async {
+    final list = rows.where((a) => _selected.contains(a.id)).toList();
+    if (list.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('删除 ${list.length} 条挑战记录'),
+        content: const Text('录音文件将一并删除，不可恢复。确定吗？'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('删除')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final (done, fail) = await ref
+        .read(recordingListProvider.notifier)
+        .deleteAttempts(db, list);
+    if (!mounted) return;
+    _exitSelect();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(fail > 0 ? '已删除 $done 条，$fail 条失败' : '已删除 $done 条挑战记录')));
+  }
+
+  Future<void> _batchShare(List<SpeechAttempt> rows) async {
+    final list = rows.where((a) => _selected.contains(a.id)).toList();
+    if (list.isEmpty) return;
+    try {
+      final (_, fail) = await ref
+          .read(recordingListProvider.notifier)
+          .shareAttempts(list);
+      if (!mounted) return;
+      _exitSelect();
+      if (fail > 0) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$fail 个文件不存在，已跳过')));
+      }
+    } catch (e) {
+      if (mounted) showErr(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final attemptsAsync = ref.watch(allAttemptsProvider);
     final playingId = ref.watch(recordingListProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('挑战录音库')),
+      appBar: AppBar(
+        title: Text(_selectMode ? '已选 ${_selected.length} 项' : '挑战录音库'),
+        leading: _selectMode
+            ? IconButton(icon: const Icon(Icons.close), onPressed: _exitSelect)
+            : null,
+        actions: [
+          if (_selectMode)
+            IconButton(
+              icon: Icon(_selected.length == (attemptsAsync.valueOrNull?.length ?? 0)
+                  ? Icons.deselect
+                  : Icons.select_all),
+              tooltip: '全选/取消',
+              onPressed: () => setState(() {
+                final rows = attemptsAsync.valueOrNull ?? const <SpeechAttempt>[];
+                if (_selected.length == rows.length) {
+                  _selected.clear();
+                } else {
+                  _selected.addAll(rows.map((a) => a.id));
+                }
+              }),
+            ),
+        ],
+      ),
       body: attemptsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('加载失败: $e')),
@@ -31,19 +114,83 @@ class AttemptLibraryPage extends ConsumerWidget {
           final streak =
               ref.watch(homeStatsProvider).valueOrNull?.streak ?? 0;
           final stats = challengeStats(rows);
-          return ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              _ProgressCard(stats: stats, streak: streak),
+          return Column(children: [
+            // 多选模式隐藏总览卡，腾出选区可视高度
+            if (!_selectMode) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: _ProgressCard(stats: stats, streak: streak),
+              ),
               const SizedBox(height: 4),
-              for (final a in rows)
-                _AttemptTile(
-                  attempt: a,
-                  playing: a.id == playingId,
-                  topic: topics?.where((t) => t.id == a.topicId).firstOrNull,
-                ),
             ],
-          );
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: rows.length,
+                itemBuilder: (_, i) {
+                  final a = rows[i];
+                  final topic =
+                      topics?.where((t) => t.id == a.topicId).firstOrNull;
+                  if (_selectMode) {
+                    return CheckboxListTile(
+                      value: _selected.contains(a.id),
+                      onChanged: (_) => setState(() =>
+                          _selected.contains(a.id)
+                              ? _selected.remove(a.id)
+                              : _selected.add(a.id)),
+                      secondary: Icon(
+                          a.id == playingId
+                              ? Icons.graphic_eq
+                              : Icons.play_circle_outline,
+                          color: a.id == playingId ? Colors.red : null),
+                      title: Text(topic?.title ?? a.topicId,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w600)),
+                      subtitle: Text('${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    );
+                  }
+                  return _AttemptTile(
+                    attempt: a,
+                    playing: a.id == playingId,
+                    topic: topic,
+                    onLongPress: () => setState(() {
+                      _selectMode = true;
+                      _selected.add(a.id);
+                    }),
+                  );
+                },
+              ),
+            ),
+            // 多选操作栏
+            if (_selectMode)
+              SafeArea(
+                child: BottomAppBar(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _selected.isEmpty
+                            ? null
+                            : () => _batchShare(rows),
+                        icon: const Icon(Icons.ios_share),
+                        label: const Text('导出'),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        onPressed: _selected.isEmpty
+                            ? null
+                            : () => _batchDelete(ref.read(dbProvider), rows),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('删除'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ]);
         },
       ),
     );
@@ -110,15 +257,17 @@ class _ProgressCard extends StatelessWidget {
   }
 }
 
-/// 单条尝试：播放 + 话题名 + 分数徽标，点行进话题历史。
+/// 单条尝试：播放 + 话题名 + 分数徽标，点行进话题历史；长按进入多选。
 class _AttemptTile extends ConsumerWidget {
   final SpeechAttempt attempt;
   final bool playing;
   final Topic? topic;
+  final VoidCallback? onLongPress;
   const _AttemptTile({
     required this.attempt,
     required this.playing,
     required this.topic,
+    this.onLongPress,
   });
 
   @override
@@ -174,6 +323,7 @@ class _AttemptTile extends ConsumerWidget {
           const Icon(Icons.chevron_right, size: 18),
         ]),
         onTap: () => context.push('/topic-history/${a.topicId}'),
+        onLongPress: onLongPress,
       ),
     );
   }
