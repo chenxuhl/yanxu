@@ -46,7 +46,26 @@ class SpeechAttempts extends Table {
   TextColumn get review => text().nullable()(); // 评审 JSON，成功后回填
 }
 
-@DriftDatabase(tables: [Recordings, DailyState, MaterialStats, SpeechAttempts])
+/// 用户生成话题表（App 内 LLM 生成，schema v4）。与打包静态题库合并展示。
+class CustomTopics extends Table {
+  TextColumn get id => text()(); // 生成时即唯一（gen-<类别>-<时间戳>）
+  TextColumn get category => text()();
+  TextColumn get title => text()();
+  IntColumn get timeLimitSec => integer()();
+  TextColumn get hint => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [
+  Recordings,
+  DailyState,
+  MaterialStats,
+  SpeechAttempts,
+  CustomTopics
+])
 class AppDb extends _$AppDb {
   /// 时钟注入：streak/打卡的跨天逻辑可用假日期测（生产默认墙钟）。
   final DateTime Function() _now;
@@ -57,7 +76,7 @@ class AppDb extends _$AppDb {
   DateTime now() => _now();
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +101,10 @@ class AppDb extends _$AppDb {
           if (from < 3) {
             // v3 新增：即兴阐述尝试表
             await m.createTable(speechAttempts);
+          }
+          if (from < 4) {
+            // v4 新增：用户生成话题表（只建表不动任何旧数据）
+            await m.createTable(customTopics);
           }
         },
       );
@@ -244,6 +267,19 @@ class AppDb extends _$AppDb {
           ..orderBy([(s) => OrderingTerm.desc(s.id)]))
         .get();
   }
+
+  /// 用户生成话题：入库（id 冲突忽略——生成幂等）、全量、删除。
+  Future<void> addCustomTopic(CustomTopicsCompanion topic) =>
+      into(customTopics).insertOnConflictUpdate(topic);
+
+  Future<List<CustomTopic>> allCustomTopics() {
+    return (select(customTopics)
+          ..orderBy([(c) => OrderingTerm.desc(c.createdAt)]))
+        .get();
+  }
+
+  Future<void> deleteCustomTopic(String id) =>
+      (delete(customTopics)..where((c) => c.id.equals(id))).go();
 }
 
 LazyDatabase _open() {

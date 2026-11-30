@@ -1288,6 +1288,416 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
   }
 }
 
+class $CustomTopicsTable extends CustomTopics
+    with TableInfo<$CustomTopicsTable, CustomTopic> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomTopicsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _timeLimitSecMeta = const VerificationMeta(
+    'timeLimitSec',
+  );
+  @override
+  late final GeneratedColumn<int> timeLimitSec = GeneratedColumn<int>(
+    'time_limit_sec',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hintMeta = const VerificationMeta('hint');
+  @override
+  late final GeneratedColumn<String> hint = GeneratedColumn<String>(
+    'hint',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    category,
+    title,
+    timeLimitSec,
+    hint,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_topics';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomTopic> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('time_limit_sec')) {
+      context.handle(
+        _timeLimitSecMeta,
+        timeLimitSec.isAcceptableOrUnknown(
+          data['time_limit_sec']!,
+          _timeLimitSecMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_timeLimitSecMeta);
+    }
+    if (data.containsKey('hint')) {
+      context.handle(
+        _hintMeta,
+        hint.isAcceptableOrUnknown(data['hint']!, _hintMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomTopic map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomTopic(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      timeLimitSec: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_limit_sec'],
+      )!,
+      hint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hint'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomTopicsTable createAlias(String alias) {
+    return $CustomTopicsTable(attachedDatabase, alias);
+  }
+}
+
+class CustomTopic extends DataClass implements Insertable<CustomTopic> {
+  final String id;
+  final String category;
+  final String title;
+  final int timeLimitSec;
+  final String? hint;
+  final DateTime createdAt;
+  const CustomTopic({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.timeLimitSec,
+    this.hint,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['category'] = Variable<String>(category);
+    map['title'] = Variable<String>(title);
+    map['time_limit_sec'] = Variable<int>(timeLimitSec);
+    if (!nullToAbsent || hint != null) {
+      map['hint'] = Variable<String>(hint);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CustomTopicsCompanion toCompanion(bool nullToAbsent) {
+    return CustomTopicsCompanion(
+      id: Value(id),
+      category: Value(category),
+      title: Value(title),
+      timeLimitSec: Value(timeLimitSec),
+      hint: hint == null && nullToAbsent ? const Value.absent() : Value(hint),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CustomTopic.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomTopic(
+      id: serializer.fromJson<String>(json['id']),
+      category: serializer.fromJson<String>(json['category']),
+      title: serializer.fromJson<String>(json['title']),
+      timeLimitSec: serializer.fromJson<int>(json['timeLimitSec']),
+      hint: serializer.fromJson<String?>(json['hint']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'category': serializer.toJson<String>(category),
+      'title': serializer.toJson<String>(title),
+      'timeLimitSec': serializer.toJson<int>(timeLimitSec),
+      'hint': serializer.toJson<String?>(hint),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CustomTopic copyWith({
+    String? id,
+    String? category,
+    String? title,
+    int? timeLimitSec,
+    Value<String?> hint = const Value.absent(),
+    DateTime? createdAt,
+  }) => CustomTopic(
+    id: id ?? this.id,
+    category: category ?? this.category,
+    title: title ?? this.title,
+    timeLimitSec: timeLimitSec ?? this.timeLimitSec,
+    hint: hint.present ? hint.value : this.hint,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CustomTopic copyWithCompanion(CustomTopicsCompanion data) {
+    return CustomTopic(
+      id: data.id.present ? data.id.value : this.id,
+      category: data.category.present ? data.category.value : this.category,
+      title: data.title.present ? data.title.value : this.title,
+      timeLimitSec: data.timeLimitSec.present
+          ? data.timeLimitSec.value
+          : this.timeLimitSec,
+      hint: data.hint.present ? data.hint.value : this.hint,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomTopic(')
+          ..write('id: $id, ')
+          ..write('category: $category, ')
+          ..write('title: $title, ')
+          ..write('timeLimitSec: $timeLimitSec, ')
+          ..write('hint: $hint, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, category, title, timeLimitSec, hint, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomTopic &&
+          other.id == this.id &&
+          other.category == this.category &&
+          other.title == this.title &&
+          other.timeLimitSec == this.timeLimitSec &&
+          other.hint == this.hint &&
+          other.createdAt == this.createdAt);
+}
+
+class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
+  final Value<String> id;
+  final Value<String> category;
+  final Value<String> title;
+  final Value<int> timeLimitSec;
+  final Value<String?> hint;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const CustomTopicsCompanion({
+    this.id = const Value.absent(),
+    this.category = const Value.absent(),
+    this.title = const Value.absent(),
+    this.timeLimitSec = const Value.absent(),
+    this.hint = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomTopicsCompanion.insert({
+    required String id,
+    required String category,
+    required String title,
+    required int timeLimitSec,
+    this.hint = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       category = Value(category),
+       title = Value(title),
+       timeLimitSec = Value(timeLimitSec),
+       createdAt = Value(createdAt);
+  static Insertable<CustomTopic> custom({
+    Expression<String>? id,
+    Expression<String>? category,
+    Expression<String>? title,
+    Expression<int>? timeLimitSec,
+    Expression<String>? hint,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (category != null) 'category': category,
+      if (title != null) 'title': title,
+      if (timeLimitSec != null) 'time_limit_sec': timeLimitSec,
+      if (hint != null) 'hint': hint,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomTopicsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? category,
+    Value<String>? title,
+    Value<int>? timeLimitSec,
+    Value<String?>? hint,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return CustomTopicsCompanion(
+      id: id ?? this.id,
+      category: category ?? this.category,
+      title: title ?? this.title,
+      timeLimitSec: timeLimitSec ?? this.timeLimitSec,
+      hint: hint ?? this.hint,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (timeLimitSec.present) {
+      map['time_limit_sec'] = Variable<int>(timeLimitSec.value);
+    }
+    if (hint.present) {
+      map['hint'] = Variable<String>(hint.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomTopicsCompanion(')
+          ..write('id: $id, ')
+          ..write('category: $category, ')
+          ..write('title: $title, ')
+          ..write('timeLimitSec: $timeLimitSec, ')
+          ..write('hint: $hint, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDb extends GeneratedDatabase {
   _$AppDb(QueryExecutor e) : super(e);
   $AppDbManager get managers => $AppDbManager(this);
@@ -1295,6 +1705,7 @@ abstract class _$AppDb extends GeneratedDatabase {
   late final $DailyStateTable dailyState = $DailyStateTable(this);
   late final $MaterialStatsTable materialStats = $MaterialStatsTable(this);
   late final $SpeechAttemptsTable speechAttempts = $SpeechAttemptsTable(this);
+  late final $CustomTopicsTable customTopics = $CustomTopicsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1304,6 +1715,7 @@ abstract class _$AppDb extends GeneratedDatabase {
     dailyState,
     materialStats,
     speechAttempts,
+    customTopics,
   ];
 }
 
@@ -2062,6 +2474,233 @@ typedef $$SpeechAttemptsTableProcessedTableManager =
       SpeechAttempt,
       PrefetchHooks Function()
     >;
+typedef $$CustomTopicsTableCreateCompanionBuilder =
+    CustomTopicsCompanion Function({
+      required String id,
+      required String category,
+      required String title,
+      required int timeLimitSec,
+      Value<String?> hint,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$CustomTopicsTableUpdateCompanionBuilder =
+    CustomTopicsCompanion Function({
+      Value<String> id,
+      Value<String> category,
+      Value<String> title,
+      Value<int> timeLimitSec,
+      Value<String?> hint,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$CustomTopicsTableFilterComposer
+    extends Composer<_$AppDb, $CustomTopicsTable> {
+  $$CustomTopicsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeLimitSec => $composableBuilder(
+    column: $table.timeLimitSec,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hint => $composableBuilder(
+    column: $table.hint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomTopicsTableOrderingComposer
+    extends Composer<_$AppDb, $CustomTopicsTable> {
+  $$CustomTopicsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timeLimitSec => $composableBuilder(
+    column: $table.timeLimitSec,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hint => $composableBuilder(
+    column: $table.hint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomTopicsTableAnnotationComposer
+    extends Composer<_$AppDb, $CustomTopicsTable> {
+  $$CustomTopicsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get timeLimitSec => $composableBuilder(
+    column: $table.timeLimitSec,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get hint =>
+      $composableBuilder(column: $table.hint, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CustomTopicsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDb,
+          $CustomTopicsTable,
+          CustomTopic,
+          $$CustomTopicsTableFilterComposer,
+          $$CustomTopicsTableOrderingComposer,
+          $$CustomTopicsTableAnnotationComposer,
+          $$CustomTopicsTableCreateCompanionBuilder,
+          $$CustomTopicsTableUpdateCompanionBuilder,
+          (
+            CustomTopic,
+            BaseReferences<_$AppDb, $CustomTopicsTable, CustomTopic>,
+          ),
+          CustomTopic,
+          PrefetchHooks Function()
+        > {
+  $$CustomTopicsTableTableManager(_$AppDb db, $CustomTopicsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomTopicsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomTopicsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomTopicsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int> timeLimitSec = const Value.absent(),
+                Value<String?> hint = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomTopicsCompanion(
+                id: id,
+                category: category,
+                title: title,
+                timeLimitSec: timeLimitSec,
+                hint: hint,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String category,
+                required String title,
+                required int timeLimitSec,
+                Value<String?> hint = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CustomTopicsCompanion.insert(
+                id: id,
+                category: category,
+                title: title,
+                timeLimitSec: timeLimitSec,
+                hint: hint,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomTopicsTable, CustomTopic>(table),
+                  BaseReferences<_$AppDb, $CustomTopicsTable, CustomTopic>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomTopicsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDb,
+      $CustomTopicsTable,
+      CustomTopic,
+      $$CustomTopicsTableFilterComposer,
+      $$CustomTopicsTableOrderingComposer,
+      $$CustomTopicsTableAnnotationComposer,
+      $$CustomTopicsTableCreateCompanionBuilder,
+      $$CustomTopicsTableUpdateCompanionBuilder,
+      (CustomTopic, BaseReferences<_$AppDb, $CustomTopicsTable, CustomTopic>),
+      CustomTopic,
+      PrefetchHooks Function()
+    >;
 
 class $AppDbManager {
   final _$AppDb _db;
@@ -2074,4 +2713,6 @@ class $AppDbManager {
       $$MaterialStatsTableTableManager(_db, _db.materialStats);
   $$SpeechAttemptsTableTableManager get speechAttempts =>
       $$SpeechAttemptsTableTableManager(_db, _db.speechAttempts);
+  $$CustomTopicsTableTableManager get customTopics =>
+      $$CustomTopicsTableTableManager(_db, _db.customTopics);
 }

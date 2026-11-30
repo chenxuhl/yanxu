@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:drift/drift.dart' show Value;
 
+import '../data/db.dart';
 import '../data/providers.dart';
+import '../data/topics.dart' show Topic;
+import '../services/siliconflow.dart';
 import '../widgets/app_colors.dart';
+import '../widgets/show_err.dart';
 
-/// 话题列表：分类筛选 + 「已练 N 次」角标。
+/// 话题列表：静态题库 + 用户生成题合并展示（生成题带徽标可删）。
+/// 「AI 生成新话题」按当前分类现场出 5 道入库。
 class TopicsPage extends ConsumerStatefulWidget {
   const TopicsPage({super.key});
 
@@ -15,10 +21,12 @@ class TopicsPage extends ConsumerStatefulWidget {
 
 class _TopicsPageState extends ConsumerState<TopicsPage> {
   String? _filter;
+  bool _generating = false;
 
   @override
   Widget build(BuildContext context) {
     final topics = ref.watch(topicsProvider);
+    final customAsync = ref.watch(customTopicsProvider);
     final counts = ref.watch(attemptCountsProvider).valueOrNull ??
         const <String, int>{};
     return Scaffold(
@@ -41,8 +49,22 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('题库加载失败: $e')),
         data: (all) {
-          final shown =
-              _filter == null ? all : all.where((t) => t.category == _filter).toList();
+          final customs = customAsync.valueOrNull ?? const <CustomTopic>[];
+          // 合并：生成题转 Topic 视图（isGenerated 按 id 前缀识别），生成在前新鲜优先
+          final customsAsTopic = customs
+              .map((c) => Topic(
+                    id: c.id,
+                    category: c.category,
+                    title: c.title,
+                    timeLimitSec: c.timeLimitSec,
+                    hint: c.hint,
+                  ))
+              .toList();
+          final merged = [...customsAsTopic, ...all];
+          final generatedIds = customs.map((c) => c.id).toSet();
+          final shown = _filter == null
+              ? merged
+              : merged.where((t) => t.category == _filter).toList();
           return Column(children: [
             SizedBox(
               height: 40,
@@ -71,6 +93,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                       itemCount: shown.length,
                       itemBuilder: (_, i) {
                         final t = shown[i];
+                        final isCustom = generatedIds.contains(t.id);
                         final n = counts[t.id] ?? 0;
                         final accent = AppColors.categoryOf(t.category);
                         return Card(
@@ -81,23 +104,126 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                                 style: const TextStyle(
                                     fontSize: 15, fontWeight: FontWeight.w600)),
                             subtitle: Text(
-                                // 元数据分段：竖线分隔（Floor 10 禁中点串）
                                 '${t.category} | ${t.timeLimitSec ~/ 60} 分钟'
                                 '${n > 0 ? ' | 已练 $n 次' : ''}',
                                 style: TextStyle(
                                     fontSize: 12, color: AppColors.hint)),
-                            trailing: Icon(Icons.chevron_right,
-                                size: 18, color: accent),
+                            // 生成题徽标 + 长按删除（静态题无此交互）
+                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (isCustom)
+                                GestureDetector(
+                                  onTap: () => _deleteCustom(t.id),
+                                  child: const Icon(Icons.delete_outline,
+                                      size: 18, color: AppColors.hint),
+                                ),
+                              if (isCustom)
+                                const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                    isCustom ? 'AI 生成' : t.category,
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: accent)),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.chevron_right, size: 18),
+                            ]),
                             onTap: () => context.push('/topic-session/${t.id}'),
                           ),
                         );
                       },
                     ),
             ),
+            // AI 生成新话题
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: _generating
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.auto_awesome),
+                  label: Text(_generating ? '生成中…' : 'AI 生成新话题（按当前分类）'),
+                  onPressed: _generating ? null : _generateTopics,
+                ),
+              ),
+            ),
           ]);
         },
       ),
     );
+  }
+
+  /// 按当前分类（无筛选则取全部第一类）现场生成 5 道入库。
+  Future<void> _generateTopics() async {
+    final key = await siliconflowKey();
+    if (key == null || key.isEmpty) {
+      if (mounted) {
+        showErr(context, Exception('未配置 API key，请先到设置页填写'));
+      }
+      return;
+    }
+    final all = ref.read(topicsProvider).valueOrNull ?? [];
+    final category = _filter ?? (all.isNotEmpty ? all.first.category : '时事观点');
+    setState(() => _generating = true);
+    try {
+      final raw = await SiliconFlowTopicGen(key)
+          .generate(category: category, count: 5);
+      final db = ref.read(dbProvider);
+      final now = DateTime.now();
+      var added = 0;
+      for (var i = 0; i < raw.length; i++) {
+        final id = 'gen-$category-${now.millisecondsSinceEpoch}-$i';
+        await db.addCustomTopic(CustomTopicsCompanion.insert(
+          id: id,
+          category: category,
+          title: raw[i]['title'] as String,
+          timeLimitSec: raw[i]['timeLimitSec'] as int,
+          hint: Value(raw[i]['hint'] as String?),
+          createdAt: now,
+        ));
+        added++;
+      }
+      ref.invalidate(customTopicsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已生成 $added 道「$category」话题')));
+    } catch (e) {
+      if (mounted) showErr(context, e);
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Future<void> _deleteCustom(String id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('删除生成话题'),
+        content: const Text('仅删除话题，不影响已练记录。确定吗？'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('删除')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(dbProvider).deleteCustomTopic(id);
+    ref.invalidate(customTopicsProvider);
   }
 
   Widget _chip(String label, String? value) {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:yanxu/services/siliconflow.dart';
@@ -40,6 +42,22 @@ void main() {
         () => parseReview(
             '{"scores":{},"comments":{"内容深度":7},"suggestions":[]}'),
         throwsFormatException);
+  });
+
+  test('话题生成响应解析：合法数组过、缺 title 项丢弃', () {
+    // generate 的解析内联在方法里（网络类不做单测）；
+    // 此处锁 schema 形状：gen 流程依赖 title/timeLimitSec/hint 三键
+    const body =
+        '{"topics":[{"title":"测试题","timeLimitSec":180,"hint":"角度"},'
+        '{"timeLimitSec":120}]}';
+    final data = jsonDecode(body) as Map<String, dynamic>;
+    final list = data['topics'] as List;
+    final valid = [
+      for (final t in list)
+        if (t is Map<String, dynamic> && t['title'] is String) t
+    ];
+    expect(valid.length, 1, reason: '缺 title 的项必须被丢弃');
+    expect(valid.first['hint'], '角度');
   });
 
   test('通用类 prompt 含教练四维并注明转写稿', () {

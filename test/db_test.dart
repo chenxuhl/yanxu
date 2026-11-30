@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -149,6 +150,51 @@ void main() {
     await v3.addAttempt('cur-001', 'a.m4a', 90);
     expect((await v3.attemptsOf('cur-001')).length, 1, reason: '新表可用');
     await v3.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('v3 旧库升级到 v4：全部历史保留，custom_topics 可用', () async {
+    final dir = Directory.systemTemp.createTempSync();
+    final dbFile = File('${dir.path}/m34.db');
+    final raw = sqlite3.open(dbFile.path);
+    raw.execute(
+        'CREATE TABLE recordings (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'material_id TEXT NOT NULL, file_path TEXT NOT NULL, '
+        'created_at INTEGER NOT NULL, duration_sec INTEGER NOT NULL)');
+    raw.execute(
+        'CREATE TABLE daily_state (day INTEGER NOT NULL PRIMARY KEY, '
+        'done INTEGER NOT NULL DEFAULT 0)');
+    raw.execute(
+        'CREATE TABLE material_stats (material_id TEXT NOT NULL PRIMARY KEY, '
+        'open_count INTEGER NOT NULL DEFAULT 0, last_opened_at INTEGER NOT NULL)');
+    raw.execute(
+        'CREATE TABLE speech_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'topic_id TEXT NOT NULL, file_path TEXT NOT NULL, '
+        'created_at INTEGER NOT NULL, duration_sec INTEGER NOT NULL, '
+        'transcript TEXT, review TEXT)');
+    raw.execute(
+        "INSERT INTO recordings (material_id, file_path, created_at, duration_sec) "
+        "VALUES ('m1', 'rec.m4a', 0, 30)");
+    raw.execute(
+        "INSERT INTO speech_attempts (topic_id, file_path, created_at, duration_sec) "
+        "VALUES ('cur-001', 'att.m4a', 0, 90)");
+    raw.execute('PRAGMA user_version = 3');
+    raw.close();
+
+    final v4 = AppDb(NativeDatabase(dbFile));
+    expect((await v4.recordingsOf('m1')).length, 1, reason: '跟读录音必须保留');
+    expect((await v4.attemptsOf('cur-001')).length, 1, reason: '即兴尝试必须保留');
+    expect(await v4.streak(), 0, reason: 'v3 库 daily_state 无打卡行，streak 本就该 0（数据保留≠凭空造数据）');
+    await v4.addCustomTopic(CustomTopicsCompanion.insert(
+      id: 'gen-1',
+      category: '时事观点',
+      title: '生成测试题',
+      timeLimitSec: 180,
+      hint: const Value('提示'),
+      createdAt: DateTime(2026, 11, 19),
+    ));
+    expect(await v4.allCustomTopics().then((l) => l.length), 1, reason: '生成话题表可用');
+    await v4.close();
     dir.deleteSync(recursive: true);
   });
 

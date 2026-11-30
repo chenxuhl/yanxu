@@ -62,6 +62,20 @@ String _mapHttpError(int status) {
   }
 }
 
+/// 剥 ```json 围栏：LLM 常带 markdown fence（曾缺失导致 Undefined name）。
+String _stripFence(String body) {
+  var s = body.trim();
+  if (s.startsWith('```')) {
+    final firstNl = s.indexOf('\n');
+    if (firstNl > 0) s = s.substring(firstNl + 1);
+    if (s.endsWith('```')) {
+      s = s.substring(0, s.length - 3);
+    }
+    s = s.trim();
+  }
+  return s;
+}
+
 /// 转写：m4a 直传 SenseVoice，返回文本。
 class SiliconFlowTranscript {
   final String apiKey;
@@ -128,5 +142,68 @@ class SiliconFlowReview {
       throw const FormatException('评审响应缺 choices 内容');
     }
     return parseReview(content);
+  }
+}
+
+/// 生成话题：DeepSeek 按类别出新题，schema 与打包题库一致。
+/// 返回原始 JSON 数组（id 由调用方按 gen-<类别>-<时间戳> 规则补）。
+class SiliconFlowTopicGen {
+  final String apiKey;
+  SiliconFlowTopicGen(this.apiKey);
+
+  Future<List<Map<String, dynamic>>> generate({
+    required String category,
+    required int count,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse(kChatEndpoint),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': kSiliconFlowReviewModel,
+            'messages': [
+              {
+                'role': 'user',
+                'content': '''
+为中文即兴表达训练出 $count 道「$category」类话题。要求：
+1. 贴近真实表达场景，题目一句话，避免与常见面试题雷同
+2. 每题给 timeLimitSec（120 或 180）和 2~3 个词的 hint（切入角度提示）
+3. 严格输出 JSON：{"topics":[{"title":"...","timeLimitSec":180,"hint":"..."}]}，不要输出任何其他文字''',
+              },
+            ],
+            'max_tokens': 1500,
+            'temperature': 0.8,
+            'response_format': {'type': 'json_object'},
+          }),
+        )
+        .timeout(const Duration(seconds: 90));
+    if (resp.statusCode != 200) {
+      throw Exception(_mapHttpError(resp.statusCode));
+    }
+    final data = jsonDecode(resp.body);
+    final content =
+        (data['choices']?[0]?['message']?['content']) as String?;
+    if (content == null) {
+      throw const FormatException('生成响应缺 choices 内容');
+    }
+    final parsed = jsonDecode(_stripFence(content));
+    final list = parsed is Map<String, dynamic> ? parsed['topics'] : parsed;
+    if (list is! List || list.isEmpty) {
+      throw const FormatException('生成结果缺 topics 列表');
+    }
+    return [
+      for (final t in list)
+        if (t is Map<String, dynamic> &&
+            t['title'] is String &&
+            (t['timeLimitSec'] is int || t['timeLimitSec'] is num))
+          {
+            'title': t['title'] as String,
+            'timeLimitSec': (t['timeLimitSec'] as num).toInt(),
+            if (t['hint'] is String) 'hint': t['hint'] as String,
+          }
+    ];
   }
 }

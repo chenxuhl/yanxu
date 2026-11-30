@@ -20,6 +20,12 @@ final topicsProvider = FutureProvider<List<Topic>>((ref) async {
   return parseTopics(raw);
 });
 
+/// 用户生成话题（db custom_topics 表，生成按钮写入，删除后 invalidate）。
+final customTopicsProvider =
+    FutureProvider<List<CustomTopic>>((ref) async {
+  return ref.watch(dbProvider).allCustomTopics();
+});
+
 /// 各话题尝试次数（topicId → 次数），列表页「已练 N 次」角标。
 final attemptCountsProvider = FutureProvider<Map<String, int>>((ref) async {
   return ref.watch(dbProvider).attemptCounts();
