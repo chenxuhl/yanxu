@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/siliconflow.dart';
+import 'app_colors.dart';
 
 /// 评审结果卡：四维分数行 + 建议列表。会话页 done 态与历史页共用。
 class ReviewCard extends StatelessWidget {
@@ -36,7 +37,7 @@ class ReviewCard extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: _scoreColor(context, review.scores[dim]!))),
+                      color: AppColors.scoreOf(context, review.scores[dim]!.toDouble()))),
             ]),
               ...(review.comments[dim] != null
                   ? [
@@ -79,10 +80,5 @@ class ReviewCard extends StatelessWidget {
     );
   }
 
-  Color _scoreColor(BuildContext context, int score) {
-    if (score >= 8) return const Color(0xFF3D8B5F);
-    if (score >= 5) return const Color(0xFFD9912F);
-    return Theme.of(context).colorScheme.error;
-  }
 }
 

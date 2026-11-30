@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/db.dart';
 import '../data/paths.dart' show resolveRecordingPath;
 import '../data/providers.dart';
+import '../widgets/app_colors.dart';
 import '../data/recording_list.dart';
 import '../data/topics.dart' show Topic;
 import '../services/attempt_pipeline.dart';
@@ -106,7 +107,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
       ListTile(
         leading: Icon(
             widget.playing ? Icons.graphic_eq : Icons.play_circle_outline,
-            color: widget.playing ? Colors.red : null),
+            color: widget.playing ? AppColors.danger : null),
         title:
             Text('${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'),
         trailing: IconButton(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'pages/home_page.dart';
 import 'pages/topics_page.dart';
 import 'router.dart';
+import 'widgets/app_colors.dart';
 
 void main() {
   runApp(const ProviderScope(child: YanxuApp()));
@@ -13,14 +14,14 @@ void main() {
 
 /// 言序 · 纸墨设计系统（v2）
 /// 三层纸色 + 墨绿主色 + 衬线标题字 + 极简控件皮肤。
-/// 「丑」的来源逐一治理：默认字体没气质 / 层次扁平 / 控件浮于通用样式。
+/// 颜色一律走 AppColors 令牌（页面禁止字面色）。
 class YanxuApp extends StatelessWidget {
   const YanxuApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF3D6B5C); // 松绿墨
-    const paper = Color(0xFFF7F4EE); // 纸面
+    const seed = AppColors.primary;
+    const paper = AppColors.paper;
     final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
       surface: paper,
       surfaceContainerLowest: Colors.white,
@@ -32,10 +33,9 @@ class YanxuApp extends StatelessWidget {
     final theme = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
-      fontFamilyFallback: const ['serif'],
       textTheme: textTheme.apply(
-        bodyColor: const Color(0xFF2E3328),
-        displayColor: const Color(0xFF2E3328),
+        bodyColor: AppColors.ink,
+        displayColor: AppColors.ink,
       ).copyWith(
         // 标题级全衬线化——「言之有序」的书卷气从 typography 开始
         displayLarge: textTheme.displayLarge?.copyWith(fontFamily: serifFamily),
@@ -50,13 +50,13 @@ class YanxuApp extends StatelessWidget {
         titleLarge: textTheme.titleLarge?.copyWith(fontFamily: serifFamily),
         titleMedium: textTheme.titleMedium?.copyWith(fontFamily: serifFamily),
       ),
-      scaffoldBackgroundColor: const Color(0xFFEFEAE0), // 桌面底衬：纸外灰襪
+      scaffoldBackgroundColor: AppColors.desk, // 桌面底衬
       appBarTheme: const AppBarTheme(
         centerTitle: true,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        foregroundColor: Color(0xFF304A3F),
+        foregroundColor: AppColors.inkDeep,
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -65,7 +65,7 @@ class YanxuApp extends StatelessWidget {
         margin: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(20)),
-          side: BorderSide(color: Color(0xFFE3DDCE), width: 1),
+          side: BorderSide(color: AppColors.cardBorder, width: 1),
         ),
       ),
       chipTheme: const ChipThemeData(
@@ -93,7 +93,7 @@ class YanxuApp extends StatelessWidget {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 26,
-            color: selected ? seed : const Color(0xFF9A9689),
+            color: selected ? seed : AppColors.navIdle,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -101,16 +101,16 @@ class YanxuApp extends StatelessWidget {
           return TextStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-            color: selected ? seed : const Color(0xFF9A9689),
+            color: selected ? seed : AppColors.navIdle,
           );
         }),
       ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Color(0xFF304A3F),
+        backgroundColor: AppColors.inkDeep,
         contentTextStyle: TextStyle(color: Colors.white, fontSize: 14),
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFFE3DDCE)),
+      dividerTheme: const DividerThemeData(color: AppColors.cardBorder),
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),

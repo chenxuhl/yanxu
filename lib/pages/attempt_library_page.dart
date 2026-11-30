@@ -8,6 +8,7 @@ import '../data/providers.dart';
 import '../data/recording_list.dart';
 import '../data/topics.dart' show Topic;
 import '../widgets/show_err.dart';
+import '../widgets/app_colors.dart';
 
 /// 挑战录音库：全部即兴尝试总览 + 进步概览（次数/时长/打卡/评分趋势）。
 /// 行点击进该话题的挑战历史；播放走全 app 唯一声源 RecordingListController。
@@ -41,7 +42,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('取消')),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('删除')),
         ],
@@ -142,7 +143,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                           a.id == playingId
                               ? Icons.graphic_eq
                               : Icons.play_circle_outline,
-                          color: a.id == playingId ? Colors.red : null),
+                          color: a.id == playingId ? AppColors.danger : null),
                       title: Text(topic?.title ?? a.topicId,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -179,7 +180,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                         label: const Text('导出'),
                       ),
                       TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        style: TextButton.styleFrom(foregroundColor: AppColors.danger),
                         onPressed: _selected.isEmpty
                             ? null
                             : () => _batchDelete(ref.read(dbProvider), rows),
@@ -280,7 +281,7 @@ class _AttemptTile extends ConsumerWidget {
         leading: IconButton(
           icon: Icon(
               playing ? Icons.graphic_eq : Icons.play_circle_outline,
-              color: playing ? Colors.red : null),
+              color: playing ? AppColors.danger : null),
           onPressed: () async {
             try {
               await ref
@@ -309,7 +310,7 @@ class _AttemptTile extends ConsumerWidget {
               padding:
                   const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: _scoreColor(context, score).withValues(alpha: 0.12),
+                color: AppColors.scoreOf(context, score).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -317,7 +318,7 @@ class _AttemptTile extends ConsumerWidget {
                 style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: _scoreColor(context, score)),
+                    color: AppColors.scoreOf(context, score)),
               ),
             ),
           const Icon(Icons.chevron_right, size: 18),
@@ -328,9 +329,4 @@ class _AttemptTile extends ConsumerWidget {
     );
   }
 
-  Color _scoreColor(BuildContext context, double score) {
-    if (score >= 8) return const Color(0xFF3D8B5F);
-    if (score >= 5) return const Color(0xFFD9912F);
-    return Theme.of(context).colorScheme.error;
-  }
 }

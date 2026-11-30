@@ -10,8 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/materials.dart';
 import '../data/providers.dart';
+import '../widgets/app_colors.dart';
 import '../data/recording_session.dart';
 import '../widgets/circle_button.dart' show CircleButton, confirmDiscardRecording;
+import '../widgets/motion.dart';
 
 /// 滚速：按人的读速定义，单位「行/分钟」。字号变化时按行高等比缩放，读速恒定。
 /// 参考锚点：中文正常朗读 ~240字/分；一行约16字 → 正常 ≈ 15行/分。
@@ -341,7 +343,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                   style: TextStyle(
                       fontSize: 13,
                       color: recording && !paused
-                          ? Colors.red
+                          ? AppColors.danger
                           : Theme.of(context).hintColor),
                 ),
                 if (!recording && _reachedEnd)
@@ -361,7 +363,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
               child: SizedBox(
                 height: 100,
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
+                  duration: motionOf(context),
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeInCubic,
                   // 共享轴：旧件往左滑出+淡、新件从右滑入+淡（同轴运动，无缩放跳变）
@@ -386,7 +388,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                             CircleButton(
                               icon: Icons.stop,
                               label: '结束',
-                              background: Colors.red,
+                              background: AppColors.danger,
                               foreground: Colors.white,
                               onPressed: _toggleRecord,
                             ),

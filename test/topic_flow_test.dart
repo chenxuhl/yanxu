@@ -54,7 +54,7 @@ void main() {
 
     // 1. 话题列表：标题与分类可见
     expect(find.text('你怎么看远程办公？'), findsOneWidget);
-    expect(find.text('时事观点 · 3 分钟'), findsOneWidget);
+    expect(find.textContaining('时事观点'), findsWidgets);
 
     // 2. 点进会话页：题面分类 + 待机提示
     await tester.tap(find.text('你怎么看远程办公？'));

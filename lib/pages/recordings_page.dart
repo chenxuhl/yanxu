@@ -5,6 +5,7 @@ import '../data/db.dart';
 import '../data/materials.dart';
 import '../data/paths.dart';
 import '../data/providers.dart';
+import '../widgets/app_colors.dart';
 import '../data/recording_list.dart';
 import 'history_page.dart' show recordingRow;
 
@@ -40,7 +41,7 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('取消')),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('删除')),
         ],
@@ -149,7 +150,7 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                   }),
                   secondary: Icon(
                       playing ? Icons.graphic_eq : Icons.play_circle_outline,
-                      color: playing ? Colors.red : null),
+                      color: playing ? AppColors.danger : null),
                   title: Text(title,
                       style: const TextStyle(
                           fontSize: 15, fontWeight: FontWeight.w500)),
@@ -176,7 +177,7 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                     ),
                     TextButton.icon(
                       style: TextButton.styleFrom(
-                          foregroundColor: Colors.red),
+                          foregroundColor: AppColors.danger),
                       onPressed: _selected.isEmpty
                           ? null
                           : () => _batchDelete(db, rows),

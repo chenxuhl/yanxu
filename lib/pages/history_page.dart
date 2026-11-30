@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/db.dart';
 import '../data/paths.dart';
 import '../data/providers.dart';
+import '../widgets/app_colors.dart';
 import '../data/recording_list.dart';
 
 /// 单素材录音历史。播放/分享/删除全部委托共享控制器，列表数据来自
@@ -51,7 +52,7 @@ Widget recordingRow(BuildContext context, WidgetRef ref, AppDb db, Recording r,
   return ListTile(
     key: key,
     leading: Icon(playing ? Icons.graphic_eq : Icons.play_circle_outline,
-        color: playing ? Colors.red : null),
+        color: playing ? AppColors.danger : null),
     title: Text(title ?? fmtDateTime(r.createdAt),
         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
     subtitle: Text(

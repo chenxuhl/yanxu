@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/providers.dart';
+import '../widgets/app_colors.dart';
 
-/// 话题列表：分类筛选 + 今日推荐 + 「已练 N 次」角标。
+/// 话题列表：分类筛选 + 「已练 N 次」角标。
 class TopicsPage extends ConsumerStatefulWidget {
   const TopicsPage({super.key});
 
@@ -29,6 +30,11 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
             tooltip: '挑战录音库',
             onPressed: () => context.push('/attempts-library'),
           ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: '设置',
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
       body: topics.when(
@@ -52,13 +58,21 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
             ),
             Expanded(
               child: shown.isEmpty
-                  ? const Center(child: Text('该分类暂无话题'))
+                  ? Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Text('该分类暂无话题'),
+                      const SizedBox(height: 12),
+                      FilledButton.tonal(
+                          onPressed: () => setState(() => _filter = null),
+                          child: const Text('看全部话题')),
+                    ]))
                   : ListView.builder(
                       padding: const EdgeInsets.all(12),
                       itemCount: shown.length,
                       itemBuilder: (_, i) {
                         final t = shown[i];
                         final n = counts[t.id] ?? 0;
+                        final accent = AppColors.categoryOf(t.category);
                         return Card(
                           child: ListTile(
                             title: Text(t.title,
@@ -66,10 +80,14 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                     fontSize: 15, fontWeight: FontWeight.w600)),
-                            subtitle:
-                                Text('${t.category} · ${t.timeLimitSec ~/ 60} 分钟'
-                                '${n > 0 ? ' · 已练 $n 次' : ''}'),
-                            trailing: const Icon(Icons.chevron_right),
+                            subtitle: Text(
+                                // 元数据分段：竖线分隔（Floor 10 禁中点串）
+                                '${t.category} | ${t.timeLimitSec ~/ 60} 分钟'
+                                '${n > 0 ? ' | 已练 $n 次' : ''}',
+                                style: TextStyle(
+                                    fontSize: 12, color: AppColors.hint)),
+                            trailing: Icon(Icons.chevron_right,
+                                size: 18, color: accent),
                             onTap: () => context.push('/topic-session/${t.id}'),
                           ),
                         );
@@ -84,11 +102,17 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
 
   Widget _chip(String label, String? value) {
     final selected = _filter == value;
+    final color = AppColors.categoryOf(value);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilterChip(
         label: Text(label),
         selected: selected,
+        selectedColor: color.withValues(alpha: 0.15),
+        checkmarkColor: color,
+        labelStyle: TextStyle(
+            color: selected ? color : null,
+            fontWeight: selected ? FontWeight.w600 : null),
         onSelected: (_) => setState(() => _filter = value),
       ),
     );

@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 
 import '../data/db.dart';
 import '../data/providers.dart';
+import '../widgets/app_colors.dart';
 import '../data/topics.dart';
 import '../services/attempt_pipeline.dart';
 import '../services/siliconflow.dart';
@@ -18,6 +19,7 @@ import '../data/recording_session.dart' show recordingFileName;
 import '../widgets/circle_button.dart' show confirmDiscardRecording, CircleButton;
 import '../widgets/review_card.dart';
 import '../widgets/show_err.dart';
+import '../widgets/motion.dart';
 
 /// 即兴挑战会话页：题面 → 限时录音 → 自动转写 → AI 评审 → 报告。
 /// 状态机：idle → recording ⇄ paused → saving → transcribing → reviewing
@@ -324,17 +326,17 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                     // 最后 10 秒：红色 + 字号逐级放大 + 轻微脉冲，压迫感拉满
                     AnimatedScale(
                       scale: remain <= 10 ? 1.3 : 1.0,
-                      duration: const Duration(milliseconds: 300),
+                      duration: motionOf(context, base: 300),
                       curve: Curves.easeOutCubic,
                       child: AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 300),
+                        duration: motionOf(context, base: 300),
                         style: TextStyle(
                           // 基准 56，进入最后 10 秒整体放大（AnimatedScale 承担）
                           fontSize: 56,
                           fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: remain <= 10
-                              ? Colors.red
+                              ? AppColors.danger
                               : Theme.of(context).colorScheme.primary,
                         ),
                         child: Text(
@@ -365,7 +367,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               CircleButton(
                   icon: Icons.stop,
                   label: '结束',
-                  background: Colors.red,
+                  background: AppColors.danger,
                   foreground: Colors.white,
                   onPressed: _stop),
               CircleButton(

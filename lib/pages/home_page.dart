@@ -7,6 +7,8 @@ import '../data/db.dart';
 import '../data/materials.dart';
 import '../data/paths.dart' show fmtDateTime;
 import '../data/providers.dart';
+import '../widgets/app_colors.dart';
+import '../widgets/motion.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -99,7 +101,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             ]),
                             Row(children: [
                               const Icon(Icons.local_fire_department,
-                                  color: Colors.deepOrange, size: 16),
+                                  color: AppColors.fire, size: 16),
                               const SizedBox(width: 2),
                               Text('${stats.value?.streak ?? 0} 天',
                                   style: const TextStyle(
@@ -182,7 +184,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       padding: const EdgeInsets.only(right: 8),
       child: AnimatedScale(
         scale: selected ? 1.05 : 1.0,
-        duration: const Duration(milliseconds: 150),
+        duration: motionOf(context, base: 150),
         curve: Curves.easeOut,
         child: FilterChip(
           label: Text(label),
@@ -308,7 +310,7 @@ class _PressableCardState extends State<_PressableCard> {
       onTap: widget.onTap,
       child: AnimatedScale(
         scale: _down ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 130),
+        duration: motionOf(context, base: 130),
         curve: Curves.easeOut,
         child: widget.child,
       ),
