@@ -13,6 +13,7 @@ import 'package:record/record.dart';
 import '../data/db.dart';
 import '../data/providers.dart';
 import '../widgets/app_colors.dart';
+import '../widgets/app_typography.dart';
 import '../data/topics.dart';
 import '../services/attempt_pipeline.dart';
 import '../services/siliconflow.dart';
@@ -346,10 +347,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                       curve: Curves.easeOutCubic,
                       child: AnimatedDefaultTextStyle(
                         duration: motionOf(context, base: 300),
-                        style: TextStyle(
-                          // 基准 56，进入最后 10 秒整体放大（AnimatedScale 承担）
-                          fontSize: 56,
-                          fontWeight: FontWeight.w700,
+                        style: AppTypography.timer.copyWith(
+                          // 基准 56（衬线），进入最后 10 秒整体放大（AnimatedScale 承担）
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: remain <= 10
                               ? AppColors.danger
@@ -409,10 +408,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                       ? Icons.play_arrow
                       : Icons.pause,
                   label: _stage == _Stage.paused ? '继续' : '暂停',
-                  background:
-                      Theme.of(context).colorScheme.secondaryContainer,
-                  foreground:
-                      Theme.of(context).colorScheme.onSecondaryContainer,
+                  background: AppColors.desk,
+                  foreground: AppColors.ink,
                   onPressed: _togglePause),
             ],
           ),
@@ -422,10 +419,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: CircleAvatar(
             radius: 36,
-            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            backgroundColor: AppColors.primary,
             child: IconButton(
               icon: const Icon(Icons.mic, size: 34),
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
+              color: Colors.white,
               onPressed: _startRecording,
             ),
           ),

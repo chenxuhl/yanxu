@@ -49,7 +49,10 @@ Widget recordingRow(BuildContext context, WidgetRef ref, AppDb db, Recording r,
     }
   }
 
-  return ListTile(
+  // 与挑战录音库同一种皮：Card 行（此前裸 ListTile 坐 desk 上，两种表面语言）
+  return Card(
+    margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+    child: ListTile(
     key: key,
     leading: Icon(playing ? Icons.graphic_eq : Icons.play_circle_outline,
         color: playing ? AppColors.danger : null),
@@ -74,5 +77,6 @@ Widget recordingRow(BuildContext context, WidgetRef ref, AppDb db, Recording r,
         onPressed: () => guarded(() => controller.delete(db, r)),
       ),
     ]),
+  ),
   );
 }

@@ -8,6 +8,7 @@ import '../data/providers.dart';
 import '../data/topics.dart' show Topic;
 import '../services/siliconflow.dart';
 import '../widgets/app_colors.dart';
+import '../widgets/app_typography.dart';
 import '../widgets/show_err.dart';
 
 /// 话题列表：静态题库 + 用户生成题合并展示（生成题带徽标可删）。
@@ -274,39 +275,38 @@ class _WeaknessCard extends StatelessWidget {
     final w = profile.valueOrNull;
     if (w == null || w.isEmpty) return const SizedBox.shrink();
     final accent = Theme.of(context).colorScheme.primary;
-    return Container(
-      width: double.infinity,
-      color: accent.withValues(alpha: 0.06),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.track_changes, size: 14, color: accent),
-          const SizedBox(width: 6),
-          Text('你的共性弱点（AI 从历次建议中归纳）',
-              style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: accent)),
-        ]),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final item in w)
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+    // 与全页同一种表面语言：Card（此前是全宽色带，第三种皮）
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.track_changes, size: 14, color: accent),
+            const SizedBox(width: 6),
+            Text('你的共性弱点（AI 从历次建议中归纳）',
+                style: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.w600, color: accent)),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final item in w)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(item, style: AppTypography.body),
                 ),
-                child: Text(item,
-                    style: const TextStyle(fontSize: 12)),
-              ),
-          ],
-        ),
-      ]),
+            ],
+          ),
+        ]),
+      ),
     );
   }
 }

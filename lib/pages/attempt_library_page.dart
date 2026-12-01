@@ -9,6 +9,7 @@ import '../data/recording_list.dart';
 import '../data/topics.dart' show Topic;
 import '../widgets/show_err.dart';
 import '../widgets/app_colors.dart';
+import '../widgets/app_typography.dart';
 
 /// 挑战录音库：全部即兴尝试总览 + 进步概览（次数/时长/打卡/评分趋势）。
 /// 行点击进该话题的挑战历史；播放走全 app 唯一声源 RecordingListController。
@@ -109,7 +110,9 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
         error: (e, _) => Center(child: Text('加载失败: $e')),
         data: (rows) {
           if (rows.isEmpty) {
-            return const Center(child: Text('还没有挑战记录，去练第一题吧'));
+            return const Center(
+                child: _EmptyHint(
+                    icon: Icons.mic_external_on, text: '还没有挑战记录'));
           }
           final topics = ref.watch(allTopicsProvider).valueOrNull;
           final streak =
@@ -198,7 +201,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
   }
 }
 
-/// 进步概览卡：四格指标 + 评分趋势一行。
+/// 进步概览卡：四格指标 + 评分趋势一行（数字衬线化，360dp 不溢出）。
 class _ProgressCard extends StatelessWidget {
   final ChallengeStats stats;
   final int streak;
@@ -216,18 +219,14 @@ class _ProgressCard extends StatelessWidget {
             for (final (v, label) in [
               ('${stats.totalAttempts}', '总挑战'),
               ('${stats.weekAttempts}', '本周挑战'),
-              ('${(stats.totalSec / 60).round()}', '累计分钟'),
               ('$streak 天', '连续打卡'),
               (stats.avgScore?.toStringAsFixed(1) ?? '—', '平均分'),
             ]) ...[
               Expanded(
                 child: Column(children: [
-                  Text(v,
-                      style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.w700)),
+                  Text(v, style: AppTypography.serifDisplay),
                   const SizedBox(height: 2),
-                  Text(label,
-                      style: TextStyle(fontSize: 11, color: hint)),
+                  Text(label, style: AppTypography.caption.copyWith(color: hint)),
                 ]),
               ),
             ]
@@ -238,7 +237,7 @@ class _ProgressCard extends StatelessWidget {
               Icon(delta >= 0 ? Icons.trending_up : Icons.trending_down,
                   size: 14,
                   color: delta >= 0
-                      ? const Color(0xFF3D8B5F)
+                      ? AppColors.good
                       : Theme.of(context).colorScheme.error),
               const SizedBox(width: 4),
               Text(
@@ -248,7 +247,7 @@ class _ProgressCard extends StatelessWidget {
                 style: TextStyle(
                     fontSize: 12,
                     color: delta >= 0
-                        ? const Color(0xFF3D8B5F)
+                        ? AppColors.good
                         : Theme.of(context).colorScheme.error),
               ),
             ]),
@@ -330,4 +329,22 @@ class _AttemptTile extends ConsumerWidget {
     );
   }
 
+}
+
+/// 空态统一件（与话题历史页同款）。
+class _EmptyHint extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _EmptyHint({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 40, color: Theme.of(context).hintColor),
+        const SizedBox(height: 12),
+        Text(text, style: AppTypography.serifTitle),
+      ]),
+    );
+  }
 }

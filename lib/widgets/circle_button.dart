@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_colors.dart';
+
 /// 圆形控制钮：录音/结束/暂停等录音控制统一件（radius 36 + 下方 12px 标签）。
 /// 此前 reader_page._circleBtn 与 topic_session_page._circle 各抄一份。
 class CircleButton extends StatelessWidget {
@@ -34,8 +36,8 @@ class CircleButton extends StatelessWidget {
       Text(label,
           style: TextStyle(
               fontSize: 12,
-              color: background == Colors.red
-                  ? Colors.red
+              color: background == AppColors.danger
+                  ? AppColors.danger
                   : Theme.of(context).hintColor)),
     ]);
   }
@@ -55,6 +57,9 @@ Future<bool> confirmDiscardRecording(BuildContext context) async {
             child: const Text('继续录音')),
         TextButton(
             onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(
+                foregroundColor: AppColors.danger,
+                textStyle: const TextStyle(fontWeight: FontWeight.w600)),
             child: const Text('丢弃并离开')),
       ],
     ),

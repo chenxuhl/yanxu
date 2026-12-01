@@ -11,6 +11,7 @@ import '../services/attempt_pipeline.dart';
 import '../services/siliconflow.dart';
 import '../widgets/review_card.dart';
 import '../widgets/show_err.dart';
+import '../widgets/app_typography.dart';
 
 /// 即兴尝试历史：某话题的全部练习记录。播放走共享 RecordingListController
 /// （唯一 AudioPlayer，此前本页私建播放器破坏「全 app 唯一声源」契约），
@@ -44,7 +45,7 @@ class TopicHistoryPage extends ConsumerWidget {
         error: (e, _) => Center(child: Text('加载失败: $e')),
         data: (rows) {
           if (rows.isEmpty) {
-            return const Center(child: Text('还没有练习记录'));
+            return const _EmptyHint(icon: Icons.history_edu, text: '还没有练习记录');
           }
           return ListView.builder(
             padding: const EdgeInsets.all(12),
@@ -186,7 +187,14 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
       if (_busyStage != null)
         Padding(
           padding: const EdgeInsets.all(8),
-          child: Text(_busyStage!, style: const TextStyle(fontSize: 12)),
+          child: Row(children: [
+            const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 8),
+            Text(_busyStage!, style: AppTypography.body),
+          ]),
         ),
       const SizedBox(height: 8),
     ]);
@@ -203,4 +211,22 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
           ),
         ),
       );
+}
+
+/// 空态统一件：图标 + 衬线一句话 + 提示（此前裸 Text）。
+class _EmptyHint extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _EmptyHint({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 40, color: Theme.of(context).hintColor),
+        const SizedBox(height: 12),
+        Text(text, style: AppTypography.serifTitle),
+      ]),
+    );
+  }
 }

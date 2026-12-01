@@ -395,8 +395,8 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                             CircleButton(
                               icon: paused ? Icons.play_arrow : Icons.pause,
                               label: paused ? '继续' : '暂停',
-                              background: Theme.of(context).colorScheme.primaryContainer,
-                              foreground: Theme.of(context).colorScheme.onPrimaryContainer,
+                              background: AppColors.desk,
+                              foreground: AppColors.ink,
                               onPressed: _togglePause,
                             ),
                           ],
@@ -408,14 +408,10 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                             child: Column(mainAxisSize: MainAxisSize.min, children: [
                             CircleAvatar(
                               radius: 36,
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
+                              backgroundColor: AppColors.primary,
                               child: IconButton(
                                 icon: const Icon(Icons.mic, size: 34),
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
+                                color: Colors.white,
                                 onPressed: _toggleRecord,
                               ),
                             ),

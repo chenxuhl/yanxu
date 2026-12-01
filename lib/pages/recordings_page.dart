@@ -141,23 +141,26 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                   );
                 }
                 // 多选模式：点击切换勾选
-                return CheckboxListTile(
-                  value: _selected.contains(r.id),
-                  onChanged: (_) => setState(() {
-                    _selected.contains(r.id)
-                        ? _selected.remove(r.id)
-                        : _selected.add(r.id);
-                  }),
-                  secondary: Icon(
-                      playing ? Icons.graphic_eq : Icons.play_circle_outline,
-                      color: playing ? AppColors.danger : null),
-                  title: Text(title,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w500)),
-                  subtitle: Text(
-                      '${fmtDateTime(r.createdAt)} · ${r.durationSec} 秒',
-                      style: const TextStyle(fontSize: 12)),
-                  controlAffinity: ListTileControlAffinity.leading,
+                return Card(
+                  margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                  child: CheckboxListTile(
+                    value: _selected.contains(r.id),
+                    onChanged: (_) => setState(() {
+                      _selected.contains(r.id)
+                          ? _selected.remove(r.id)
+                          : _selected.add(r.id);
+                    }),
+                    secondary: Icon(
+                        playing ? Icons.graphic_eq : Icons.play_circle_outline,
+                        color: playing ? AppColors.danger : null),
+                    title: Text(title,
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w500)),
+                    subtitle: Text(
+                        '${fmtDateTime(r.createdAt)} · ${r.durationSec} 秒',
+                        style: const TextStyle(fontSize: 12)),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
                 );
               },
             ),

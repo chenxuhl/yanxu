@@ -51,8 +51,8 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _testing = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(err == null
-            ? '✓ key 有效，可以开始挑战了'
-            : '✗ $err')));
+            ? 'key 有效，可以开始挑战了'
+            : 'key 无效：$err')));
   }
 
   @override

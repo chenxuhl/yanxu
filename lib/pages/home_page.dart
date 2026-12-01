@@ -19,19 +19,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   String? _filter; // null = 全部
-
-  /// 分类主题色：chip 选中态与卡片色条共用，气质对齐内容
-  static const _categoryColors = <String, Color>{
-    '古文经典': Color(0xFF8D6E4C), // 赭石
-    '童话故事': Color(0xFFF2994A), // 蜜橘
-    '诗词歌赋': Color(0xFF2F8F83), // 青
-    '散文随笔': Color(0xFF6B8E4E), // 茶绿
-    '口播训练': Color(0xFF4A69BD), // 靛蓝
-  };
-  static const _defaultColor = Color(0xFF2E6E5B); // 与主种子色一致
-
-  Color _colorOf(String? category) =>
-      category == null ? _defaultColor : (_categoryColors[category] ?? _defaultColor);
+  // 分类色统一走 AppColors.categoryOf（此前本页复制了一份色表且默认绿与主色不同）
 
   @override
   Widget build(BuildContext context) {
@@ -74,8 +62,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          _colorOf(pick.category).withValues(alpha: 0.18),
-                          _colorOf(pick.category).withValues(alpha: 0.04),
+                          AppColors.categoryOf(pick.category).withValues(alpha: 0.18),
+                          AppColors.categoryOf(pick.category).withValues(alpha: 0.04),
                         ],
                       ),
                     ),
@@ -89,14 +77,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                             Row(children: [
                               Icon(Icons.auto_awesome,
                                   size: 15,
-                                  color: _colorOf(pick.category)),
+                                  color: AppColors.categoryOf(pick.category)),
                               const SizedBox(width: 4),
                               Text('今日推荐',
                                   style: Theme.of(context)
                                       .textTheme
                                       .labelMedium
                                       ?.copyWith(
-                                          color: _colorOf(pick.category),
+                                          color: AppColors.categoryOf(pick.category),
                                           fontWeight: FontWeight.w600)),
                             ]),
                             Row(children: [
@@ -123,7 +111,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                           const Spacer(),
                           // 阅读引导：整卡可点，箭头即语义
                           Icon(Icons.arrow_forward_rounded,
-                              size: 18, color: _colorOf(pick.category)),
+                              size: 18, color: AppColors.categoryOf(pick.category)),
                         ]),
                       ],
                     ),
@@ -149,7 +137,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 12),
               const SizedBox(height: 12),
               // 分类筛选
               SizedBox(
@@ -179,7 +166,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Widget _chip(String label, String? value) {
     final selected = _filter == value;
-    final color = _colorOf(value);
+    final color = AppColors.categoryOf(value);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: AnimatedScale(
@@ -219,7 +206,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget _card(BuildContext context, Material2 m, int recs) {
     final preview = m.body.replaceAll('\n', ' ');
     final clip = preview.length > 42 ? '${preview.substring(0, 42)}…' : preview;
-    final accent = _colorOf(m.category);
+    final accent = AppColors.categoryOf(m.category);
     return _PressableCard(
       onTap: () => context.push('/read/${m.id}'),
       child: Card(

@@ -68,6 +68,18 @@ class YanxuApp extends StatelessWidget {
           side: BorderSide(color: AppColors.cardBorder, width: 1),
         ),
       ),
+      // 卡内 ListTile：涟漪裁进圆角（此前溢出 Card 边框）
+      listTileTheme: ListTileThemeData(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16)),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: paper,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20)),
+      ),
       chipTheme: const ChipThemeData(
         side: BorderSide.none,
       ),

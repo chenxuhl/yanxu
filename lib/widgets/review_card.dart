@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/siliconflow.dart';
 import 'app_colors.dart';
+import 'app_typography.dart';
 
 /// 评审结果卡：四维分数行 + 建议列表 + 转写内联标注。会话页 done 态与历史页共用。
 class ReviewCard extends StatelessWidget {
@@ -23,37 +24,36 @@ class ReviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dimNames = review.scores.keys.toList();
+    final hintStyle = AppTypography.caption.copyWith(
+        color: Theme.of(context).hintColor);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // 标题行：衬线标题独立一行，图例 caption 收到次行（窄屏不挤）
           Row(children: [
             Icon(Icons.assessment_outlined,
                 size: 18, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 6),
-            const Text('AI 评审',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-            const Spacer(),
-            // 分数标尺图例：1-10 的含义一句话讲清
-            Text('9-10 洞察级 · 6-8 扎实 · 3-5 平庸 · 1-2 偏题',
-                style: TextStyle(
-                    fontSize: 10, color: Theme.of(context).hintColor)),
+            const Text('AI 评审', style: AppTypography.serifTitle),
           ]),
+          const SizedBox(height: 2),
+          // 分数标尺图例：1-10 的含义一句话讲清
+          Text('9-10 洞察级 · 6-8 扎实 · 3-5 平庸 · 1-2 偏题',
+              style: hintStyle),
           const SizedBox(height: 12),
           for (final dim in dimNames) ...[
             Row(children: [
-              Expanded(child: Text(dim, style: const TextStyle(fontSize: 13))),
+              Expanded(child: Text(dim, style: AppTypography.body)),
               Text('${review.scores[dim]}/10',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.scoreOf(context, review.scores[dim]!.toDouble()))),
+                  style: AppTypography.listTitle.copyWith(
+                      color: AppColors.scoreOf(context,
+                          review.scores[dim]!.toDouble()))),
             ]),
               ...(review.comments[dim] != null
                   ? [
                       Text(review.comments[dim]!,
-                          style: TextStyle(
-                              fontSize: 12,
+                          style: AppTypography.body.copyWith(
                               color: Theme.of(context).hintColor)),
                     ]
                   : []),
@@ -64,7 +64,7 @@ class ReviewCard extends StatelessWidget {
             const Divider(height: 4),
             const SizedBox(height: 8),
             const Text('vs 上次',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                style: AppTypography.body),
             const SizedBox(height: 4),
             for (final dim in dimNames)
               _DeltaRow(
@@ -78,7 +78,9 @@ class ReviewCard extends StatelessWidget {
             const Divider(height: 4),
             const SizedBox(height: 8),
             const Text('改进建议',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             for (final s in review.suggestions)
               Padding(
@@ -87,7 +89,7 @@ class ReviewCard extends StatelessWidget {
                   Text('· ', style: TextStyle(
                       fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                   Expanded(
-                      child: Text(s, style: const TextStyle(fontSize: 12))),
+                      child: Text(s, style: AppTypography.body.copyWith(height: 1.45))),
                 ]),
               ),
           ],
@@ -96,7 +98,9 @@ class ReviewCard extends StatelessWidget {
             const Divider(height: 4),
             const SizedBox(height: 8),
             const Text('你的阐述（转写）',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             // A：语速指标行（有录音时长才算得出）
             if (speechRateOf(transcript!, durationSec ?? 0) != null) ...[
@@ -105,8 +109,7 @@ class ReviewCard extends StatelessWidget {
                     size: 14, color: Theme.of(context).hintColor),
                 const SizedBox(width: 4),
                 Text('语速 ${speechRateOf(transcript!, durationSec ?? 0)} 字/分（正常口语 180-240）',
-                    style: TextStyle(
-                        fontSize: 11.5, color: Theme.of(context).hintColor)),
+                    style: hintStyle),
               ]),
               const SizedBox(height: 6),
             ],
@@ -116,7 +119,7 @@ class ReviewCard extends StatelessWidget {
                   splitByHighlights(transcript!, review.highlights);
               return SelectableText.rich(
                 TextSpan(
-                    style: const TextStyle(fontSize: 12, height: 1.6),
+                    style: AppTypography.body.copyWith(height: 1.6),
                     children: [
                       for (final (text, h) in segments)
                         TextSpan(
@@ -125,12 +128,12 @@ class ReviewCard extends StatelessWidget {
                               ? null
                               : TextStyle(
                                   backgroundColor: h.type == 'good'
-                                      ? const Color(0x333D8B5F)
-                                      : const Color(0x33B0432F),
+                                      ? AppColors.good.withValues(alpha: 0.2)
+                                      : AppColors.danger.withValues(alpha: 0.2),
                                   decoration: h.type == 'fix'
                                       ? TextDecoration.underline
                                       : null,
-                                  decorationColor: const Color(0xFFB0432F),
+                                  decorationColor: AppColors.danger,
                                 ),
                         ),
                     ]),
@@ -150,9 +153,7 @@ class ReviewCard extends StatelessWidget {
                 Expanded(
                     child: Text(
                         '${h.note ?? (h.type == 'good' ? '亮点句' : '待改句')}${h.rewrite != null ? ' → 改写：${h.rewrite}' : ''}',
-                        style: TextStyle(
-                            fontSize: 11.5,
-                            color: Theme.of(context).hintColor))),
+                        style: hintStyle)),
               ]),
             ],
           ],
@@ -173,21 +174,20 @@ class _DeltaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final delta = now - was;
-    final textStyle = TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: colorOf(context, delta));
+    final textStyle = AppTypography.body.copyWith(
+        fontWeight: FontWeight.w600, color: colorOf(context, delta));
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Row(children: [
-        Expanded(child: Text(dim, style: const TextStyle(fontSize: 12))),
+        Expanded(child: Text(dim, style: AppTypography.body)),
         if (was > 0) ...[
           Text('上次 $was',
-              style: const TextStyle(fontSize: 11, color: AppColors.hint)),
+              style: AppTypography.caption.copyWith(color: AppColors.hint)),
           const SizedBox(width: 8),
           Text(label(delta), style: textStyle),
         ] else
-          const Text('新增', style: TextStyle(fontSize: 11, color: AppColors.hint)),
+          Text('新增',
+              style: AppTypography.caption.copyWith(color: AppColors.hint)),
       ]),
     );
   }
