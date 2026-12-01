@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:yanxu/services/siliconflow.dart';
@@ -76,5 +78,54 @@ void main() {
     expect(p, contains('STAR'));
     // 面试维度不含通用教练的「说服力」字样判断改为含「自信流畅」
     expect(p, contains('自信流畅'));
+  });
+
+  group('testApiKey 状态码映射（MockClient 注入）', () {
+    Future<String?> run(int status) => testApiKey(
+          'sk-test',
+          client: MockClient((_) async => http.Response('{"x":1}', status)),
+        );
+
+    test('200 → null（有效）', () async {
+      expect(await run(200), isNull);
+    });
+
+    test('401 → 提示 key 无效去设置页', () async {
+      final err = await run(401);
+      expect(err, contains('key 无效'));
+    });
+
+    test('429 → 提示限流', () async {
+      final err = await run(429);
+      expect(err, contains('限流'));
+    });
+
+    test('其他状态 → 透传状态码', () async {
+      final err = await run(503);
+      expect(err, contains('503'));
+    });
+
+    test('网络异常 → 人话提示', () async {
+      final err = await testApiKey(
+        'sk-test',
+        client: MockClient((_) async => throw Exception('断网')),
+      );
+      expect(err, contains('网络不通'));
+    });
+
+    test('请求体带 Bearer 与最小 max_tokens', () async {
+      Uri? captured;
+      await testApiKey(
+        'sk-real',
+        client: MockClient((req) async {
+          captured = req.url;
+          expect(req.headers['Authorization'], 'Bearer sk-real');
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          expect(body['max_tokens'], 5);
+          return http.Response('{"ok":1}', 200);
+        }),
+      );
+      expect(captured.toString(), contains('chat/completions'));
+    });
   });
 }

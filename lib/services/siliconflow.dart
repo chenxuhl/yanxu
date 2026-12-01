@@ -35,9 +35,11 @@ Future<String?> siliconflowKey() async {
 
 /// 测试 key 有效性：发最小对话请求（max_tokens 5）。
 /// 返回 null = 有效；否则返回人话错误（复用状态码映射）。
-Future<String?> testApiKey(String key) async {
+/// [client] 可注入（测试用 MockClient，生产缺省走真实网络）。
+Future<String?> testApiKey(String key, {http.Client? client}) async {
+  final http.Client effective = client ?? http.Client();
   try {
-    final resp = await http
+    final resp = await effective
         .post(
           Uri.parse(kChatEndpoint),
           headers: {

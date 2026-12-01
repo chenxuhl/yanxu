@@ -102,6 +102,16 @@ final allAttemptsProvider =
   return ref.watch(dbProvider).allAttempts();
 });
 
+/// 画像聚类可注入缝：测试用假 gen 替换 LLM；生产读 key 走真聚类。
+final weaknessGenProvider =
+    Provider<Future<List<String>> Function(List<String> suggestions)>((ref) {
+  return (suggestions) async {
+    final key = await siliconflowKey();
+    if (key == null || key.isEmpty) return const <String>[];
+    return SiliconFlowProfileGen(key).generate(suggestions: suggestions);
+  };
+});
+
 /// 弱点画像（GLOSSARY）：评审数达标后 LLM 聚类共性短板，按评审数戳缓存。
 /// 返回 null = 无画像（数据不足且无旧缓存）；每次评审成功后 invalidate。
 final weaknessProfileProvider = FutureProvider<List<String>?>((ref) async {
@@ -113,11 +123,10 @@ final weaknessProfileProvider = FutureProvider<List<String>?>((ref) async {
   // 缓存命中：评审数没变且缓存非空
   if (cached.isNotEmpty && cachedCount == reviewed) return cached;
   if (reviewed < kWeaknessMinReviews) return cached.isEmpty ? null : cached;
-  final key = await siliconflowKey();
-  if (key == null || key.isEmpty) return cached.isEmpty ? null : cached;
   try {
-    final w = await SiliconFlowProfileGen(key).generate(
-        suggestions: collectSuggestions(attempts));
+    final w = await ref
+        .read(weaknessGenProvider)
+        (collectSuggestions(attempts));
     if (w.isEmpty) return cached.isEmpty ? null : cached;
     await prefs.setStringList(kWeaknessKey, w);
     await prefs.setInt(kWeaknessCountKey, reviewed);
