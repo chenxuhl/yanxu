@@ -105,6 +105,20 @@ void main() {
     expect(pNone.contains('弱点画像'), isFalse);
   });
 
+  test('口头禅清点指令在 prompt 中（previous 有无均存在）', () {
+    final p1 = buildReviewPrompt(
+        title: 't', category: '职场成长', transcript: 'x');
+    expect(p1, contains('口头禅'));
+    expect(p1, contains('填充词'));
+    final p2 = buildReviewPrompt(
+        title: 't',
+        category: '职场成长',
+        transcript: 'x',
+        previous: const ReviewResult(
+            scores: {'内容深度': 5}, comments: {}, suggestions: []));
+    expect(p2, contains('口头禅'));
+  });
+
   test('A 语速指标：有值注入 prompt（含 normal 对照），无值不注入', () {
     final p = buildReviewPrompt(
         title: 't', category: '职场成长', transcript: 'x', speechRate: 210);
