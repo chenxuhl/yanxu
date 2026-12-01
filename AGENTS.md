@@ -27,7 +27,9 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 
 ## 架构决策（背后原因见 docs/superpowers/specs 与 IDEAS.md）
 
+- `GLOSSARY.md`：产品领域词汇唯一来源——能力维度/弱点画像/处方等术语以它为准，写评审或改选题逻辑前必读
 - `docs/adr/ADR-0001-重构触发条件.md`：任何内部质量重构提议前必读——只为搭车或阻塞开轮，不为内部质量单独开轮
+- `docs/adr/ADR-0002-跟读不做TTS范音.md`：动跟读 tab 或考虑加音频前必读——跟读定位脱敏+流利度，不引入 TTS
 - 录音会话时长唯一公式在 RecordingSession（lib/data/recording_session.dart）；会话页（即兴挑战）暂有手写副本——改时长逻辑两处都要动，迁移债记录于 2026-11-17 grilling 共识
 - LLM 评审 schema：非整数分一律拒收（`parseReview` FormatException→重试），评审 JSON 用 jsonEncode 存库
 - key 从不硬编码：SharedPreferences `siliconflow_api_key`，设置页自填
