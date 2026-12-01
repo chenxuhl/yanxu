@@ -111,7 +111,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
           if (rows.isEmpty) {
             return const Center(child: Text('还没有挑战记录，去练第一题吧'));
           }
-          final topics = ref.watch(topicsProvider).valueOrNull;
+          final topics = ref.watch(allTopicsProvider).valueOrNull;
           final streak =
               ref.watch(homeStatsProvider).valueOrNull?.streak ?? 0;
           final stats = challengeStats(rows);

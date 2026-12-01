@@ -118,4 +118,41 @@ void main() {
     expect(find.text('面试模拟'), findsOneWidget);
     expect(find.text('准备好就按下录音'), findsOneWidget);
   });
+
+  testWidgets('v0.8.2 回归锁：AI 生成话题能点进会话页（不再「话题不存在」）',
+      (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    // 造一道 AI 生成题入库（生成流水线写入路径同款）
+    await db.addCustomTopic(CustomTopicsCompanion.insert(
+      id: 'gen-时事观点-1',
+      category: '时事观点',
+      title: '你怎么看AI替代人类工作？',
+      timeLimitSec: 180,
+      createdAt: DateTime(2026, 12, 1, 10),
+    ));
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async => const <Topic>[]),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) =>
+              const TopicSessionPage(topicId: 'gen-时事观点-1')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // 修复前：会话页只查 assets 题库 → 「话题不存在」
+    expect(find.text('话题不存在'), findsNothing);
+    expect(find.text('你怎么看AI替代人类工作？'), findsOneWidget);
+    expect(find.text('准备好就按下录音'), findsOneWidget);
+  });
 }

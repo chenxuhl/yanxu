@@ -92,7 +92,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
     try {
       final key = await siliconflowKey();
       final topics =
-          ref.read(topicsProvider).valueOrNull ?? const <Topic>[];
+          ref.read(allTopicsProvider).valueOrNull ?? const <Topic>[];
       final topic = topics.where((t) => t.id == widget.topicId).firstOrNull;
       final outcome = await AttemptPipeline(
         db: ref.read(dbProvider),

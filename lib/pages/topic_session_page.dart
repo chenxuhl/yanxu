@@ -121,7 +121,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     _uiTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {});
-      final topic = _topicOf(ref.read(topicsProvider).valueOrNull ?? []);
+      final topic = _topicOf(ref.read(allTopicsProvider).valueOrNull ?? []);
       if (topic != null && _stage == _Stage.recording &&
           topic.timeLimitSec - _elapsed.inSeconds <= 0) {
         _stop(); // 静默自动停，复用全路径
@@ -190,7 +190,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     final attempt = await _currentAttempt();
     if (attempt == null) return; // 页面已不留状态，无从续跑
     final db = ref.read(dbProvider);
-    final topics = ref.read(topicsProvider).valueOrNull ?? [];
+    final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
     final topic = _topicOf(topics);
     final outcome = await AttemptPipeline(
       db: db,
@@ -251,7 +251,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   @override
   Widget build(BuildContext context) {
-    final topicAsync = ref.watch(topicsProvider);
+    final topicAsync = ref.watch(allTopicsProvider);
     return PopScope(
       canPop: _stage != _Stage.recording && _stage != _Stage.paused,
       onPopInvokedWithResult: (didPop, _) async {

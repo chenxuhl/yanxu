@@ -29,6 +29,25 @@ final customTopicsProvider =
   return ref.watch(dbProvider).allCustomTopics();
 });
 
+/// 全量话题 = assets 题库 + 用户生成（生成在前）。
+/// 会话/历史/录音库按 id 查找话题的唯一来源——v0.8.2 前 AI 生成题点不进
+/// 的根因：列表页合并展示、会话页却只查 assets。
+final allTopicsProvider = FutureProvider<List<Topic>>((ref) async {
+  final base = await ref.watch(topicsProvider.future);
+  final customs = await ref.watch(customTopicsProvider.future);
+  return [
+    for (final c in customs)
+      Topic(
+        id: c.id,
+        category: c.category,
+        title: c.title,
+        timeLimitSec: c.timeLimitSec,
+        hint: c.hint,
+      ),
+    ...base,
+  ];
+});
+
 /// 各话题尝试次数（topicId → 次数），列表页「已练 N 次」角标。
 final attemptCountsProvider = FutureProvider<Map<String, int>>((ref) async {
   return ref.watch(dbProvider).attemptCounts();
