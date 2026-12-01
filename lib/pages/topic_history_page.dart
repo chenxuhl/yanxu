@@ -102,7 +102,13 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
           title: topic?.title ?? widget.topicId,
           category: topic?.category ?? '',
           weaknesses:
-              ref.read(weaknessProfileProvider).valueOrNull ?? const []);
+              ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+          onStage: (stage) {
+            if (mounted) {
+              setState(() => _busyStage =
+                  stage == AttemptStage.transcribing ? '转写中…' : 'AI 评审中…');
+            }
+          });
       if (!mounted) return;
       if (outcome.missingKey) {
         showErr(context, Exception('未配置 API key，请先到设置页填写'));
@@ -114,6 +120,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
                 : '评审失败，可稍后重试'));
       }
       ref.invalidate(attemptsProvider(widget.topicId));
+      ref.invalidate(allAttemptsProvider);
       if (outcome.ok) ref.invalidate(weaknessProfileProvider);
     } finally {
       if (mounted) setState(() => _busyStage = null);

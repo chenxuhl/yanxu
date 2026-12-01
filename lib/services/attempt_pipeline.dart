@@ -49,10 +49,12 @@ class AttemptPipeline {
     /// 跑管线：transcript/review 已回填的阶段直接跳过（重试只补缺的）。
     /// A2：评 review 前查同话题上一次已评审 attempt，带上次分数+建议进 prompt。
     /// Q2：[weaknesses] 弱点画像（可空），让 AI 重点检查共性短板。
+    /// [onStage]：阶段推进回调（转写→评审），无 UI 的调用方可不传。
     Future<AttemptOutcome> run(SpeechAttempt attempt,
         {required String title,
         required String category,
-        List<String> weaknesses = const []}) async {
+        List<String> weaknesses = const [],
+        void Function(AttemptStage stage)? onStage}) async {
     final key = apiKey();
     if (key.isEmpty) {
       return const AttemptOutcome(ok: false, missingKey: true);
@@ -61,11 +63,13 @@ class AttemptPipeline {
       var transcript = attempt.transcript;
       if (transcript == null) {
         _stage = AttemptStage.transcribing;
+        onStage?.call(_stage!);
         final path = await resolveAudioPath(attempt.filePath);
         transcript = await SiliconFlowTranscript(key).transcribe(path);
         await db.updateAttemptTranscript(attempt.id, transcript);
       }
       _stage = AttemptStage.reviewing;
+      onStage?.call(_stage!);
       // A2：上一次评审（同话题、更早的 attempt、review 可解析）
       final previous = await _previousReview(attempt);
       final review = await SiliconFlowReview(key).review(

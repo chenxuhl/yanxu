@@ -211,8 +211,11 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       _review = outcome.review;
       _previous = outcome.previous;
       _transcript ??= attempt.transcript;
-      // 新评审入库 → 画像缓存戳失效（下次打开挑战页重算）
+      // 新评审入库 → 画像缓存戳失效（下次打开挑战页重算）；
+      // 总览/历史 provider 在栈下页面仍存活，必须手动失效（v0.7.1 病修）
       ref.invalidate(weaknessProfileProvider);
+      ref.invalidate(attemptsProvider(widget.topicId));
+      ref.invalidate(allAttemptsProvider);
       setState(() => _stage = _Stage.done);
     } else {
       _noKey = false;

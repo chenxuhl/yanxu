@@ -190,9 +190,9 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
     if (ok > 0) {
       ref.invalidate(homeStatsProvider);
       ref.invalidate(allAttemptsProvider);
+      ref.invalidate(attemptCountsProvider);
       for (final id in list.map((a) => a.topicId).toSet()) {
         ref.invalidate(attemptsProvider(id));
-        ref.invalidate(attemptCountsProvider);
       }
     }
     return (ok, fail);
