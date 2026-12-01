@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/siliconflow.dart' show kKeyPref;
+import '../services/siliconflow.dart' show kKeyPref, testApiKey;
 
 /// 设置页：硅基流动 API key 自填（自用阶段，key 不进 APK）。
 class SettingsPage extends StatefulWidget {
@@ -14,6 +14,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _controller = TextEditingController();
   bool _loaded = false;
+  bool _testing = false;
 
   @override
   void initState() {
@@ -34,6 +35,24 @@ class _SettingsPageState extends State<SettingsPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('已保存')));
     }
+  }
+
+  /// 一键测试 key：不用跑完整流程才知道填没填对。
+  Future<void> _test() async {
+    final key = _controller.text.trim();
+    if (key.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('先填 key 再测试')));
+      return;
+    }
+    setState(() => _testing = true);
+    final err = await testApiKey(key);
+    if (!mounted) return;
+    setState(() => _testing = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(err == null
+            ? '✓ key 有效，可以开始挑战了'
+            : '✗ $err')));
   }
 
   @override
@@ -65,10 +84,27 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _save,
-                  child: const Text('保存'),
-                ),
+                Row(children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _save,
+                      child: const Text('保存'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _testing ? null : _test,
+                      child: _testing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2))
+                          : const Text('测试连接'),
+                    ),
+                  ),
+                ]),
                 const SizedBox(height: 24),
                 Text(
                   'key 获取：cloud.siliconflow.cn 登录后，左侧 API 密钥页新建。',

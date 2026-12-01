@@ -33,6 +33,33 @@ Future<String?> siliconflowKey() async {
   return prefs.getString(kKeyPref);
 }
 
+/// 测试 key 有效性：发最小对话请求（max_tokens 5）。
+/// 返回 null = 有效；否则返回人话错误（复用状态码映射）。
+Future<String?> testApiKey(String key) async {
+  try {
+    final resp = await http
+        .post(
+          Uri.parse(kChatEndpoint),
+          headers: {
+            'Authorization': 'Bearer $key',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': kSiliconFlowReviewModel,
+            'messages': [
+              {'role': 'user', 'content': '回复OK'}
+            ],
+            'max_tokens': 5,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (resp.statusCode == 200) return null;
+    return _mapHttpError(resp.statusCode);
+  } catch (_) {
+    return '网络不通，请检查网络后重试';
+  }
+}
+
 /// 组装评审 prompt：面试类用面试官四维，其余用表达教练四维。
 /// 必须注明「转写稿」——同音字误差（如「账目/帐目」）不应被当成用户口误。
 /// [previous]：同话题上一次评审（A2 历史对比）——带上次分数+建议让 AI 跟踪进步。

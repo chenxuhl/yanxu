@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
@@ -19,6 +20,7 @@ import '../data/recording_session.dart' show recordingFileName;
 import '../widgets/circle_button.dart' show confirmDiscardRecording, CircleButton;
 import '../widgets/review_card.dart';
 import '../widgets/show_err.dart';
+import '../data/recording_list.dart' show recordingListProvider;
 import '../widgets/motion.dart';
 
 /// 即兴挑战会话页：题面 → 限时录音 → 自动转写 → AI 评审 → 报告。
@@ -218,6 +220,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       ref.invalidate(weaknessProfileProvider);
       ref.invalidate(attemptsProvider(widget.topicId));
       ref.invalidate(allAttemptsProvider);
+      HapticFeedback.mediumImpact(); // 评审出炉的完成反馈
       setState(() => _stage = _Stage.done);
     } else {
       _noKey = false;
@@ -366,6 +369,24 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                       _stage == _Stage.reviewing) ...[
                     const CircularProgressIndicator(),
                     const SizedBox(height: 12),
+                    // 等待期可回放刚录的音频（音频已落盘，干等是体验空洞）
+                    if (_attemptId != null)
+                      TextButton.icon(
+                        icon: const Icon(Icons.play_circle_outline, size: 18),
+                        label: const Text('回放本段录音',
+                            style: TextStyle(fontSize: 12.5)),
+                        onPressed: () async {
+                          try {
+                            await ref
+                                .read(recordingListProvider.notifier)
+                                .togglePlay(
+                                    _attemptId!,
+                                    p.basename(_path!));
+                          } catch (e) {
+                            if (context.mounted) showErr(context, e);
+                          }
+                        },
+                      ),
                   ],
                 ]),
         ),
