@@ -5,7 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'review_result.dart';
 
-export 'review_result.dart' show ReviewResult, parseReview;
+export 'review_result.dart'
+    show
+        ReviewResult,
+        parseReview,
+        dimsFor,
+        kDimDescriptions,
+        kCapabilityDims,
+        kInterviewDims;
 
 /// 硅基流动服务层：转写（SenseVoice，免费档）+ 评审（DeepSeek Flash）。
 /// key 从 SharedPreferences 读，禁止硬编码/打包进 APK。
@@ -26,19 +33,17 @@ Future<String?> siliconflowKey() async {
 /// 组装评审 prompt：面试类用面试官四维，其余用表达教练四维。
 /// 必须注明「转写稿」——同音字误差（如「账目/帐目」）不应被当成用户口误。
 /// [previous]：同话题上一次评审（A2 历史对比）——带上次分数+建议让 AI 跟踪进步。
+/// [weaknesses]：弱点画像（Q2）——让 AI 本次重点检查用户共性短板。
 String buildReviewPrompt({
   required String title,
   required String category,
   required String transcript,
   ReviewResult? previous,
+  List<String> weaknesses = const [],
 }) {
-  final isInterview = category == '面试模拟';
-  final dims = isInterview
-      ? '切题度（是否回答了题目要求）、结构化表达（是否用 STAR：情境-任务-行动-结果）、逻辑严谨（论证是否有漏洞）、自信流畅（语气是否笃定不犹疑）'
-      : '内容深度（观点是否有洞察而非套话）、结构清晰（起承转合是否完整）、语言表达（是否精准简洁）、说服力（论据是否支撑论点）';
-  final role = isInterview
-      ? '你是一位资深面试官'
-      : '你是一位专业的表达教练';
+  final role = category == '面试模拟' ? '你是一位资深面试官' : '你是一位专业的表达教练';
+  final dims =
+      dimsFor(category).map((d) => '$d（${kDimDescriptions[d]}）').join('、');
   final prevBlock = previous == null
       ? ''
       : '''
@@ -47,10 +52,15 @@ String buildReviewPrompt({
 上次的改进建议（本次请重点检查这些点有没有练到）：
 ${previous.suggestions.map((s) => '- $s').join('\n')}
 ''';
+  final weaknessBlock = weaknesses.isEmpty
+      ? ''
+      : '''
+
+【用户弱点画像】${weaknesses.join('、')}——本次评审请重点检查这些短板有没有改善。
+''';
   return '''
 $role。以下是一次即兴阐述的语音转写稿（注意：是语音转写文本，同音字/标点误差由转写产生，不是用户的口误，不应作为扣分点）。
-$prevBlock
-【题目】$title（类别：$category）
+$prevBlock$weaknessBlock【题目】$title（类别：$category）
 【转写稿】$transcript
 
 请按以下要求评审：
@@ -119,6 +129,7 @@ class SiliconFlowReview {
     required String category,
     required String transcript,
     ReviewResult? previous,
+    List<String> weaknesses = const [],
   }) async {
     final resp = await http
         .post(
@@ -136,7 +147,8 @@ class SiliconFlowReview {
                     title: title,
                     category: category,
                     transcript: transcript,
-                    previous: previous),
+                    previous: previous,
+                    weaknesses: weaknesses),
               },
             ],
             'max_tokens': 600,
@@ -156,6 +168,60 @@ class SiliconFlowReview {
       throw const FormatException('评审响应缺 choices 内容');
     }
     return parseReview(content);
+  }
+}
+
+/// 弱点画像生成：把历次改进建议聚成 2-3 条共性短板（GLOSSARY「弱点画像」）。
+/// 建议为空/太少时返回空表（不编造）。
+class SiliconFlowProfileGen {
+  final String apiKey;
+  SiliconFlowProfileGen(this.apiKey);
+
+  Future<List<String>> generate({required List<String> suggestions}) async {
+    if (suggestions.length < 3) return const [];
+    final resp = await http
+        .post(
+          Uri.parse(kChatEndpoint),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': kSiliconFlowReviewModel,
+            'messages': [
+              {
+                'role': 'user',
+                'content': '''
+以下是同一位用户即兴表达练习中 AI 教练给出的历次改进建议（共 ${suggestions.length} 条）：
+${suggestions.map((s) => '- $s').join('\n')}
+
+请归纳出 2~3 条他的**共性短板**（跨题目反复出现的模式，如「观点缺乏具体事例支撑」）。严格输出 JSON：{"weaknesses":["...","..."]}，全部中文，每条不超过 20 字，除 JSON 外不要输出任何其他文字。''',
+              },
+            ],
+            'max_tokens': 200,
+            'temperature': 0.2,
+            'response_format': {'type': 'json_object'},
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (resp.statusCode != 200) {
+      throw Exception(_mapHttpError(resp.statusCode));
+    }
+    final data = jsonDecode(resp.body);
+    final content =
+        (data['choices']?[0]?['message']?['content']) as String?;
+    if (content == null) {
+      throw const FormatException('画像响应缺 choices 内容');
+    }
+    final parsed = jsonDecode(_stripFence(content));
+    final list = parsed is Map<String, dynamic> ? parsed['weaknesses'] : null;
+    if (list is! List) {
+      throw const FormatException('画像结果缺 weaknesses 列表');
+    }
+    return [
+      for (final w in list)
+        if (w is String && w.isNotEmpty) w,
+    ];
   }
 }
 

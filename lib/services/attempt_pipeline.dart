@@ -48,8 +48,11 @@ class AttemptPipeline {
 
     /// 跑管线：transcript/review 已回填的阶段直接跳过（重试只补缺的）。
     /// A2：评 review 前查同话题上一次已评审 attempt，带上次分数+建议进 prompt。
+    /// Q2：[weaknesses] 弱点画像（可空），让 AI 重点检查共性短板。
     Future<AttemptOutcome> run(SpeechAttempt attempt,
-        {required String title, required String category}) async {
+        {required String title,
+        required String category,
+        List<String> weaknesses = const []}) async {
     final key = apiKey();
     if (key.isEmpty) {
       return const AttemptOutcome(ok: false, missingKey: true);
@@ -66,8 +69,11 @@ class AttemptPipeline {
       // A2：上一次评审（同话题、更早的 attempt、review 可解析）
       final previous = await _previousReview(attempt);
       final review = await SiliconFlowReview(key).review(
-          title: title, category: category, transcript: transcript,
-          previous: previous);
+          title: title,
+          category: category,
+          transcript: transcript,
+          previous: previous,
+          weaknesses: weaknesses);
       await db.updateAttemptReview(attempt.id, encodeReview(review));
       _stage = null;
       return AttemptOutcome(ok: true, review: review, previous: previous);

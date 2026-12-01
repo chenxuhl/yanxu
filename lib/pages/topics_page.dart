@@ -66,6 +66,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
               ? merged
               : merged.where((t) => t.category == _filter).toList();
           return Column(children: [
+            _WeaknessCard(profile: ref.watch(weaknessProfileProvider)),
             SizedBox(
               height: 40,
               child: ListView(
@@ -241,6 +242,54 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
             fontWeight: selected ? FontWeight.w600 : null),
         onSelected: (_) => setState(() => _filter = value),
       ),
+    );
+  }
+}
+
+/// Q2 弱点画像卡（GLOSSARY）：跨题聚合的共性短板 chips。
+/// 无画像（数据不足/无 key）整卡不渲染；加载中显示骨架占位。
+class _WeaknessCard extends StatelessWidget {
+  final AsyncValue<List<String>?> profile;
+  const _WeaknessCard({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = profile.valueOrNull;
+    if (w == null || w.isEmpty) return const SizedBox.shrink();
+    final accent = Theme.of(context).colorScheme.primary;
+    return Container(
+      width: double.infinity,
+      color: accent.withValues(alpha: 0.06),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.track_changes, size: 14, color: accent),
+          const SizedBox(width: 6),
+          Text('你的共性弱点（AI 从历次建议中归纳）',
+              style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: accent)),
+        ]),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final item in w)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(item,
+                    style: const TextStyle(fontSize: 12)),
+              ),
+          ],
+        ),
+      ]),
     );
   }
 }

@@ -77,4 +77,31 @@ void main() {
         title: 't', category: '面试模拟', transcript: 'x');
     expect(pFirst.contains('上次评审'), isFalse);
   });
+
+  test('Q1 能力维度唯一来源：通用/面试各四维且锚点齐全', () {
+    expect(dimsFor('职场成长'), kCapabilityDims);
+    expect(dimsFor('面试模拟'), kInterviewDims);
+    for (final d in [...kCapabilityDims, ...kInterviewDims]) {
+      expect(kDimDescriptions[d], isNotNull, reason: '$d 缺评分锚点');
+    }
+    // prompt 仍带锚点说明（评分质量）
+    final p = buildReviewPrompt(
+        title: 't', category: '职场成长', transcript: 'x');
+    expect(p, contains('内容深度（观点是否有洞察而非套话）'));
+  });
+
+  test('Q2 prompt 注入：弱点画像让 AI 重点检查共性短板', () {
+    final p = buildReviewPrompt(
+        title: 't',
+        category: '职场成长',
+        transcript: 'x',
+        weaknesses: const ['观点缺乏具体事例支撑', '转折词单一']);
+    expect(p, contains('弱点画像'));
+    expect(p, contains('观点缺乏具体事例支撑'));
+    expect(p, contains('有没有改善'));
+    // 无画像时不含该块
+    final pNone = buildReviewPrompt(
+        title: 't', category: '职场成长', transcript: 'x');
+    expect(pNone.contains('弱点画像'), isFalse);
+  });
 }

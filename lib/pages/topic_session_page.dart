@@ -195,7 +195,9 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           (await getApplicationDocumentsDirectory()).path, f),
     ).run(attempt,
         title: topic?.title ?? widget.topicId,
-        category: topic?.category ?? '');
+        category: topic?.category ?? '',
+        weaknesses:
+            ref.read(weaknessProfileProvider).valueOrNull ?? const []);
     if (!mounted) return;
     if (outcome.missingKey) {
       _noKey = true;
@@ -209,6 +211,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       _review = outcome.review;
       _previous = outcome.previous;
       _transcript ??= attempt.transcript;
+      // 新评审入库 → 画像缓存戳失效（下次打开挑战页重算）
+      ref.invalidate(weaknessProfileProvider);
       setState(() => _stage = _Stage.done);
     } else {
       _noKey = false;
@@ -304,6 +308,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         _buildHintCard(context, topic),
       // idle 且练过：给历史录音入口（否则退出重进后录音「消失」）
       if (_stage == _Stage.idle) _buildHistoryEntry(context, topic),
+      // Q2：画像存在时 idle 显示本次重点
+      if (_stage == _Stage.idle) _buildWeaknessHint(context),
       // 录音中：构思卡缩为当前模板一行提示
       if (inRecording && _template != null)
         Padding(
@@ -431,6 +437,23 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           ),
         ),
       ),
+    );
+  }
+
+  /// Q2 弱点画像触点：idle 态显示「本次重点」，来自画像第一条。
+  Widget _buildWeaknessHint(BuildContext context) {
+    final w = ref.watch(weaknessProfileProvider).valueOrNull;
+    if (w == null || w.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: Row(children: [
+        Icon(Icons.track_changes,
+            size: 15, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: 6),
+        Expanded(
+            child: Text('本次重点：${w.first}',
+                style: const TextStyle(fontSize: 12.5))),
+      ]),
     );
   }
 

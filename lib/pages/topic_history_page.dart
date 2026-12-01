@@ -100,7 +100,9 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
         resolveAudioPath: resolveRecordingPath,
       ).run(widget.attempt,
           title: topic?.title ?? widget.topicId,
-          category: topic?.category ?? '');
+          category: topic?.category ?? '',
+          weaknesses:
+              ref.read(weaknessProfileProvider).valueOrNull ?? const []);
       if (!mounted) return;
       if (outcome.missingKey) {
         showErr(context, Exception('未配置 API key，请先到设置页填写'));
@@ -112,6 +114,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
                 : '评审失败，可稍后重试'));
       }
       ref.invalidate(attemptsProvider(widget.topicId));
+      if (outcome.ok) ref.invalidate(weaknessProfileProvider);
     } finally {
       if (mounted) setState(() => _busyStage = null);
     }

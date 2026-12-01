@@ -15,6 +15,27 @@ class ReviewResult {
   });
 }
 
+/// 能力维度唯一来源（GLOSSARY「能力维度」）：轴名固定，全 app 挂在这组轴上。
+/// prompt、统计、画像共用；改轴名 = 数据断代，须迁移历史 review JSON。
+const kCapabilityDims = ['内容深度', '结构清晰', '语言表达', '说服力'];
+const kInterviewDims = ['切题度', '结构化表达', '逻辑严谨', '自信流畅'];
+
+/// 按类别取维度组：面试模拟用面试官四维，其余用表达教练四维。
+List<String> dimsFor(String category) =>
+    category == '面试模拟' ? kInterviewDims : kCapabilityDims;
+
+/// 各维度评分锚点（prompt 专用，UI 不展示）。
+const kDimDescriptions = {
+  '内容深度': '观点是否有洞察而非套话',
+  '结构清晰': '起承转合是否完整',
+  '语言表达': '是否精准简洁',
+  '说服力': '论据是否支撑论点',
+  '切题度': '是否回答了题目要求',
+  '结构化表达': '是否用 STAR：情境-任务-行动-结果',
+  '逻辑严谨': '论证是否有漏洞',
+  '自信流畅': '语气是否笃定不犹疑',
+};
+
 /// 剥 ```json 围栏：LLM 常带 markdown fence，直接 jsonDecode 会炸。
 String stripFence(String body) {
   var s = body.trim();

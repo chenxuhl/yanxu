@@ -1,9 +1,12 @@
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'db.dart';
 import 'materials.dart';
 import 'topics.dart';
+import '../services/siliconflow.dart';
+import '../services/weakness_profile.dart';
 
 final dbProvider = Provider<AppDb>((ref) {
   final db = AppDb();
@@ -78,6 +81,32 @@ final allRecordingsProvider =
 final allAttemptsProvider =
     FutureProvider.autoDispose<List<SpeechAttempt>>((ref) {
   return ref.watch(dbProvider).allAttempts();
+});
+
+/// 弱点画像（GLOSSARY）：评审数达标后 LLM 聚类共性短板，按评审数戳缓存。
+/// 返回 null = 无画像（数据不足且无旧缓存）；每次评审成功后 invalidate。
+final weaknessProfileProvider = FutureProvider<List<String>?>((ref) async {
+  final attempts = await ref.watch(dbProvider).allAttempts();
+  final reviewed = attempts.where((a) => a.review != null).length;
+  final prefs = await SharedPreferences.getInstance();
+  final cached = prefs.getStringList(kWeaknessKey) ?? const [];
+  final cachedCount = prefs.getInt(kWeaknessCountKey);
+  // 缓存命中：评审数没变且缓存非空
+  if (cached.isNotEmpty && cachedCount == reviewed) return cached;
+  if (reviewed < kWeaknessMinReviews) return cached.isEmpty ? null : cached;
+  final key = await siliconflowKey();
+  if (key == null || key.isEmpty) return cached.isEmpty ? null : cached;
+  try {
+    final w = await SiliconFlowProfileGen(key).generate(
+        suggestions: collectSuggestions(attempts));
+    if (w.isEmpty) return cached.isEmpty ? null : cached;
+    await prefs.setStringList(kWeaknessKey, w);
+    await prefs.setInt(kWeaknessCountKey, reviewed);
+    return w;
+  } catch (_) {
+    // 聚类失败不阻塞练习：有旧画像用旧，没有就无
+    return cached.isEmpty ? null : cached;
+  }
 });
 
 /// 首页「全部素材」排序：点击多的在前；次数相同最近打开的在前；
