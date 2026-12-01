@@ -9,6 +9,20 @@ import 'db.dart';
 import 'paths.dart';
 import 'providers.dart';
 
+/// 回放倍速（听自己录音复盘用）：1.0 → 1.5 → 2.0 循环。全局一个播放器，全局一个倍速。
+final playbackSpeedProvider =
+    NotifierProvider<PlaybackSpeedNotifier, double>(PlaybackSpeedNotifier.new);
+
+class PlaybackSpeedNotifier extends Notifier<double> {
+  @override
+  double build() => 1.0;
+
+  double cycle() {
+    state = state == 1.0 ? 1.5 : (state == 1.5 ? 2.0 : 1.0);
+    return state;
+  }
+}
+
 /// 录音列表控制器：全 app 唯一 AudioPlayer + playingId。
 /// 两个列表页（单素材历史 / 全部录音）共用，跨页双播自然消除。
 class RecordingListController extends AutoDisposeNotifier<int?> {
@@ -47,7 +61,15 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
 
   int? get playingId => state;
 
-  Future<void> togglePlay(int id, String storedPath) async {
+  /// 倍速循环 + 应用到播放器（控制点唯一入口，UI 不协调两个 provider）。
+  Future<double> cycleSpeed() async {
+    final s = ref.read(playbackSpeedProvider.notifier).cycle();
+    await _player?.setSpeed(s);
+    return s;
+  }
+
+  Future<void> togglePlay(int id, String storedPath,
+      {bool applySpeed = false}) async {
     if (state == id) {
       state = null;
       await _player?.stop();
@@ -65,6 +87,11 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
       final player = _ensurePlayer();
       await player.stop(); // 掐掉上一首，防 setFilePath/play 交错
       await player.setFilePath(path);
+      // 倍速继承只在有倍速 UI 的页面启用（话题历史页），
+      // 其余页面恒 1.0——否则别处静默继承 2.0x 且无处调回
+      if (applySpeed) {
+        await player.setSpeed(ref.read(playbackSpeedProvider));
+      }
       await player.play();
     } catch (e) {
       if (token == _playToken && _alive) {

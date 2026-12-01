@@ -22,6 +22,7 @@ class TopicsPage extends ConsumerStatefulWidget {
 class _TopicsPageState extends ConsumerState<TopicsPage> {
   String? _filter;
   bool _generating = false;
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
@@ -62,10 +63,26 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
               .toList();
           final merged = [...customsAsTopic, ...all];
           final generatedIds = customs.map((c) => c.id).toSet();
-          final shown = _filter == null
-              ? merged
-              : merged.where((t) => t.category == _filter).toList();
+          final shown = (_filter == null
+                  ? merged
+                  : merged.where((t) => t.category == _filter))
+              .where((t) =>
+                  _query.isEmpty || t.title.contains(_query))
+              .toList();
           return Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v.trim()),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: '搜话题…（重练某道题不用翻列表）',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
             _WeaknessCard(profile: ref.watch(weaknessProfileProvider)),
             SizedBox(
               height: 40,

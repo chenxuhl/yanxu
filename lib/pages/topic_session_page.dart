@@ -612,15 +612,19 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           FilledButton.icon(
             icon: const Icon(Icons.replay),
             label: const Text('再练一次'),
-            onPressed: () => setState(() {
-              _stage = _Stage.idle;
-              _transcript = null;
-              _review = null;
-              _previous = null;
-              _durationSec = null;
-              _attemptId = null;
-              _template = null;
-            }),
+            // 直达录音态（高频路径少一次点击）
+            onPressed: () {
+              setState(() {
+                _stage = _Stage.idle;
+                _transcript = null;
+                _review = null;
+                _previous = null;
+                _durationSec = null;
+                _attemptId = null;
+                _template = null;
+              });
+              _startRecording();
+            },
           ),
           TextButton(
             onPressed: () =>

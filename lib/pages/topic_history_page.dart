@@ -131,6 +131,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
   Widget build(BuildContext context) {
     final a = widget.attempt;
     final review = _review;
+    final speed = ref.watch(playbackSpeedProvider);
     return Column(key: ValueKey(a.id), children: [
       ListTile(
         leading: Icon(
@@ -138,18 +139,38 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
             color: widget.playing ? AppColors.danger : null),
         title:
             Text('${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'),
-        trailing: IconButton(
-          icon: Icon(widget.playing ? Icons.stop : Icons.play_arrow),
-          onPressed: () async {
-            try {
-              await ref
-                  .read(recordingListProvider.notifier)
-                  .togglePlay(a.id, a.filePath);
-            } catch (e) {
-              if (context.mounted) showErr(context, e);
-            }
-          },
-        ),
+        // 播放中：倍速 chip（1.0→1.5→2.0 循环，复盘自查提速）
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (widget.playing)
+            GestureDetector(
+              onTap: () => ref.read(recordingListProvider.notifier).cycleSpeed(),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text('${speed.toStringAsFixed(1)}x',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary)),
+              ),
+            ),
+          IconButton(
+            icon: Icon(widget.playing ? Icons.stop : Icons.play_arrow),
+            onPressed: () async {
+              try {
+                await ref
+                    .read(recordingListProvider.notifier)
+                    .togglePlay(a.id, a.filePath, applySpeed: true);
+              } catch (e) {
+                if (context.mounted) showErr(context, e);
+              }
+            },
+          ),
+        ]),
       ),
       if (a.transcript == null)
         _actionBtn('补转写并评审', Icons.cloud_upload_outlined)
