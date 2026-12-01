@@ -215,6 +215,7 @@ class _ProgressCard extends StatelessWidget {
           Row(children: [
             for (final (v, label) in [
               ('${stats.totalAttempts}', '总挑战'),
+              ('${stats.weekAttempts}', '本周挑战'),
               ('${(stats.totalSec / 60).round()}', '累计分钟'),
               ('$streak 天', '连续打卡'),
               (stats.avgScore?.toStringAsFixed(1) ?? '—', '平均分'),

@@ -14,11 +14,13 @@ class AttemptOutcome {
   final bool missingKey;
   final AttemptStage? failedAt; // 失败发生在哪个阶段
   final ReviewResult? review; // 成功时携带
+  final ReviewResult? previous; // 本次评审所对比的上次（A2 展示用）
   const AttemptOutcome({
     required this.ok,
     this.missingKey = false,
     this.failedAt,
     this.review,
+    this.previous,
   });
 }
 
@@ -44,9 +46,10 @@ class AttemptPipeline {
   AttemptStage? _stage;
   AttemptStage? get currentStage => _stage;
 
-  /// 跑管线：transcript/review 已回填的阶段直接跳过（重试只补缺的）。
-  Future<AttemptOutcome> run(SpeechAttempt attempt,
-      {required String title, required String category}) async {
+    /// 跑管线：transcript/review 已回填的阶段直接跳过（重试只补缺的）。
+    /// A2：评 review 前查同话题上一次已评审 attempt，带上次分数+建议进 prompt。
+    Future<AttemptOutcome> run(SpeechAttempt attempt,
+        {required String title, required String category}) async {
     final key = apiKey();
     if (key.isEmpty) {
       return const AttemptOutcome(ok: false, missingKey: true);
@@ -60,13 +63,31 @@ class AttemptPipeline {
         await db.updateAttemptTranscript(attempt.id, transcript);
       }
       _stage = AttemptStage.reviewing;
-      final review = await SiliconFlowReview(key)
-          .review(title: title, category: category, transcript: transcript);
+      // A2：上一次评审（同话题、更早的 attempt、review 可解析）
+      final previous = await _previousReview(attempt);
+      final review = await SiliconFlowReview(key).review(
+          title: title, category: category, transcript: transcript,
+          previous: previous);
       await db.updateAttemptReview(attempt.id, encodeReview(review));
       _stage = null;
-      return AttemptOutcome(ok: true, review: review);
+      return AttemptOutcome(ok: true, review: review, previous: previous);
     } catch (_) {
       return AttemptOutcome(ok: false, failedAt: _stage);
     }
+  }
+
+  /// 同话题上一次成功评审（比 attempt.id 更早、review 非空且可解析）。
+  Future<ReviewResult?> _previousReview(SpeechAttempt attempt) async {
+    final rows = await db.attemptsOf(attempt.topicId);
+    for (final r in rows) {
+      if (r.id >= attempt.id) continue;
+      if (r.review == null) continue;
+      try {
+        return parseReview(r.review!);
+      } catch (_) {
+        continue; // 坏 JSON 跳过——自愈路径已保证可补跑
+      }
+    }
+    return null;
   }
 }

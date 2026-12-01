@@ -19,6 +19,20 @@ class TopicHistoryPage extends ConsumerWidget {
   final String topicId;
   const TopicHistoryPage({super.key, required this.topicId});
 
+  /// rows 按 id 倒序；第 i 行的上一次评审 = 更早（列表里更靠后）且 review 可解析的首条。
+  ReviewResult? _previousOf(List<SpeechAttempt> rows, int i) {
+    for (var j = i + 1; j < rows.length; j++) {
+      final raw = rows[j].review;
+      if (raw == null) continue;
+      try {
+        return parseReview(raw);
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final playingId = ref.watch(recordingListProvider);
@@ -35,8 +49,11 @@ class TopicHistoryPage extends ConsumerWidget {
           return ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: rows.length,
-            itemBuilder: (_, i) =>
-                _AttemptRow(attempt: rows[i], playing: rows[i].id == playingId, topicId: topicId),
+            itemBuilder: (_, i) => _AttemptRow(
+                attempt: rows[i],
+                playing: rows[i].id == playingId,
+                topicId: topicId,
+                previous: _previousOf(rows, i)),
           );
         },
       ),
@@ -49,8 +66,9 @@ class _AttemptRow extends ConsumerStatefulWidget {
   final SpeechAttempt attempt;
   final bool playing;
   final String topicId;
+  final ReviewResult? previous; // A2：更早一条可解析评审，涨跌行用
   const _AttemptRow(
-      {required this.attempt, required this.playing, required this.topicId});
+      {required this.attempt, required this.playing, required this.topicId, this.previous});
 
   @override
   ConsumerState<_AttemptRow> createState() => _AttemptRowState();
@@ -129,7 +147,8 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
       else if (a.review == null || review == null)
         _actionBtn('补评审', Icons.rate_review_outlined)
       else
-        ReviewCard(review: review, transcript: a.transcript),
+        ReviewCard(
+            review: review, transcript: a.transcript, previous: widget.previous),
       if (_busyStage != null)
         Padding(
           padding: const EdgeInsets.all(8),

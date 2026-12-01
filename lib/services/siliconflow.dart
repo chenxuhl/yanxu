@@ -25,10 +25,12 @@ Future<String?> siliconflowKey() async {
 
 /// 组装评审 prompt：面试类用面试官四维，其余用表达教练四维。
 /// 必须注明「转写稿」——同音字误差（如「账目/帐目」）不应被当成用户口误。
+/// [previous]：同话题上一次评审（A2 历史对比）——带上次分数+建议让 AI 跟踪进步。
 String buildReviewPrompt({
   required String title,
   required String category,
   required String transcript,
+  ReviewResult? previous,
 }) {
   final isInterview = category == '面试模拟';
   final dims = isInterview
@@ -37,9 +39,17 @@ String buildReviewPrompt({
   final role = isInterview
       ? '你是一位资深面试官'
       : '你是一位专业的表达教练';
+  final prevBlock = previous == null
+      ? ''
+      : '''
+
+【上次评审】分数：${previous.scores.entries.map((e) => '${e.key} ${e.value}').join('、')}。
+上次的改进建议（本次请重点检查这些点有没有练到）：
+${previous.suggestions.map((s) => '- $s').join('\n')}
+''';
   return '''
 $role。以下是一次即兴阐述的语音转写稿（注意：是语音转写文本，同音字/标点误差由转写产生，不是用户的口误，不应作为扣分点）。
-
+$prevBlock
 【题目】$title（类别：$category）
 【转写稿】$transcript
 
@@ -47,7 +57,7 @@ $role。以下是一次即兴阐述的语音转写稿（注意：是语音转写
 1. 四个维度各打 1-10 分：$dims
 2. 严格输出 JSON，三个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）
 3. 全部中文，总输出不超过 250 字，除 JSON 外不要输出任何其他文字。
-''';
+${previous != null ? '4. 点评中适当指出与上次评审相比的进退（如「比上次进步：举了实例」）。' : ''}''';
 }
 
 /// 状态码映射成人话（用户可按提示自救）。
@@ -108,6 +118,7 @@ class SiliconFlowReview {
     required String title,
     required String category,
     required String transcript,
+    ReviewResult? previous,
   }) async {
     final resp = await http
         .post(
@@ -121,8 +132,11 @@ class SiliconFlowReview {
             'messages': [
               {
                 'role': 'user',
-                'content':
-                    buildReviewPrompt(title: title, category: category, transcript: transcript),
+                'content': buildReviewPrompt(
+                    title: title,
+                    category: category,
+                    transcript: transcript,
+                    previous: previous),
               },
             ],
             'max_tokens': 600,

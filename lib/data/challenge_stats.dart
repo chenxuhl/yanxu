@@ -7,6 +7,9 @@ class ChallengeStats {
   final int totalSec;
   final int topicsTouched;
 
+  /// 本周挑战次数（周一为一周之始）。
+  final int weekAttempts;
+
   /// 有评审尝试的四维均分再求均值；无任何评审为 null。
   final double? avgScore;
 
@@ -17,6 +20,7 @@ class ChallengeStats {
     required this.totalAttempts,
     required this.totalSec,
     required this.topicsTouched,
+    required this.weekAttempts,
     required this.avgScore,
     required this.recentDelta,
   });
@@ -35,7 +39,12 @@ double? attemptOverallScore(SpeechAttempt a) {
   }
 }
 
-ChallengeStats challengeStats(List<SpeechAttempt> attempts, {int recentN = 5}) {
+ChallengeStats challengeStats(List<SpeechAttempt> attempts, {int recentN = 5, DateTime? now}) {
+  final today = now ?? DateTime.now();
+  // 本周一 00:00（周一为一周之始）
+  final weekStart = DateTime(today.year, today.month, today.day)
+      .subtract(Duration(days: today.weekday - 1));
+  final week = attempts.where((a) => !a.createdAt.isBefore(weekStart)).length;
   final overall = [for (final a in attempts) attemptOverallScore(a)];
   final totalSec = attempts.fold<int>(0, (s, a) => s + a.durationSec);
   final topics = attempts.map((a) => a.topicId).toSet();
@@ -58,6 +67,7 @@ ChallengeStats challengeStats(List<SpeechAttempt> attempts, {int recentN = 5}) {
     totalAttempts: attempts.length,
     totalSec: totalSec,
     topicsTouched: topics.length,
+    weekAttempts: week,
     avgScore: avg,
     recentDelta: delta,
   );

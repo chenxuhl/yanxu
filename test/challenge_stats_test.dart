@@ -68,7 +68,27 @@ void main() {
     final stats = challengeStats([]);
     expect(stats.totalAttempts, 0);
     expect(stats.totalSec, 0);
+    expect(stats.weekAttempts, 0);
     expect(stats.avgScore, isNull);
     expect(stats.recentDelta, isNull);
+  });
+
+  test('周挑战次数：本周（周一为始）计数，上周不计', () {
+    SpeechAttempt at(DateTime t) => SpeechAttempt(
+        id: t.day,
+        topicId: 't',
+        filePath: 'f.m4a',
+        createdAt: t,
+        durationSec: 60,
+        transcript: null,
+        review: null);
+    // 2026-11-18 是周三 → 本周一 = 11-16
+    final now = DateTime(2026, 11, 18);
+    final stats = challengeStats([
+      at(DateTime(2026, 11, 18, 9)), // 周三，本周
+      at(DateTime(2026, 11, 16, 0)), // 周一 00:00，本周（含边界）
+      at(DateTime(2026, 11, 15, 23)), // 周日 23 点，上周
+    ], now: now);
+    expect(stats.weekAttempts, 2);
   });
 }

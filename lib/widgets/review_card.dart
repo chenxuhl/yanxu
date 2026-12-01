@@ -7,8 +7,10 @@ import 'app_colors.dart';
 class ReviewCard extends StatelessWidget {
   final ReviewResult review;
   final String? transcript;
+  /// 同话题上一次评审：非空时渲染四维涨跌行（A2 对比）；首次练传 null 整段不渲染。
+  final ReviewResult? previous;
 
-  const ReviewCard({super.key, required this.review, this.transcript});
+  const ReviewCard({super.key, required this.review, this.transcript, this.previous});
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +51,21 @@ class ReviewCard extends StatelessWidget {
                   : []),
               const SizedBox(height: 8),
             ],
+          // A2：vs 上次涨跌行（previous null 即首次练，整段不渲染）
+          if (previous != null) ...[
+            const Divider(height: 4),
+            const SizedBox(height: 8),
+            const Text('vs 上次',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            for (final dim in dimNames)
+              _DeltaRow(
+                dim: dim,
+                now: review.scores[dim] ?? 0,
+                was: previous!.scores[dim] ?? 0,
+              ),
+            const SizedBox(height: 8),
+          ],
           if (review.suggestions.isNotEmpty) ...[
             const Divider(height: 4),
             const SizedBox(height: 8),
@@ -82,3 +99,41 @@ class ReviewCard extends StatelessWidget {
 
 }
 
+/// 单维涨跌行：仅显示差值（新维度无上次时显示「新增维度」）。
+class _DeltaRow extends StatelessWidget {
+  final String dim;
+  final int now;
+  final int was;
+  const _DeltaRow({required this.dim, required this.now, required this.was});
+
+  @override
+  Widget build(BuildContext context) {
+    final delta = now - was;
+    final textStyle = TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: colorOf(context, delta));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Row(children: [
+        Expanded(child: Text(dim, style: const TextStyle(fontSize: 12))),
+        if (was > 0) ...[
+          Text('上次 $was',
+              style: const TextStyle(fontSize: 11, color: AppColors.hint)),
+          const SizedBox(width: 8),
+          Text(label(delta), style: textStyle),
+        ] else
+          const Text('新增', style: TextStyle(fontSize: 11, color: AppColors.hint)),
+      ]),
+    );
+  }
+
+  static String label(int delta) =>
+      delta > 0 ? '+$delta' : (delta < 0 ? '$delta' : '持平');
+
+  static Color colorOf(BuildContext context, int delta) {
+    if (delta > 0) return AppColors.good;
+    if (delta < 0) return AppColors.danger;
+    return AppColors.hint;
+  }
+}

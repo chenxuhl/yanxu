@@ -47,6 +47,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   int? _attemptId;
   String? _transcript;
   ReviewResult? _review;
+  ReviewResult? _previous; // A2：本次评审对比的上次，done 态涨跌行
   bool _noKey = false;
 
   // 构思提示卡
@@ -206,6 +207,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     }
     if (outcome.ok) {
       _review = outcome.review;
+      _previous = outcome.previous;
       _transcript ??= attempt.transcript;
       setState(() => _stage = _Stage.done);
     } else {
@@ -547,7 +549,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       child: Column(children: [
         _review == null
             ? const SizedBox.shrink()
-            : ReviewCard(review: _review!, transcript: _transcript),
+            : ReviewCard(
+                review: _review!, transcript: _transcript, previous: _previous),
         const SizedBox(height: 12),
         Text('以上录音与转写已保存',
             style: TextStyle(
@@ -561,6 +564,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               _stage = _Stage.idle;
               _transcript = null;
               _review = null;
+              _previous = null;
               _attemptId = null;
               _template = null;
             }),

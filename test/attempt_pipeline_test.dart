@@ -56,4 +56,25 @@ void main() {
     final attempt = (await db.attemptsOf('t1')).first;
     expect(attempt.transcript, '已有转写');
   });
+
+  test('A2 prompt 注入：带上次分数与建议形成对比评审', () {
+    final prev = ReviewResult(
+      scores: const {'内容深度': 5, '结构清晰': 6},
+      comments: const {},
+      suggestions: const ['举具体例子'],
+    );
+    final p = buildReviewPrompt(
+        title: '为什么离开上一家公司？',
+        category: '面试模拟',
+        transcript: '这次我说了原因',
+        previous: prev);
+    expect(p, contains('上次评审'));
+    expect(p, contains('内容深度 5'));
+    expect(p, contains('举具体例子'));
+    expect(p, contains('有没有练到'));
+    // 首次练（previous null）不含对比块
+    final pFirst = buildReviewPrompt(
+        title: 't', category: '面试模拟', transcript: 'x');
+    expect(pFirst.contains('上次评审'), isFalse);
+  });
 }
