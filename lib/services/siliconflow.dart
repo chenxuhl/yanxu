@@ -8,11 +8,14 @@ import 'review_result.dart';
 export 'review_result.dart'
     show
         ReviewResult,
+        ReviewHighlight,
         parseReview,
         dimsFor,
         kDimDescriptions,
         kCapabilityDims,
-        kInterviewDims;
+        kInterviewDims,
+        speechRateOf,
+        splitByHighlights;
 
 /// 硅基流动服务层：转写（SenseVoice，免费档）+ 评审（DeepSeek Flash）。
 /// key 从 SharedPreferences 读，禁止硬编码/打包进 APK。
@@ -34,12 +37,14 @@ Future<String?> siliconflowKey() async {
 /// 必须注明「转写稿」——同音字误差（如「账目/帐目」）不应被当成用户口误。
 /// [previous]：同话题上一次评审（A2 历史对比）——带上次分数+建议让 AI 跟踪进步。
 /// [weaknesses]：弱点画像（Q2）——让 AI 本次重点检查用户共性短板。
+/// [speechRate]：本地算的语速（字/分），给流畅类维度客观锚；null 不注入。
 String buildReviewPrompt({
   required String title,
   required String category,
   required String transcript,
   ReviewResult? previous,
   List<String> weaknesses = const [],
+  int? speechRate,
 }) {
   final role = category == '面试模拟' ? '你是一位资深面试官' : '你是一位专业的表达教练';
   final dims =
@@ -58,15 +63,21 @@ ${previous.suggestions.map((s) => '- $s').join('\n')}
 
 【用户弱点画像】${weaknesses.join('、')}——本次评审请重点检查这些短板有没有改善。
 ''';
+  final rateBlock = speechRate == null
+      ? ''
+      : '''
+
+【客观语音指标】语速 $speechRate 字/分（正常中文口语 180-240 字/分，偏快易含糊，偏慢易拖沓）——「语言表达/自信流畅」维度请参考此值。
+''';
   return '''
 $role。以下是一次即兴阐述的语音转写稿（注意：是语音转写文本，同音字/标点误差由转写产生，不是用户的口误，不应作为扣分点）。
-$prevBlock$weaknessBlock【题目】$title（类别：$category）
+$prevBlock$weaknessBlock$rateBlock【题目】$title（类别：$category）
 【转写稿】$transcript
 
 请按以下要求评审：
 1. 四个维度各打 1-10 分：$dims
-2. 严格输出 JSON，三个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）
-3. 全部中文，总输出不超过 250 字，除 JSON 外不要输出任何其他文字。
+2. 严格输出 JSON，四个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）
+3. 全部中文，总输出不超过 300 字，除 JSON 外不要输出任何其他文字。
 ${previous != null ? '4. 点评中适当指出与上次评审相比的进退（如「比上次进步：举了实例」）。' : ''}''';
 }
 
@@ -130,6 +141,7 @@ class SiliconFlowReview {
     required String transcript,
     ReviewResult? previous,
     List<String> weaknesses = const [],
+    int? speechRate,
   }) async {
     final resp = await http
         .post(
@@ -148,10 +160,11 @@ class SiliconFlowReview {
                     category: category,
                     transcript: transcript,
                     previous: previous,
-                    weaknesses: weaknesses),
+                    weaknesses: weaknesses,
+                    speechRate: speechRate),
               },
             ],
-            'max_tokens': 600,
+            'max_tokens': 800,
             'temperature': 0.3,
             // 源头约束 JSON 合法性：偶发围栏/多余文字的格式异常大幅减少
             'response_format': {'type': 'json_object'},

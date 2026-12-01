@@ -48,6 +48,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   String? _transcript;
   ReviewResult? _review;
   ReviewResult? _previous; // A2：本次评审对比的上次，done 态涨跌行
+  int? _durationSec; // 本次录音秒数（评审卡语速行）
   bool _noKey = false;
 
   // 构思提示卡
@@ -170,6 +171,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       return;
     }
     setState(() => _stage = _Stage.saving);
+    _durationSec = sec; // 评审卡语速行用
     // 先入库（资产优先），再跑转写评审
     final db = ref.read(dbProvider);
     _attemptId =
@@ -576,7 +578,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         _review == null
             ? const SizedBox.shrink()
             : ReviewCard(
-                review: _review!, transcript: _transcript, previous: _previous),
+                review: _review!,
+                transcript: _transcript,
+                previous: _previous,
+                durationSec: _durationSec),
         const SizedBox(height: 12),
         Text('以上录音与转写已保存',
             style: TextStyle(
@@ -591,6 +596,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               _transcript = null;
               _review = null;
               _previous = null;
+              _durationSec = null;
               _attemptId = null;
               _template = null;
             }),

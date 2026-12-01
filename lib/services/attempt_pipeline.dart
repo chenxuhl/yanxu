@@ -29,6 +29,16 @@ String encodeReview(ReviewResult r) => jsonEncode({
       'scores': r.scores,
       'comments': r.comments,
       'suggestions': r.suggestions,
+      if (r.highlights.isNotEmpty)
+        'highlights': [
+          for (final h in r.highlights)
+            {
+              'quote': h.quote,
+              'type': h.type,
+              if (h.note != null) 'note': h.note,
+              if (h.rewrite != null) 'rewrite': h.rewrite,
+            },
+        ],
     });
 
 class AttemptPipeline {
@@ -72,12 +82,15 @@ class AttemptPipeline {
       onStage?.call(_stage!);
       // A2：上一次评审（同话题、更早的 attempt、review 可解析）
       final previous = await _previousReview(attempt);
+      // A 语速指标：本地算，注入 prompt 让流畅维度有客观锚
+      final rate = speechRateOf(transcript, attempt.durationSec);
       final review = await SiliconFlowReview(key).review(
           title: title,
           category: category,
           transcript: transcript,
           previous: previous,
-          weaknesses: weaknesses);
+          weaknesses: weaknesses,
+          speechRate: rate);
       await db.updateAttemptReview(attempt.id, encodeReview(review));
       _stage = null;
       return AttemptOutcome(ok: true, review: review, previous: previous);

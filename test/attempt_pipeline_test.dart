@@ -104,4 +104,35 @@ void main() {
         title: 't', category: '职场成长', transcript: 'x');
     expect(pNone.contains('弱点画像'), isFalse);
   });
+
+  test('A 语速指标：有值注入 prompt（含 normal 对照），无值不注入', () {
+    final p = buildReviewPrompt(
+        title: 't', category: '职场成长', transcript: 'x', speechRate: 210);
+    expect(p, contains('语速 210 字/分'));
+    expect(p, contains('180-240'));
+    final pNone = buildReviewPrompt(
+        title: 't', category: '职场成长', transcript: 'x');
+    expect(pNone.contains('语速'), isFalse);
+  });
+
+  test('B highlights：encode/parse 互逆且老数据兼容', () {
+    final r = ReviewResult(
+      scores: const {'内容深度': 6},
+      comments: const {},
+      suggestions: const [],
+      highlights: const [
+        ReviewHighlight(quote: '很扎实', type: 'good', note: '例证具体'),
+        ReviewHighlight(
+            quote: '没有例子', type: 'fix', note: '缺支撑', rewrite: '用数据说话'),
+      ],
+    );
+    final back = parseReview(encodeReview(r));
+    expect(back.highlights.length, 2);
+    expect(back.highlights[1].rewrite, '用数据说话');
+    // 老数据：无 highlights 字段 → 空表
+    expect(
+        parseReview('{"scores":{"a":1},"comments":{},"suggestions":[]}')
+            .highlights,
+        isEmpty);
+  });
 }

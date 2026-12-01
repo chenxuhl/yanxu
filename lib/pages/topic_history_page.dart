@@ -158,7 +158,10 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
         _actionBtn('补评审', Icons.rate_review_outlined)
       else
         ReviewCard(
-            review: review, transcript: a.transcript, previous: widget.previous),
+            review: review,
+            transcript: a.transcript,
+            previous: widget.previous,
+            durationSec: a.durationSec),
       if (_busyStage != null)
         Padding(
           padding: const EdgeInsets.all(8),

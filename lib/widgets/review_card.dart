@@ -3,14 +3,22 @@ import 'package:flutter/material.dart';
 import '../services/siliconflow.dart';
 import 'app_colors.dart';
 
-/// 评审结果卡：四维分数行 + 建议列表。会话页 done 态与历史页共用。
+/// 评审结果卡：四维分数行 + 建议列表 + 转写内联标注。会话页 done 态与历史页共用。
 class ReviewCard extends StatelessWidget {
   final ReviewResult review;
   final String? transcript;
   /// 同话题上一次评审：非空时渲染四维涨跌行（A2 对比）；首次练传 null 整段不渲染。
   final ReviewResult? previous;
+  /// 录音秒数：有则显示语速指标行（转写字数 ÷ 分钟，本地算）。
+  final int? durationSec;
 
-  const ReviewCard({super.key, required this.review, this.transcript, this.previous});
+  const ReviewCard({
+    super.key,
+    required this.review,
+    this.transcript,
+    this.previous,
+    this.durationSec,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +98,63 @@ class ReviewCard extends StatelessWidget {
             const Text('你的阐述（转写）',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text(transcript!, style: const TextStyle(fontSize: 12, height: 1.6)),
+            // A：语速指标行（有录音时长才算得出）
+            if (speechRateOf(transcript!, durationSec ?? 0) != null) ...[
+              Row(children: [
+                Icon(Icons.speed,
+                    size: 14, color: Theme.of(context).hintColor),
+                const SizedBox(width: 4),
+                Text('语速 ${speechRateOf(transcript!, durationSec ?? 0)} 字/分（正常口语 180-240）',
+                    style: TextStyle(
+                        fontSize: 11.5, color: Theme.of(context).hintColor)),
+              ]),
+              const SizedBox(height: 6),
+            ],
+            // B：内联标注高亮（quote 逐字命中才高亮，否则整段普通文本）
+            Builder(builder: (context) {
+              final segments =
+                  splitByHighlights(transcript!, review.highlights);
+              return SelectableText.rich(
+                TextSpan(
+                    style: const TextStyle(fontSize: 12, height: 1.6),
+                    children: [
+                      for (final (text, h) in segments)
+                        TextSpan(
+                          text: text,
+                          style: h == null
+                              ? null
+                              : TextStyle(
+                                  backgroundColor: h.type == 'good'
+                                      ? const Color(0x333D8B5F)
+                                      : const Color(0x33B0432F),
+                                  decoration: h.type == 'fix'
+                                      ? TextDecoration.underline
+                                      : null,
+                                  decorationColor: const Color(0xFFB0432F),
+                                ),
+                        ),
+                    ]),
+              );
+            }),
+            // 标注明细：note / 改写逐条列出（quote 未命中原文的也在此兜底展示）
+            for (final h in review.highlights) ...[
+              const SizedBox(height: 6),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(h.type == 'good' ? '✓ ' : '✎ ',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: h.type == 'good'
+                            ? AppColors.good
+                            : AppColors.danger)),
+                Expanded(
+                    child: Text(
+                        '${h.note ?? (h.type == 'good' ? '亮点句' : '待改句')}${h.rewrite != null ? ' → 改写：${h.rewrite}' : ''}',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            color: Theme.of(context).hintColor))),
+              ]),
+            ],
           ],
         ]),
       ),
