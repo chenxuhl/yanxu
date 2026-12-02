@@ -35,6 +35,17 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
       appBar: AppBar(
         title: const Text('即兴话题'),
         actions: [
+          // 生成入口收进顶栏：原先底部钉死的按钮行占 ~56px，还给列表
+          IconButton(
+            icon: _generating
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.auto_awesome_outlined),
+            tooltip: _generating ? '生成中…' : 'AI 生成新话题（按当前分类）',
+            onPressed: _generating ? null : _generateTopics,
+          ),
           IconButton(
             icon: const Icon(Icons.library_music_outlined),
             tooltip: '挑战录音库',
@@ -72,7 +83,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
               .toList();
           return Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: TextField(
                 onChanged: (v) => setState(() => _query = v.trim()),
                 decoration: InputDecoration(
@@ -86,7 +97,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
             ),
             _WeaknessCard(profile: ref.watch(weaknessProfileProvider)),
             SizedBox(
-              height: 40,
+              height: 36,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -108,7 +119,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                           child: const Text('看全部话题')),
                     ]))
                   : ListView.builder(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                       itemCount: shown.length,
                       itemBuilder: (_, i) {
                         final t = shown[i];
@@ -159,23 +170,6 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                         );
                       },
                     ),
-            ),
-            // AI 生成新话题
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: _generating
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.auto_awesome),
-                  label: Text(_generating ? '生成中…' : 'AI 生成新话题（按当前分类）'),
-                  onPressed: _generating ? null : _generateTopics,
-                ),
-              ),
             ),
           ]);
         },
@@ -277,9 +271,9 @@ class _WeaknessCard extends StatelessWidget {
     final accent = Theme.of(context).colorScheme.primary;
     // 与全页同一种表面语言：Card（此前是全宽色带，第三种皮）
     return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(Icons.track_changes, size: 14, color: accent),

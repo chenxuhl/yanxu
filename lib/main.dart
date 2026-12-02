@@ -52,7 +52,13 @@ class YanxuApp extends StatelessWidget {
       ),
       scaffoldBackgroundColor: AppColors.desk, // 桌面底衬
       appBarTheme: const AppBarTheme(
-        centerTitle: true,
+        centerTitle: false,
+        toolbarHeight: 48, // 密度优先：顶栏从默认 56 压到 48
+        titleTextStyle: TextStyle(
+            fontFamily: serifFamily,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.inkDeep),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -64,14 +70,14 @@ class YanxuApp extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(20)),
+          borderRadius: BorderRadius.all(Radius.circular(16)),
           side: BorderSide(color: AppColors.cardBorder, width: 1),
         ),
       ),
       // 卡内 ListTile：涟漪裁进圆角（此前溢出 Card 边框）
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
+            borderRadius: BorderRadius.circular(12)),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       ),
@@ -99,19 +105,19 @@ class YanxuApp extends StatelessWidget {
         backgroundColor: paper,
         indicatorColor: seed.withValues(alpha: 0.12),
         surfaceTintColor: Colors.transparent,
-        height: 68,
+        height: 60, // 密度优先：底栏 68→60，还给中间内容
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            size: 26,
+            size: 22,
             color: selected ? seed : AppColors.navIdle,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 11.5,
+            fontSize: 11,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
             color: selected ? seed : AppColors.navIdle,
           );
@@ -159,7 +165,7 @@ class _ShellTabsState extends State<ShellTabs> {
     return Scaffold(
       body: IndexedStack(index: _index, children: _tabs),
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(22),
           child: NavigationBar(

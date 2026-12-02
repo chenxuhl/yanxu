@@ -49,7 +49,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               const <String, int>{};
           final ordered = sortByClicks(all, clicks);
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             children: [
               // 今日推荐：整卡可点，渐变底 + 右上角分类徽章
               Card(
@@ -67,7 +67,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ],
                       ),
                     ),
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -226,8 +226,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                     Text(m.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        // 衬线卡题：书卷气落点（A 稿定案）
                         style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
+                            fontFamily: 'serif',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700)),
                     const SizedBox(height: 3),
                     Text(m.author,
                         style: TextStyle(
