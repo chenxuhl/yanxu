@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../data/db.dart';
 import '../data/materials.dart';
-import '../data/paths.dart' show fmtDateTime;
 import '../data/providers.dart';
 import '../services/prescription.dart';
 import '../widgets/app_colors.dart';
@@ -26,7 +25,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     final materials = ref.watch(materialsProvider);
-    final stats = ref.watch(homeStatsProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('言序'), actions: [
         IconButton(
@@ -44,7 +42,6 @@ class _HomePageState extends ConsumerState<HomePage> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('素材加载失败: $e')),
         data: (all) {
-          final pick = dailyPick(all, DateTime.now());
           final clicks = ref.watch(materialStatsProvider).valueOrNull ??
               const <String, MaterialStat>{};
           final recCounts = ref.watch(recordingCountsProvider).valueOrNull ??
@@ -54,72 +51,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             children: [
-              // 处方卡（GLOSSARY Q9/Q11）：第一张卡，按画像选「今天练什么」
+              // 处方卡（GLOSSARY Q9/Q11）：第一张卡，按画像选「今天练什么」；
+              // 吐字角最弱时它就是跟读素材卡，跟读日常入口走瀑布流素材
               _prescriptionCard(context, rx, all),
-              const SizedBox(height: 8),
-              // 今日跟读（Q11：跟读入口保留，原「今日推荐」降为次卡）
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.push('/read/${pick.id}'),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.categoryOf(pick.category).withValues(alpha: 0.14),
-                          AppColors.categoryOf(pick.category).withValues(alpha: 0.03),
-                        ],
-                      ),
-                    ),
-                    padding: const EdgeInsets.all(14),
-                    child: Row(children: [
-                      Icon(Icons.menu_book,
-                          size: 16, color: AppColors.categoryOf(pick.category)),
-                      const SizedBox(width: 6),
-                      Text('今日跟读',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelMedium
-                              ?.copyWith(
-                                  color: AppColors.categoryOf(pick.category),
-                                  fontWeight: FontWeight.w600)),
-                      const Spacer(),
-                      const Icon(Icons.local_fire_department,
-                          color: AppColors.fire, size: 15),
-                      Text('${stats.value?.streak ?? 0} 天',
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600)),
-                      const SizedBox(width: 10),
-                      Text(pick.title,
-                          style: AppTypography.listTitle),
-                      const SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded,
-                          size: 16, color: AppColors.categoryOf(pick.category)),
-                    ]),
-                  ),
-                ),
-              ),
-              if (stats.value?.last != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Card(
-                    child: ListTile(
-                      dense: true,
-                      shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(16))),
-                      leading: const Icon(Icons.graphic_eq, size: 20),
-                      title: const Text('上次录音',
-                          style: TextStyle(fontSize: 14)),
-                      subtitle: Text(fmtDateTime(stats.value!.last!.createdAt),
-                          style: const TextStyle(fontSize: 12)),
-                      trailing: const Icon(Icons.chevron_right, size: 20),
-                      onTap: () => context
-                          .push('/history/${stats.value!.last!.materialId}'),
-                    ),
-                  ),
-                ),
               const SizedBox(height: 12),
               // 分类筛选
               SizedBox(
