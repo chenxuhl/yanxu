@@ -93,12 +93,23 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: TextField(
                 onChanged: (v) => setState(() => _query = v.trim()),
+                // 填充式弱化（原全描边过重）：纸面白底 + 细线
                 decoration: InputDecoration(
                   isDense: true,
+                  filled: true,
+                  fillColor: Colors.white,
                   hintText: '搜话题…（重练某道题不用翻列表）',
                   prefixIcon: const Icon(Icons.search, size: 20),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 10),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                          color: AppColors.cardBorder, width: 1)),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                          color: AppColors.primary, width: 1.2)),
                 ),
               ),
             ),
@@ -134,15 +145,21 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                         final n = counts[t.id] ?? 0;
                         final accent = AppColors.categoryOf(t.category);
                         return Card(
+                          margin: const EdgeInsets.only(bottom: 6),
                           child: ListTile(
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
                             title: Text(t.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
+                                // 衬线卡题：与首页瀑布流同声（书卷气落点）
                                 style: const TextStyle(
-                                    fontSize: 15, fontWeight: FontWeight.w600)),
+                                    fontFamily: 'serif',
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700)),
                             subtitle: Text(
-                                '${t.category} | ${t.timeLimitSec ~/ 60} 分钟'
-                                '${n > 0 ? ' | 已练 $n 次' : ''}',
+                                '${t.timeLimitSec ~/ 60} 分钟'
+                                '${n > 0 ? ' · 已练 $n 次' : ''}',
                                 style: TextStyle(
                                     fontSize: 12, color: AppColors.hint)),
                             // 生成题徽标 + 长按删除（静态题无此交互）
@@ -256,6 +273,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
       child: FilterChip(
         label: Text(label),
         selected: selected,
+        showCheckmark: false,
         selectedColor: color.withValues(alpha: 0.15),
         checkmarkColor: color,
         labelStyle: TextStyle(

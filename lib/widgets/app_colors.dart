@@ -26,8 +26,8 @@ abstract final class AppColors {
   static const warn = Color(0xFFD9912F);
   static const fire = Color(0xFFE8590C); // 打卡火印（替代 Colors.orange/deepOrange 双写）
 
-  // 即兴挑战入口色（原 4A69BD 靛蓝，换墨蓝与整体协调）
-  static const challenge = Color(0xFF4A69BD);
+  // 即兴挑战入口色（原 4A69BD 靛蓝，换黛蓝：低饱和纸上不刺，与墨绿主色同调）
+  static const challenge = Color(0xFF4E6E81);
 
   // 分类色（首页瀑布流色条/chip/即兴入口）
   static const categoryColors = <String, Color>{
@@ -35,9 +35,9 @@ abstract final class AppColors {
     '童话故事': Color(0xFFF2994A),
     '诗词歌赋': Color(0xFF2F8F83),
     '散文随笔': Color(0xFF6B8E4E),
-    '口播训练': Color(0xFF4A69BD),
+    '口播训练': Color(0xFF4E6E81),
     // 话题四类
-    '时事观点': Color(0xFF4A69BD),
+    '时事观点': Color(0xFF4E6E81),
     '人生哲思': Color(0xFF6B8E4E),
     '职场成长': Color(0xFF8D6E4C),
     '面试模拟': Color(0xFFF2994A),

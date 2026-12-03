@@ -28,7 +28,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('言序'), actions: [
         IconButton(
-          icon: const Icon(Icons.library_music),
+          icon: const Icon(Icons.library_music_outlined),
           tooltip: '全部录音',
           onPressed: () => context.push('/recordings'),
         ),
@@ -224,12 +224,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: FilterChip(
           label: Text(label),
           selected: selected,
+          showCheckmark: false,
           selectedColor: color.withValues(alpha: 0.15),
           checkmarkColor: color,
           labelStyle: TextStyle(
               color: selected ? color : null,
               fontWeight: selected ? FontWeight.w600 : null),
-          showCheckmark: true,
           onSelected: (_) => setState(() => _filter = value),
         ),
       ),
@@ -260,18 +260,26 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: Card(
         margin: const EdgeInsets.all(4),
         clipBehavior: Clip.antiAlias,
-        // IntrinsicHeight 让色条 stretch 拉满内容高（直接 stretch 在无界高度会 crash）
-        child: IntrinsicHeight(
-          child: Row(children: [
-            // 分类色条：与筛选 chip 同色呼应
-            Container(width: 4, color: accent),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(m.title,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 分类圆点（原 4px 色条：满卡片边缘的重复装饰条是 AI 槽点）
+              Row(children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration:
+                      BoxDecoration(color: accent, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 5),
+                Text(m.category,
+                    style: TextStyle(
+                        fontSize: 10.5, color: accent.withValues(alpha: 0.85))),
+              ]),
+              const SizedBox(height: 5),
+              Text(m.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         // 衬线卡题：书卷气落点（A 稿定案）
@@ -320,10 +328,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
               ),
             ),
-          ]),
-        ),
-      ),
-    );
+          );
   }
 }
 

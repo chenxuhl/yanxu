@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,13 +27,18 @@ class ProfilePage extends ConsumerWidget {
         data: (p) {
           if (!p.hasData) {
             return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text('先完成一次即兴挑战，\n建立你的能力画像',
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // 空态即预告：虚线六角 + 六个角的名称——「将来长这样」
+                CustomPaint(
+                  painter: _EmptyRadarPainter(),
+                  size: const Size(230, 230),
+                ),
+                const SizedBox(height: 20),
+                Text('先完成一次即兴挑战，\n六边形会随练习慢慢长出来',
                     textAlign: TextAlign.center,
                     style: AppTypography.body
                         .copyWith(color: AppColors.hint, height: 1.8)),
-              ),
+              ]),
             );
           }
           final values = {for (final d in kRadarDims) d: p.dims[d]!.avg};
@@ -147,4 +154,49 @@ class ProfilePage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 空态雷达占位：虚线六角 + 六个角的灰字名称——「这就是将来的形状」。
+class _EmptyRadarPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2 + 2);
+    final radius = size.width / 2 - 44;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = AppColors.cardBorder
+      ..strokeWidth = 1.5;
+
+    Offset v(int i) {
+      final a = -math.pi / 2 + 2 * math.pi * i / 6;
+      return center + Offset(radius * math.cos(a), radius * math.sin(a));
+    }
+
+    // 虚线边：每 10px 画 5px 段
+    for (var i = 0; i < 6; i++) {
+      final a = v(i), b = v((i + 1) % 6);
+      final len = (b - a).distance;
+      final seg = 10;
+      for (var d = 0.0; d < len; d += seg) {
+        final e = d + 5 > len ? len : d + 5;
+        canvas.drawLine(
+            a + (b - a) * (d / len), a + (b - a) * (e / len), paint);
+      }
+    }
+    // 角标签
+    for (var i = 0; i < kRadarDims.length; i++) {
+      final at =
+          v(i) + Offset.fromDirection((v(i) - center).direction, 16);
+      final tp = TextPainter(
+        text: TextSpan(
+            text: kRadarDims[i],
+            style: AppTypography.caption.copyWith(color: AppColors.hint)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EmptyRadarPainter old) => false;
 }
