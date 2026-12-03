@@ -39,19 +39,26 @@ DimProfile _profileOf(String dim, List<int> scores) {
 /// 调用方传新→旧时即「最近 N 次」）。纯函数，无 IO。
 /// 表达流畅角：带 metrics 的尝试（录音即测，不等评审）fluency 最近 N 个均值（v0.12）。
 /// 吐字清晰角：跟读录音的 accuracy（转写比对近似，v0.13）最近 N 个均值。
+/// [assessmentTopicIds] 实测题（面试，Q17/Q18）：成绩不进画像，避免一次
+/// 面试失手把日常板块分数拉偏。
 AbilityProfile abilityProfile(List<SpeechAttempt> attempts,
-    {List<Recording> recordings = const [], int recentN = 5}) {
+    {List<Recording> recordings = const [],
+    Set<String> assessmentTopicIds = const {},
+    int recentN = 5}) {
   final per = {for (final d in kCapabilityDims) d: <int>[]};
   final fluency = <double>[];
   final accuracy = <double>[];
   var seen = 0;
   for (final a in attempts) {
     final m = FluencyStats.parse(a.metrics);
-    if (m != null && m.totalSec >= 30 && fluency.length < recentN) {
+    if (m != null &&
+        m.totalSec >= 30 &&
+        !assessmentTopicIds.contains(a.topicId) &&
+        fluency.length < recentN) {
       fluency.add(m.fluency);
     }
     final raw = a.review;
-    if (raw == null) continue;
+    if (raw == null || assessmentTopicIds.contains(a.topicId)) continue;
     try {
       final r = parseReview(raw);
       for (final e in r.scores.entries) {

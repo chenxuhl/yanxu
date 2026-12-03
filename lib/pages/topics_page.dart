@@ -34,6 +34,12 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
       appBar: AppBar(
         title: const Text('即兴话题'),
         actions: [
+          // 实测入口（GLOSSARY Q17）：面试=考试，成绩不进画像
+          IconButton(
+            icon: const Icon(Icons.school_outlined),
+            tooltip: '实测（面试）',
+            onPressed: () => context.push('/assessment'),
+          ),
           // 生成入口收进顶栏：原先底部钉死的按钮行占 ~56px，还给列表
           IconButton(
             icon: _generating

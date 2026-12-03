@@ -104,6 +104,12 @@ final allAttemptsProvider =
   return ref.watch(dbProvider).allAttempts();
 });
 
+/// 实测题 id 集合（GLOSSARY「实测」Q17：面试模拟是实测，成绩不进画像/处方）。
+final assessmentTopicIdsProvider = FutureProvider<Set<String>>((ref) async {
+  final topics = await ref.watch(topicsProvider.future);
+  return {for (final t in topics) if (t.category == '面试模拟') t.id};
+});
+
 /// 能力画像（GLOSSARY）：六角雷达数据源。本地聚合历次评审，零 API 成本；
 /// 每次评审成功后 invalidate（同 weaknessProfileProvider 的刷新时机）。
 final abilityProfileProvider = FutureProvider<AbilityProfile>((ref) async {
@@ -111,6 +117,7 @@ final abilityProfileProvider = FutureProvider<AbilityProfile>((ref) async {
   return abilityProfile(
     await db.allAttempts(),
     recordings: await db.allRecordings(),
+    assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
   );
 });
 
@@ -128,12 +135,16 @@ final prescriptionProvider = FutureProvider<Prescription>((ref) async {
   final materials = await ref.watch(materialsProvider.future);
   final profile = await ref.watch(abilityProfileProvider.future);
   final skip = ref.watch(prescriptionSkipProvider);
+  final db = ref.watch(dbProvider);
+  final now = DateTime.now();
   return prescribe(
       profile: profile,
       topics: topics,
       materials: materials,
+      dueIds: dueTopicIds(await db.allAttempts(), now),
+      assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
       skip: skip,
-      now: DateTime.now());
+      now: now);
 });
 
 /// 画像聚类可注入缝：测试用假 gen 替换 LLM；生产读 key 走真聚类。

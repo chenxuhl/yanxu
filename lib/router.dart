@@ -7,6 +7,7 @@ import 'pages/recordings_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/topics_page.dart';
 import 'pages/attempt_library_page.dart';
+import 'pages/assessment_page.dart';
 import 'pages/topic_session_page.dart';
 import 'pages/topic_history_page.dart';
 
@@ -29,6 +30,7 @@ final router = GoRouter(
     GoRoute(
         path: '/attempts-library',
         builder: (_, __) => const AttemptLibraryPage()),
+    GoRoute(path: '/assessment', builder: (_, __) => const AssessmentPage()),
     GoRoute(
       path: '/topic-session/:id',
       builder: (_, s) => TopicSessionPage(

@@ -1,3 +1,4 @@
+import '../data/db.dart' show SpeechAttempt;
 import '../data/materials.dart';
 import '../data/topics.dart';
 import 'ability_profile.dart';
@@ -25,6 +26,9 @@ class Prescription {
   /// 吐字清晰角 → 跟读素材（Q11/Q16：跟读练吐字口气语速），非空时 topic 为 null。
   final String? readMaterialId;
 
+  /// 间隔重练：本题已到遗忘曲线到期点（UI 显示「到期重练」徽标）。
+  final bool due;
+
   const Prescription({
     required this.dim,
     this.topic,
@@ -32,6 +36,7 @@ class Prescription {
     this.coldStart = false,
     this.drill432 = false,
     this.readMaterialId,
+    this.due = false,
   });
 }
 
@@ -50,10 +55,32 @@ int _daySeed(DateTime t) => t.year * 10000 + t.month * 100 + t.day;
 Topic? _pick(List<Topic> pool, int seed, int skip) =>
     pool.isEmpty ? null : pool[(seed + skip) % pool.length];
 
+/// 间隔重练（GLOSSARY Q3，2026-12-01 定案；v0.14 落地）：
+/// 练过的题按遗忘曲线到期重现——第 1 次练后 1 天到期，再练后 3 天，之后 7 天循环。
+/// [attempts] 该题的全部尝试（新→旧或乱序均可，内部取最晚一次）。
+Set<String> dueTopicIds(List<SpeechAttempt> attempts, DateTime now) {
+  final byTopic = <String, List<SpeechAttempt>>{};
+  for (final a in attempts) {
+    byTopic.putIfAbsent(a.topicId, () => []).add(a);
+  }
+  const intervals = [1, 3, 7];
+  final due = <String>{};
+  byTopic.forEach((id, list) {
+    final last =
+        list.reduce((a, b) => a.createdAt.isAfter(b.createdAt) ? a : b);
+    final n = list.length.clamp(1, intervals.length);
+    final dueAt = last.createdAt.add(Duration(days: intervals[n - 1]));
+    if (!now.isBefore(dueAt)) due.add(id);
+  });
+  return due;
+}
+
 Prescription prescribe({
   required AbilityProfile profile,
   required List<Topic> topics,
   List<Material2> materials = const [],
+  Set<String> dueIds = const {}, // 间隔重练：到期题优先（v0.14）
+  Set<String> assessmentTopicIds = const {}, // 实测题（面试）不进处方（Q17）
   int skip = 0,
   DateTime? now,
 }) {
@@ -61,7 +88,10 @@ Prescription prescribe({
   final seed = _daySeed(today);
   final taggedPool = [
     for (final t in topics)
-      if (t.primaryDim != null && kDimFocus.containsKey(t.primaryDim)) t
+      if (t.primaryDim != null &&
+          kDimFocus.containsKey(t.primaryDim) &&
+          !assessmentTopicIds.contains(t.id))
+        t
   ];
 
   // 候选角：有样本按均分升序在前（含已测量的客观两角），
@@ -98,6 +128,12 @@ Prescription prescribe({
   }
 
   // 最低分角优先；该角无题/无素材顺延下一候选角
+  // 到期重练（Q3）：角内先选出期题，没有再用常规池
+  Topic? pickDim(List<Topic> pool) {
+    final due = [for (final t in pool) if (dueIds.contains(t.id)) t];
+    return _pick(due, seed, skip) ?? _pick(pool, seed, skip);
+  }
+
   for (final d in candidates) {
     if (d.avg == null) continue;
     // 吐字清晰 → 跟读素材（每日轮换，Q11/Q16）
@@ -117,13 +153,14 @@ Prescription prescribe({
             for (final t in taggedPool)
               if (t.primaryDim == d.dim) t
           ];
-    final t = _pick(pool, seed, skip);
+    final t = pickDim(pool);
     if (t != null) {
       return Prescription(
         dim: d.dim,
         topic: t,
         focus: kDimFocus[d.dim] ?? '',
         drill432: d.dim == '表达流畅',
+        due: dueIds.contains(t.id),
       );
     }
   }

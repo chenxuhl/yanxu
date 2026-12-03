@@ -2,7 +2,7 @@
 
 ## 命令
 
-- 测试 `flutter test`（119 个，全绿是放行标准）；静态 `flutter analyze`
+- 测试 `flutter test`（138 个，全绿是放行标准）；静态 `flutter analyze`
 - 素材管线 `python tools/build_materials.py`（txt→materials.json，重跑前素材在 assets_src/texts/<分类>/）
 - 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`）
 - 发版 `python tools/release.py`（构建+标准命名 yanxu-vX.Y.Z-release.apk）
