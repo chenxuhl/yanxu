@@ -268,6 +268,103 @@ ${suggestions.map((s) => '- $s').join('\n')}
   }
 }
 
+/// 追问模拟（GLOSSARY「应变力」）：就转写稿提一个最刁钻的追问。
+/// 返回追问文本；转写为空抛 FormatException。
+class SiliconFlowFollowup {
+  final String apiKey;
+  SiliconFlowFollowup(this.apiKey);
+
+  Future<String> generate({
+    required String title,
+    required String category,
+    required String transcript,
+  }) async {
+    if (transcript.trim().isEmpty) {
+      throw const FormatException('转写为空，无从追问');
+    }
+    final resp = await http
+        .post(
+          Uri.parse(kChatEndpoint),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': kSiliconFlowReviewModel,
+            'messages': [
+              {
+                'role': 'user',
+                'content':
+                    '''你是${category == '面试模拟' ? '一位资深面试官' : '一位毒舌的听众'}。刚听完一段关于「$title」的即兴陈述，转写稿如下：
+$transcript
+
+请提出**一个**最刁钻的追问：挑他论述里最薄弱、最含糊或最想回避的点，要求具体到内容（不要泛泛的「还有呢」）。30 字以内，只输出问题本身，不要任何其他文字。''',
+              },
+            ],
+            'max_tokens': 100,
+            'temperature': 0.7,
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (resp.statusCode != 200) {
+      throw Exception(_mapHttpError(resp.statusCode));
+    }
+    final data = jsonDecode(resp.body);
+    final content =
+        (data['choices']?[0]?['message']?['content']) as String?;
+    if (content == null || content.trim().isEmpty) {
+      throw const FormatException('追问响应缺内容');
+    }
+    return _stripFence(content).trim();
+  }
+
+  /// 追问回答评审：只打应变力单角（1-10）+ 一句话点评 + 一条建议。
+  Future<ReviewResult> review({
+    required String category,
+    required String originalTranscript,
+    required String question,
+    required String answer,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse(kChatEndpoint),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': kSiliconFlowReviewModel,
+            'messages': [
+              {
+                'role': 'user',
+                'content':
+                    '''你是${category == '面试模拟' ? '一位资深面试官' : '一位表达教练'}。用户先做了即兴陈述，被追问后临场作答。考察点：**应变力**（被追问时是否接得住、不慌不躲、调整得快）。
+【原陈述】$originalTranscript
+【追问】$question
+【追问回答（语音转写，同音字误差不是口误）】$answer
+
+严格输出 JSON：{"scores":{"应变力":整数1-10},"comments":{"应变力":"一句话点评"},"suggestions":["最多两条建议"]}。总输出 100 字以内，除 JSON 外不要输出任何其他文字。''',
+              },
+            ],
+            'max_tokens': 300,
+            'temperature': 0.3,
+            'response_format': {'type': 'json_object'},
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (resp.statusCode != 200) {
+      throw Exception(_mapHttpError(resp.statusCode));
+    }
+    final data = jsonDecode(resp.body);
+    final content =
+        (data['choices']?[0]?['message']?['content']) as String?;
+    if (content == null) {
+      throw const FormatException('追问评审响应缺内容');
+    }
+    return parseReview(content);
+  }
+}
+
 /// 生成话题：DeepSeek 按类别出新题，schema 与打包题库一致。
 /// 返回原始 JSON 数组（id 由调用方按 gen-<类别>-<时间戳> 规则补）。
 class SiliconFlowTopicGen {

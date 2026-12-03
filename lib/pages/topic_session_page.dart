@@ -67,9 +67,15 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   List<double?> _ampSamples = [];
   StreamSubscription<Amplitude>? _ampSub;
 
-  int get _limitSec =>
-      widget.drill432 ? _drillSecs[_round] : (_topicLimitSec ?? 180);
+  int get _limitSec => widget.drill432
+      ? _drillSecs[_round]
+      : (_inFollowup ? 60 : (_topicLimitSec ?? 180));
   int? _topicLimitSec; // 非 drill 模式的题目时限（build 时回填）
+
+  // 追问模式（GLOSSARY「应变力」真测量）：评审后可被追问一轮，只评应变力
+  bool _inFollowup = false;
+  String? _followupQ; // 追问问题
+  String? _origTranscript; // 原陈述转写（追问评审上下文）
 
   // 构思提示卡
   String? _template; // 选中的结构模板
@@ -187,14 +193,15 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       }
     }
     final sec = _accumulated.inSeconds;
-    if (sec < 30) {
-      // 不足 30 秒：删半成品，不入库
+    final minSec = _inFollowup ? 20 : 30;
+    if (sec < minSec) {
+      // 不足最短时长：删半成品，不入库
       final f = File(_path!);
       if (await f.exists()) await f.delete();
       setState(() => _stage = _Stage.idle);
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('不足 30 秒，未保存')));
+            .showSnackBar(SnackBar(content: Text('不足 $minSec 秒，未保存')));
       }
       return;
     }
@@ -229,6 +236,11 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       Future.delayed(const Duration(seconds: 3), () {
         if (mounted && _stage == _Stage.idle) _startRecording();
       });
+      return;
+    }
+    // 追问轮（应变力）：转写→追问评审，不走常规管线
+    if (_inFollowup) {
+      await _runFollowupPipeline();
       return;
     }
     await _runPipeline();
@@ -299,6 +311,114 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       if (r.id == _attemptId) return r;
     }
     return null;
+  }
+
+  /// 追问轮管线（v0.14 应变力真测量）：转写追问回答 → 单角评审 → 入库。
+  /// ponytail: 手写小管线不走 AttemptPipeline（常规评审对比逻辑不适用）；
+  /// ADR-0001 收口时并入。
+  Future<void> _runFollowupPipeline() async {
+    final key = await siliconflowKey();
+    if (key == null || key.isEmpty) {
+      _noKey = true;
+      setState(() {
+        _stage = _Stage.failed;
+        _failStage = 'key';
+      });
+      return;
+    }
+    final db = ref.read(dbProvider);
+    final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
+    final topic = _topicOf(topics);
+    setState(() => _stage = _Stage.transcribing);
+    String transcript;
+    try {
+      transcript = await SiliconFlowTranscript(key).transcribe(p.join(
+          (await getApplicationDocumentsDirectory()).path,
+          p.basename(_path!)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _stage = _Stage.failed;
+        _failStage = 'transcribe';
+      });
+      return;
+    }
+    setState(() => _stage = _Stage.reviewing);
+    try {
+      final r = await SiliconFlowFollowup(key).review(
+        category: topic?.category ?? '',
+        originalTranscript: _origTranscript ?? '',
+        question: _followupQ ?? '',
+        answer: transcript,
+      );
+      final sec = _accumulated.inSeconds;
+      final attemptId =
+          await db.addAttempt(widget.topicId, p.basename(_path!), sec);
+      // 流畅度也记（追问回答同是即兴口语，喂表达流畅角）
+      try {
+        await _ampSub?.cancel();
+        final stats = fluencyFromAmplitude(_ampSamples);
+        await db.updateAttemptMetrics(attemptId, jsonEncode(stats.toJson()));
+      } catch (_) {}
+      await db.updateAttemptTranscript(attemptId, transcript);
+      await db.updateAttemptReview(attemptId, encodeReview(r));
+      if (!mounted) return;
+      setState(() {
+        _review = r;
+        _transcript = transcript;
+        _stage = _Stage.done;
+      });
+      ref.invalidate(weaknessProfileProvider);
+      ref.invalidate(abilityProfileProvider);
+      ref.invalidate(attemptsProvider(widget.topicId));
+      ref.invalidate(allAttemptsProvider);
+      HapticFeedback.mediumImpact();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _stage = _Stage.failed;
+        _failStage = 'review';
+      });
+      showErr(context, Exception('追问评审失败，可稍后重试'));
+    }
+  }
+
+  /// 进入追问模式：生成刁钻追问（评审 done 态按钮触发）。
+  Future<void> _startFollowup() async {
+    final key = await siliconflowKey();
+    if (key == null || key.isEmpty) {
+      showErr(context, Exception('未配置 API key，请先到设置页填写'));
+      return;
+    }
+    setState(() => _stage = _Stage.reviewing); // 生成中复用 spinner 态
+    try {
+      final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
+      final topic = _topicOf(topics);
+      final q = await SiliconFlowFollowup(key).generate(
+        title: topic?.title ?? widget.topicId,
+        category: topic?.category ?? '',
+        transcript: _transcript ?? '',
+      );
+      if (!mounted) return;
+      setState(() {
+        _origTranscript = _transcript; // 追问评审要引用原陈述
+        _inFollowup = true;
+        _followupQ = q;
+        _stage = _Stage.idle;
+        _review = null;
+        _previous = null;
+        _transcript = null;
+        _accumulated = Duration.zero;
+        _segStart = null;
+        _attemptId = null;
+        _path = null;
+        _durationSec = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _stage = _Stage.done);
+      showErr(context, e);
+    }
   }
 
   @override
@@ -375,6 +495,28 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                     .textTheme
                     .headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w700)),
+            // 追问卡（应变力真测量）：问题置顶展示
+            if (_inFollowup && _followupQ != null) ...[
+              const SizedBox(height: 10),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(children: [
+                    const Icon(Icons.quiz,
+                        size: 18, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(_followupQ!,
+                          style: AppTypography.listTitle.copyWith(height: 1.4)),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text('接住它 · 60 秒 · 只评应变力',
+                  style: AppTypography.caption.copyWith(color: AppColors.hint)),
+            ],
             if (topic.hint != null && topic.hint!.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text('切入角度：${topic.hint}',
@@ -385,7 +527,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         ),
       ),
       const SizedBox(height: 8),
-      if (!inRecording && _stage != _Stage.done && _stage != _Stage.failed)
+      if (!inRecording &&
+          _stage != _Stage.done &&
+          _stage != _Stage.failed &&
+          !_inFollowup)
         _buildHintCard(context, topic),
       // idle 且练过：给历史录音入口（否则退出重进后录音「消失」）
       if (_stage == _Stage.idle) _buildHistoryEntry(context, topic),
@@ -665,6 +810,12 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(children: [
+        if (_inFollowup)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('追问回答 · 只评应变力',
+                style: AppTypography.caption.copyWith(color: AppColors.hint)),
+          ),
         _review == null
             ? const SizedBox.shrink()
             : ReviewCard(
@@ -692,10 +843,20 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                 _attemptId = null;
                 _template = null;
                 _round = 0; // 4/3/2 从头再来
+                _inFollowup = false;
+                _followupQ = null;
+                _origTranscript = null;
               });
               _startRecording();
             },
           ),
+          // 追问（应变力真测量）：原陈述还在就能追问，追问轮可连环追问
+          if (_origTranscript != null)
+            TextButton.icon(
+              icon: const Icon(Icons.quiz, size: 18),
+              label: Text(_inFollowup ? '再追问一轮' : '追问一轮'),
+              onPressed: _startFollowup,
+            ),
           TextButton(
             onPressed: () =>
                 context.push('/topic-history/${widget.topicId}'),
