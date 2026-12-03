@@ -43,7 +43,7 @@ class ProfilePage extends ConsumerWidget {
           }
           final values = {for (final d in kRadarDims) d: p.dims[d]!.avg};
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               Card(
                 child: Padding(

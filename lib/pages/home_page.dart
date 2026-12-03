@@ -49,12 +49,13 @@ class _HomePageState extends ConsumerState<HomePage> {
           final ordered = sortByClicks(all, clicks);
           final rx = ref.watch(prescriptionProvider);
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            // 呼吸节奏：页面边 16、上下留 8/24、区块间 16（全局统一）
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               // 处方卡（GLOSSARY Q9/Q11）：第一张卡，按画像选「今天练什么」；
               // 吐字角最弱时它就是跟读素材卡，跟读日常入口走瀑布流素材
               _prescriptionCard(context, rx, all),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               // 分类筛选
               SizedBox(
                 height: 40,
@@ -66,7 +67,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               _waterfall(context, _filtered(ordered), clicks, recCounts),
             ],
           );
@@ -242,8 +243,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       Map<String, MaterialStat> clicks, Map<String, int> recCounts) {
     return MasonryGridView.count(
       crossAxisCount: 2,
-      mainAxisSpacing: 4,
-      crossAxisSpacing: 4,
+      // 卡间距统一 8（此前 grid 4 + 卡 margin 4 叠成假 8，现只由 grid 负责）
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: all.length,
@@ -258,10 +260,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     return _PressableCard(
       onTap: () => context.push('/read/${m.id}'),
       child: Card(
-        margin: const EdgeInsets.all(4),
+        margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

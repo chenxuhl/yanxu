@@ -75,12 +75,12 @@ class YanxuApp extends StatelessWidget {
           side: BorderSide(color: AppColors.cardBorder, width: 1),
         ),
       ),
-      // 卡内 ListTile：涟漪裁进圆角（此前溢出 Card 边框）
+      // 卡内 ListTile：呼吸感全局节奏——水平 16、垂直 6（此前 12/2 太挤）
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12)),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: paper,

@@ -41,6 +41,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
             onPressed: () => context.push('/assessment'),
           ),
           // 生成入口收进顶栏：原先底部钉死的按钮行占 ~56px，还给列表
+          // （设置全局只在跟读 tab 一处，避免每页重复）
           IconButton(
             icon: _generating
                 ? const SizedBox(
@@ -55,11 +56,6 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
             icon: const Icon(Icons.library_music_outlined),
             tooltip: '挑战录音库',
             onPressed: () => context.push('/attempts-library'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: '设置',
-            onPressed: () => context.push('/settings'),
           ),
         ],
       ),
@@ -89,8 +85,9 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                   _query.isEmpty || t.title.contains(_query))
               .toList();
           return Column(children: [
+            // 呼吸节奏：页面边 16 / 区块间 12~16 / 卡间距 10（全局统一）
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 onChanged: (v) => setState(() => _query = v.trim()),
                 // 填充式弱化（原全描边过重）：纸面白底 + 细线
@@ -114,8 +111,9 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
               ),
             ),
             // 短板卡移至画像页（Q12′：画像独立 tab）
+            const SizedBox(height: 12),
             SizedBox(
-              height: 36,
+              height: 38,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -137,7 +135,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                           child: const Text('看全部话题')),
                     ]))
                   : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       itemCount: shown.length,
                       itemBuilder: (_, i) {
                         final t = shown[i];
@@ -145,7 +143,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                         final n = counts[t.id] ?? 0;
                         final accent = AppColors.categoryOf(t.category);
                         return Card(
-                          margin: const EdgeInsets.only(bottom: 6),
+                          margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
                             dense: true,
                             visualDensity: VisualDensity.compact,
