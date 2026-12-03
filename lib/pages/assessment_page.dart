@@ -52,15 +52,20 @@ class AssessmentPage extends ConsumerWidget {
                             style: AppTypography.caption
                                 .copyWith(color: AppColors.hint)),
                         const SizedBox(height: 6),
-                        Row(children: [
-                          Text(avg == null ? '—' : avg.toStringAsFixed(1),
-                              style: AppTypography.serifDisplay.copyWith(
-                                  color: AppColors.inkDeep)),
-                          const SizedBox(width: 6),
-                          Text(avg == null ? '还没有实测记录' : '四角均分 · ${scores.length} 次',
-                              style: AppTypography.caption
-                                  .copyWith(color: AppColors.hint)),
-                        ]),
+                        // audit P1-4：空态文案式（原「—」孤行像未设计占位符）
+                        avg == null
+                            ? Text('完成第一次实测后，这里显示四角均分',
+                                style: AppTypography.body
+                                    .copyWith(color: AppColors.hint))
+                            : Row(children: [
+                                Text(avg.toStringAsFixed(1),
+                                    style: AppTypography.serifDisplay
+                                        .copyWith(color: AppColors.inkDeep)),
+                                const SizedBox(width: 6),
+                                Text('四角均分 · ${scores.length} 次',
+                                    style: AppTypography.caption
+                                        .copyWith(color: AppColors.hint)),
+                              ]),
                       ]),
                 ),
               ),

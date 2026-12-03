@@ -78,10 +78,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 TextField(
                   controller: _controller,
                   obscureText: true,
-                  decoration: const InputDecoration(
-                    hintText: 'sk-...',
-                    border: OutlineInputBorder(),
-                  ),
+                  // 边框/底色走全局 inputDecorationTheme（audit P1-2）
+                  decoration: const InputDecoration(hintText: 'sk-...'),
                 ),
                 const SizedBox(height: 16),
                 Row(children: [

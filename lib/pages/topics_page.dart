@@ -90,23 +90,12 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 onChanged: (v) => setState(() => _query = v.trim()),
-                // 填充式弱化（原全描边过重）：纸面白底 + 细线
-                decoration: InputDecoration(
+                // 边框/底色走全局 inputDecorationTheme（audit P1-2）
+                decoration: const InputDecoration(
                   isDense: true,
-                  filled: true,
-                  fillColor: Colors.white,
                   hintText: '搜话题…（重练某道题不用翻列表）',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  contentPadding:
-                      const EdgeInsets.symmetric(vertical: 10),
-                  enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                          color: AppColors.cardBorder, width: 1)),
-                  focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                          color: AppColors.primary, width: 1.2)),
+                  prefixIcon: Icon(Icons.search, size: 20),
+                  contentPadding: EdgeInsets.symmetric(vertical: 10),
                 ),
               ),
             ),

@@ -342,8 +342,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                   Expanded(
                     child: Slider(
                       value: _speedT,
-                      divisions: speedDivisions - 1,
-                      label: _speedLabel(),
+                      // 无 divisions：刻度点密集是视觉噪音（audit P2-5），连续平滑
                       onChanged: (v) {
                         setState(() => _speedT = v);
                         _saveSpeed(v);
@@ -465,10 +464,6 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       ),
     );
   }
-
-  String _speedLabel() =>
-      '${(_linesPerMin / normalLinesPerMin).toStringAsFixed(1)}x';
-
 
   Future<void> _saveSpeed(double t) async {
     final prefs = await SharedPreferences.getInstance();

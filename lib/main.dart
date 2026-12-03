@@ -75,6 +75,17 @@ class YanxuApp extends StatelessWidget {
           side: BorderSide(color: AppColors.cardBorder, width: 1),
         ),
       ),
+      // 输入框全局皮肤（audit P1-2）：白底细线 + 墨绿聚焦，一处收敛
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.cardBorder, width: 1)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.2)),
+      ),
       // 卡内 ListTile：呼吸感全局节奏——水平 16、垂直 6（此前 12/2 太挤）
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(
