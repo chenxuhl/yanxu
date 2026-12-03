@@ -8,7 +8,6 @@ import '../data/providers.dart';
 import '../data/topics.dart' show Topic;
 import '../services/siliconflow.dart';
 import '../widgets/app_colors.dart';
-import '../widgets/app_typography.dart';
 import '../widgets/show_err.dart';
 
 /// 话题列表：静态题库 + 用户生成题合并展示（生成题带徽标可删）。
@@ -71,6 +70,8 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                     title: c.title,
                     timeLimitSec: c.timeLimitSec,
                     hint: c.hint,
+                    primaryDim: c.primaryDim,
+                    subDims: c.subDims,
                   ))
               .toList();
           final merged = [...customsAsTopic, ...all];
@@ -95,7 +96,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                 ),
               ),
             ),
-            _WeaknessCard(profile: ref.watch(weaknessProfileProvider)),
+            // 短板卡移至画像页（Q12′：画像独立 tab）
             SizedBox(
               height: 36,
               child: ListView(
@@ -203,6 +204,8 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
           title: raw[i]['title'] as String,
           timeLimitSec: raw[i]['timeLimitSec'] as int,
           hint: Value(raw[i]['hint'] as String?),
+          primaryDim: Value(raw[i]['primaryDim'] as String?),
+          subDims: Value(raw[i]['subDims'] as String?),
           createdAt: now,
         ));
         added++;
@@ -253,53 +256,6 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
             color: selected ? color : null,
             fontWeight: selected ? FontWeight.w600 : null),
         onSelected: (_) => setState(() => _filter = value),
-      ),
-    );
-  }
-}
-
-/// Q2 弱点画像卡（GLOSSARY）：跨题聚合的共性短板 chips。
-/// 无画像（数据不足/无 key）整卡不渲染；加载中显示骨架占位。
-class _WeaknessCard extends StatelessWidget {
-  final AsyncValue<List<String>?> profile;
-  const _WeaknessCard({required this.profile});
-
-  @override
-  Widget build(BuildContext context) {
-    final w = profile.valueOrNull;
-    if (w == null || w.isEmpty) return const SizedBox.shrink();
-    final accent = Theme.of(context).colorScheme.primary;
-    // 与全页同一种表面语言：Card（此前是全宽色带，第三种皮）
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(Icons.track_changes, size: 14, color: accent),
-            const SizedBox(width: 6),
-            Text('你的共性弱点（AI 从历次建议中归纳）',
-                style: AppTypography.caption.copyWith(
-                    fontWeight: FontWeight.w600, color: accent)),
-          ]),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final item in w)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(item, style: AppTypography.body),
-                ),
-            ],
-          ),
-        ]),
       ),
     );
   }

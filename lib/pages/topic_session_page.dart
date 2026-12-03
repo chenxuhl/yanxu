@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
 import '../data/topics.dart';
 import '../services/attempt_pipeline.dart';
+import '../services/fluency_meter.dart';
 import '../services/siliconflow.dart';
 import '../data/recording_session.dart' show recordingFileName;
 import '../widgets/circle_button.dart' show confirmDiscardRecording, CircleButton;
@@ -27,9 +29,12 @@ import '../widgets/motion.dart';
 /// 即兴挑战会话页：题面 → 限时录音 → 自动转写 → AI 评审 → 报告。
 /// 状态机：idle → recording ⇄ paused → saving → transcribing → reviewing
 ///         → done | failed(<阶段>)
+/// drill432（GLOSSARY「重复讲」Q19）：同题连讲三轮限时递减 4/3/2 分钟，
+/// 只评审最后一轮；每轮录音即测流畅度入库（metrics）。
 class TopicSessionPage extends ConsumerStatefulWidget {
   final String topicId;
-  const TopicSessionPage({super.key, required this.topicId});
+  final bool drill432;
+  const TopicSessionPage({super.key, required this.topicId, this.drill432 = false});
 
   @override
   ConsumerState<TopicSessionPage> createState() => _TopicSessionPageState();
@@ -54,6 +59,18 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   int? _durationSec; // 本次录音秒数（评审卡语速行）
   bool _noKey = false;
 
+  // 4/3/2 重复讲（Q19）：轮次与每轮限时
+  int _round = 0; // 0-based
+  static const _drillSecs = [240, 180, 120];
+
+  // 流畅度采样（v0.12）：录音期间 100ms 粒度振幅
+  List<double?> _ampSamples = [];
+  StreamSubscription<Amplitude>? _ampSub;
+
+  int get _limitSec =>
+      widget.drill432 ? _drillSecs[_round] : (_topicLimitSec ?? 180);
+  int? _topicLimitSec; // 非 drill 模式的题目时限（build 时回填）
+
   // 构思提示卡
   String? _template; // 选中的结构模板
   bool _hintExpanded = false;
@@ -68,6 +85,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   @override
   void dispose() {
     _ticker?.cancel();
+    _uiTicker?.cancel();
+    _ampSub?.cancel();
     _recorder.dispose();
     _player.dispose();
     super.dispose();
@@ -111,6 +130,14 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             numChannels: 1,
             bitRate: 64000),
         path: _path!);
+    // 流畅度采样：100ms 粒度振幅（v0.12；测试环境关闭——Timer 挂死 pumpAndSettle）
+    _ampSamples = [];
+    _ampSub?.cancel();
+    if (ref.read(ampSamplingProvider)) {
+      _ampSub = _recorder
+          .onAmplitudeChanged(const Duration(milliseconds: 100))
+          .listen((a) => _ampSamples.add(a.current));
+    }
     _accumulated = Duration.zero;
     _segStart = _now();
     setState(() {
@@ -122,9 +149,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     _uiTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {});
-      final topic = _topicOf(ref.read(allTopicsProvider).valueOrNull ?? []);
-      if (topic != null && _stage == _Stage.recording &&
-          topic.timeLimitSec - _elapsed.inSeconds <= 0) {
+      if (_stage == _Stage.recording && _limitSec - _elapsed.inSeconds <= 0) {
         _stop(); // 静默自动停，复用全路径
       }
     });
@@ -179,8 +204,33 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     final db = ref.read(dbProvider);
     _attemptId =
         await db.addAttempt(widget.topicId, p.basename(_path!), sec);
+    // 流畅度即测即存（v0.12 Q20）：录音停止就算，不等评审
+    try {
+      await _ampSub?.cancel();
+      final stats = fluencyFromAmplitude(_ampSamples);
+      await db.updateAttemptMetrics(_attemptId!, jsonEncode(stats.toJson()));
+    } catch (_) {
+      // 测量失败不阻塞评审管线
+    }
     ref.invalidate(homeStatsProvider);
     ref.invalidate(attemptCountsProvider);
+    ref.invalidate(abilityProfileProvider); // metrics 变了，画像重算
+    // 4/3/2 重复讲（Q19）：非末轮 → 3 秒缓冲自动开下一轮；只评审最后一轮
+    if (widget.drill432 && _round < 2) {
+      final finished = _round + 1;
+      setState(() {
+        _round++;
+        _stage = _Stage.idle;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('第 $finished 轮完成，歇 3 秒开始第 ${finished + 1} 轮')));
+      }
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted && _stage == _Stage.idle) _startRecording();
+      });
+      return;
+    }
     await _runPipeline();
   }
 
@@ -216,9 +266,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       _review = outcome.review;
       _previous = outcome.previous;
       _transcript ??= attempt.transcript;
-      // 新评审入库 → 画像缓存戳失效（下次打开挑战页重算）；
+      // 新评审入库 → 画像缓存戳失效（下次打开画像页重算）；
       // 总览/历史 provider 在栈下页面仍存活，必须手动失效（v0.7.1 病修）
       ref.invalidate(weaknessProfileProvider);
+      ref.invalidate(abilityProfileProvider);
       ref.invalidate(attemptsProvider(widget.topicId));
       ref.invalidate(allAttemptsProvider);
       HapticFeedback.mediumImpact(); // 评审出炉的完成反馈
@@ -269,7 +320,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('即兴挑战')),
+        appBar: AppBar(
+            title: Text(widget.drill432 ? '重复讲 4/3/2' : '即兴挑战')),
         body: topicAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('题库加载失败: $e')),
@@ -286,7 +338,9 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   }
 
   Widget _buildBody(BuildContext context, Topic topic) {
-    final remain = topic.timeLimitSec - _elapsed.inSeconds;
+    _topicLimitSec = topic.timeLimitSec;
+    final limit = _limitSec;
+    final remain = limit - _elapsed.inSeconds;
     final inRecording = _stage == _Stage.recording || _stage == _Stage.paused;
     return Column(children: [
       // 题面
@@ -297,6 +351,24 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           children: [
             Text(topic.category,
                 style: Theme.of(context).textTheme.labelSmall),
+            if (widget.drill432) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '重复讲 4/3/2 · 第 ${_round + 1}/3 轮 · ${_drillSecs[_round] ~/ 60} 分钟',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary),
+                ),
+              ),
+            ],
             const SizedBox(height: 4),
             Text(topic.title,
                 style: Theme.of(context)
@@ -355,7 +427,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                               : Theme.of(context).colorScheme.primary,
                         ),
                         child: Text(
-                            _fmt(Duration(seconds: remain.clamp(0, topic.timeLimitSec)))),
+                            _fmt(Duration(seconds: remain.clamp(0, limit)))),
                       ),
                     ),
                   if (inRecording)
@@ -619,6 +691,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                 _durationSec = null;
                 _attemptId = null;
                 _template = null;
+                _round = 0; // 4/3/2 从头再来
               });
               _startRecording();
             },

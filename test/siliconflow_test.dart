@@ -46,12 +46,12 @@ void main() {
         throwsFormatException);
   });
 
-  test('话题生成响应解析：合法数组过、缺 title 项丢弃', () {
+  test('话题生成响应解析：合法数组过、缺 title 项丢弃（v0.10 起带题目标签）', () {
     // generate 的解析内联在方法里（网络类不做单测）；
-    // 此处锁 schema 形状：gen 流程依赖 title/timeLimitSec/hint 三键
+    // 此处锁 schema 形状：gen 流程依赖 title/timeLimitSec/hint/primaryDim/subDims
     const body =
-        '{"topics":[{"title":"测试题","timeLimitSec":180,"hint":"角度"},'
-        '{"timeLimitSec":120}]}';
+        '{"topics":[{"title":"测试题","timeLimitSec":180,"hint":"角度",'
+        '"primaryDim":"内容深度","subDims":"结构清晰,感染力"},{"timeLimitSec":120}]}';
     final data = jsonDecode(body) as Map<String, dynamic>;
     final list = data['topics'] as List;
     final valid = [
@@ -60,24 +60,26 @@ void main() {
     ];
     expect(valid.length, 1, reason: '缺 title 的项必须被丢弃');
     expect(valid.first['hint'], '角度');
+    expect(valid.first['primaryDim'], '内容深度');
   });
 
-  test('通用类 prompt 含教练四维并注明转写稿', () {
+  test('prompt 含打分四角并注明转写稿（轴切换后全练习同轴）', () {
     final p = buildReviewPrompt(
         title: '你怎么看远程办公？', category: '时事观点', transcript: '大家好');
     expect(p, contains('转写'));
-    for (final dim in ['内容深度', '结构清晰', '语言表达', '说服力']) {
+    for (final dim in kCapabilityDims) {
       expect(p, contains(dim));
     }
   });
 
-  test('面试类 prompt 用面试官四维', () {
+  test('面试类 prompt 同轴打分（面试=实测，Q17）', () {
     final p = buildReviewPrompt(
         title: '自我介绍', category: '面试模拟', transcript: '面试官好');
-    expect(p, contains('切题度'));
-    expect(p, contains('STAR'));
-    // 面试维度不含通用教练的「说服力」字样判断改为含「自信流畅」
-    expect(p, contains('自信流畅'));
+    expect(p, contains('面试官')); // 人设保留
+    for (final dim in kCapabilityDims) {
+      expect(p, contains(dim));
+    }
+    expect(p.contains('切题度'), isFalse); // 面试四维已取消
   });
 
   group('testApiKey 状态码映射（MockClient 注入）', () {

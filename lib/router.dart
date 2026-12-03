@@ -31,7 +31,10 @@ final router = GoRouter(
         builder: (_, __) => const AttemptLibraryPage()),
     GoRoute(
       path: '/topic-session/:id',
-      builder: (_, s) => TopicSessionPage(topicId: s.pathParameters['id']!),
+      builder: (_, s) => TopicSessionPage(
+        topicId: s.pathParameters['id']!,
+        drill432: s.extra == 'drill432',
+      ),
     ),
     GoRoute(
       path: '/topic-history/:id',

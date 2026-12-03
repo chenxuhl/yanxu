@@ -2,7 +2,7 @@
 
 ## 命令
 
-- 测试 `flutter test`（97 个，全绿是放行标准）；静态 `flutter analyze`
+- 测试 `flutter test`（119 个，全绿是放行标准）；静态 `flutter analyze`
 - 素材管线 `python tools/build_materials.py`（txt→materials.json，重跑前素材在 assets_src/texts/<分类>/）
 - 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`）
 - 发版 `python tools/release.py`（构建+标准命名 yanxu-vX.Y.Z-release.apk）
@@ -15,6 +15,8 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 ## 测试环境的平台 mock（写测试直接抄）
 
 - record 录音插件：MethodChannel `com.llfbandit.record/messages`；mock 方法 `hasPermission`→true、`start`→true、`pause`/`resume`/`dispose`→null、`stop`→路径字符串
+- record 的 `onAmplitudeChanged` 内部是 Timer.periodic——widget 测试里会挂死 pumpAndSettle；涉及录音的测试必须 override `ampSamplingProvider`=false（v0.12 教训）
+- 模拟器起后**不要**跑 `adb kill-server`：emulator 与 adb 守护进程的握手会断，`wait-for-device` 永挂（boot 完也不报告）；救法 `adb start-server`
 - path_provider：MethodChannel `plugins.flutter.io/path_provider` → 返回临时目录字符串
 - widget 测试里 pump 推进的是虚拟时钟，**Duration.now 不跟 fake 钟走**；时长类测试必须 override `clockProvider`（时序类的曾因缺它白查一轮）
 

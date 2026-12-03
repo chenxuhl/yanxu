@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yanxu/data/topics.dart';
 
 const sample = '{"topics":[{"id":"cur-001","category":"时事观点","title":"你怎么看远程办公？",'
-    '"timeLimitSec":180,"hint":"效率、协作"},{"id":"int-001","category":"面试模拟",'
+    '"timeLimitSec":180,"hint":"效率、协作","primaryDim":"内容深度","subDims":"结构清晰"},'
+    '{"id":"int-001","category":"面试模拟",'
     '"title":"请做一个自我介绍","timeLimitSec":120}]}';
 
 void main() {
@@ -13,7 +14,11 @@ void main() {
     expect(ts.first.id, 'cur-001');
     expect(ts.first.timeLimitSec, 180);
     expect(ts.first.hint, '效率、协作');
-    expect(ts.last.hint, isNull);
+    // v0.10 题目标签：无标签的题不进处方（标签可空）
+    expect(ts.first.primaryDim, '内容深度');
+    expect(ts.first.subDims, '结构清晰');
+    expect(ts.last.primaryDim, isNull);
+    expect(ts.last.subDims, isNull);
   });
 
   test('parseTopics 空 topics 抛 FormatException（防加载到坏文件）', () {

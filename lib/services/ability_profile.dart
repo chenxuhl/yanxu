@@ -1,0 +1,82 @@
+import 'fluency_meter.dart';
+import 'review_result.dart';
+import '../data/db.dart';
+
+/// 能力画像（GLOSSARY）：打分四角取每角最近 5 次评审均分；样本不足如实标注。
+/// 客观两角（吐字/流畅）测量未落地（v0.12/v0.13），恒 null → UI 标「暂未测量」。
+/// 旧轴名（语言表达/说服力/面试四维）不参与任何角；坏 review JSON 跳过不炸。
+class DimProfile {
+  final String dim;
+
+  /// 最近 recentN 次均分；无样本为 null。
+  final double? avg;
+
+  /// 参与均分的样本数（≤ recentN）。
+  final int samples;
+
+  const DimProfile(this.dim, this.avg, this.samples);
+}
+
+class AbilityProfile {
+  /// 六角全有 key（打分角可能 avg=null）。
+  final Map<String, DimProfile> dims;
+
+  /// 任一打分角有样本即 true；false = 全新用户。
+  final bool hasData;
+
+  const AbilityProfile({required this.dims, required this.hasData});
+
+  DimProfile? dimOf(String dim) => dims[dim];
+}
+
+DimProfile _profileOf(String dim, List<int> scores) {
+  if (scores.isEmpty) return DimProfile(dim, null, 0);
+  return DimProfile(
+      dim, scores.reduce((a, b) => a + b) / scores.length, scores.length);
+}
+
+/// [attempts] 新→旧任意顺序均可（内部按评分出现次序截断 recentN——
+/// 调用方传新→旧时即「最近 N 次」）。纯函数，无 IO。
+/// 表达流畅角：带 metrics 的尝试（录音即测，不等评审）fluency 最近 N 个均值（v0.12）。
+/// 吐字清晰角：跟读录音的 accuracy（转写比对近似，v0.13）最近 N 个均值。
+AbilityProfile abilityProfile(List<SpeechAttempt> attempts,
+    {List<Recording> recordings = const [], int recentN = 5}) {
+  final per = {for (final d in kCapabilityDims) d: <int>[]};
+  final fluency = <double>[];
+  final accuracy = <double>[];
+  var seen = 0;
+  for (final a in attempts) {
+    final m = FluencyStats.parse(a.metrics);
+    if (m != null && m.totalSec >= 30 && fluency.length < recentN) {
+      fluency.add(m.fluency);
+    }
+    final raw = a.review;
+    if (raw == null) continue;
+    try {
+      final r = parseReview(raw);
+      for (final e in r.scores.entries) {
+        final list = per[e.key];
+        if (list != null && list.length < recentN) list.add(e.value);
+      }
+      seen++;
+    } catch (_) {
+      // 坏 JSON：跳过（宁缺不残）
+    }
+  }
+  for (final rec in recordings) {
+    final acc = rec.accuracy;
+    if (acc != null && rec.durationSec >= 10 && accuracy.length < recentN) {
+      accuracy.add(acc);
+    }
+  }
+  double? avgOf(List<double> v) =>
+      v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+  final dims = <String, DimProfile>{
+    for (final e in per.entries) e.key: _profileOf(e.key, e.value),
+    '吐字清晰':
+        DimProfile('吐字清晰', avgOf(accuracy), accuracy.length), // v0.13 近似
+    '表达流畅': DimProfile('表达流畅', avgOf(fluency), fluency.length),
+  };
+  return AbilityProfile(
+      dims: dims, hasData: seen > 0 || fluency.isNotEmpty || accuracy.isNotEmpty);
+}

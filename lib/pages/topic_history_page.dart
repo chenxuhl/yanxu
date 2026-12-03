@@ -122,7 +122,10 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
       }
       ref.invalidate(attemptsProvider(widget.topicId));
       ref.invalidate(allAttemptsProvider);
-      if (outcome.ok) ref.invalidate(weaknessProfileProvider);
+      if (outcome.ok) {
+        ref.invalidate(weaknessProfileProvider);
+        ref.invalidate(abilityProfileProvider);
+      }
     } finally {
       if (mounted) setState(() => _busyStage = null);
     }

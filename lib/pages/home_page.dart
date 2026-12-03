@@ -7,7 +7,9 @@ import '../data/db.dart';
 import '../data/materials.dart';
 import '../data/paths.dart' show fmtDateTime;
 import '../data/providers.dart';
+import '../services/prescription.dart';
 import '../widgets/app_colors.dart';
+import '../widgets/app_typography.dart';
 import '../widgets/motion.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -48,10 +50,14 @@ class _HomePageState extends ConsumerState<HomePage> {
           final recCounts = ref.watch(recordingCountsProvider).valueOrNull ??
               const <String, int>{};
           final ordered = sortByClicks(all, clicks);
+          final rx = ref.watch(prescriptionProvider);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             children: [
-              // 今日推荐：整卡可点，渐变底 + 右上角分类徽章
+              // 处方卡（GLOSSARY Q9/Q11）：第一张卡，按画像选「今天练什么」
+              _prescriptionCard(context, rx, all),
+              const SizedBox(height: 8),
+              // 今日跟读（Q11：跟读入口保留，原「今日推荐」降为次卡）
               Card(
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -62,59 +68,36 @@ class _HomePageState extends ConsumerState<HomePage> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          AppColors.categoryOf(pick.category).withValues(alpha: 0.18),
-                          AppColors.categoryOf(pick.category).withValues(alpha: 0.04),
+                          AppColors.categoryOf(pick.category).withValues(alpha: 0.14),
+                          AppColors.categoryOf(pick.category).withValues(alpha: 0.03),
                         ],
                       ),
                     ),
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(children: [
-                              Icon(Icons.auto_awesome,
-                                  size: 15,
-                                  color: AppColors.categoryOf(pick.category)),
-                              const SizedBox(width: 4),
-                              Text('今日推荐',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium
-                                      ?.copyWith(
-                                          color: AppColors.categoryOf(pick.category),
-                                          fontWeight: FontWeight.w600)),
-                            ]),
-                            Row(children: [
-                              const Icon(Icons.local_fire_department,
-                                  color: AppColors.fire, size: 16),
-                              const SizedBox(width: 2),
-                              Text('${stats.value?.streak ?? 0} 天',
-                                  style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600)),
-                            ]),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(pick.title,
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 2),
-                        Row(children: [
-                          Text(pick.author,
-                              style: Theme.of(context).textTheme.bodySmall),
-                          const Spacer(),
-                          // 阅读引导：整卡可点，箭头即语义
-                          Icon(Icons.arrow_forward_rounded,
-                              size: 18, color: AppColors.categoryOf(pick.category)),
-                        ]),
-                      ],
-                    ),
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      Icon(Icons.menu_book,
+                          size: 16, color: AppColors.categoryOf(pick.category)),
+                      const SizedBox(width: 6),
+                      Text('今日跟读',
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelMedium
+                              ?.copyWith(
+                                  color: AppColors.categoryOf(pick.category),
+                                  fontWeight: FontWeight.w600)),
+                      const Spacer(),
+                      const Icon(Icons.local_fire_department,
+                          color: AppColors.fire, size: 15),
+                      Text('${stats.value?.streak ?? 0} 天',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
+                      const SizedBox(width: 10),
+                      Text(pick.title,
+                          style: AppTypography.listTitle),
+                      const SizedBox(width: 4),
+                      Icon(Icons.arrow_forward_rounded,
+                          size: 16, color: AppColors.categoryOf(pick.category)),
+                    ]),
                   ),
                 ),
               ),
@@ -155,6 +138,122 @@ class _HomePageState extends ConsumerState<HomePage> {
           );
         },
       ),
+    );
+  }
+
+  /// 处方卡（GLOSSARY Q5/Q8/Q9/Q10）：练哪个板块、哪道题/哪篇跟读、练前重点；可跳过。
+  Widget _prescriptionCard(
+      BuildContext context, AsyncValue<Prescription> rx, List<Material2> all) {
+    return rx.when(
+      loading: () => const Card(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: SizedBox(
+              height: 20,
+              width: 20,
+              child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (rx) {
+        final t = rx.topic;
+        final readM = rx.readMaterialId == null
+            ? null
+            : materialById(all, rx.readMaterialId!);
+        final title = readM?.title ?? t?.title ?? '题库为空，先到设置检查素材';
+        VoidCallback? go = readM != null
+            ? () => context.push('/read/${readM.id}')
+            : t == null
+                ? null
+                : () => context.push('/topic-session/${t.id}',
+                    extra: rx.drill432 ? 'drill432' : null);
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: go,
+            child: Container(
+              decoration: const BoxDecoration(
+                border:
+                    Border(top: BorderSide(color: AppColors.primary, width: 3)),
+              ),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const Icon(Icons.task_alt,
+                        size: 15, color: AppColors.primary),
+                    const SizedBox(width: 4),
+                    Text('今日处方',
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(rx.drill432 ? '重复讲 4/3/2' : rx.dim,
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary)),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  if (rx.coldStart)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text('先完成一次即兴挑战，建立能力画像',
+                          style: AppTypography.caption
+                              .copyWith(color: AppColors.hint)),
+                    ),
+                  Text(title,
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    const Icon(Icons.my_location,
+                        size: 13, color: AppColors.hint),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text('练前重点：${rx.focus}',
+                          style: AppTypography.caption
+                              .copyWith(color: AppColors.hint)),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    FilledButton(
+                      onPressed: go,
+                      child: Text(readM != null
+                          ? '去跟读'
+                          : (rx.drill432 ? '开始重复讲' : '开始练习')),
+                    ),
+                    const Spacer(),
+                    if (readM == null)
+                      TextButton(
+                        // 跳过（Q5）：同板块换下一道候选题，不持久化
+                        onPressed: () => ref
+                            .read(prescriptionSkipProvider.notifier)
+                            .state++,
+                        child: const Text('换一题'),
+                      ),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

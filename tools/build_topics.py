@@ -17,6 +17,42 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "assets" / "topics.json"
 CATEGORIES = ["时事观点", "人生哲思", "职场成长", "面试模拟"]
 
+# ---- 题目标签（GLOSSARY「题目标签」2026-12-03 定案 Q13/Q15）----
+# 六角中 AI 打分四角。规则（2026-12-03 逐题标定，例外显式列出）：
+#   时事观点/人生哲思：观点评价与人生叙事 → 主 内容深度
+#   职场成长「怎么办/流程」 → 主 结构清晰；说服/让意见被听见 → 主 感染力
+#   面试 STAR 经历题 → 主 内容深度；观点/规划题 → 主 结构清晰；
+#   压力/突发应对 → 主 应变力；需要打动面试官的 → 主 感染力
+DIMS = {"结构清晰", "内容深度", "应变力", "感染力"}
+
+CATEGORY_DEFAULT_TAGS = {
+    "时事观点": ("内容深度", "结构清晰"),
+    "人生哲思": ("内容深度", "感染力"),
+    "职场成长": ("结构清晰", "内容深度"),
+    "面试模拟": ("结构清晰", "内容深度"),
+}
+
+# 例外清单：id → (主练, 次练)。其余按 CATEGORY_DEFAULT_TAGS。
+TAG_OVERRIDES = {
+    "car-004": ("感染力", "结构清晰"),   # 如何优雅地说不：让对方接受拒绝
+    "car-005": ("感染力", "结构清晰"),   # 开会让意见被听见：赢得听众
+    "car-011": ("感染力", "内容深度"),   # 没权力推动事情：说服与影响
+    "int-001": ("结构清晰", "感染力"),   # 自我介绍：亮点组织为先
+    "int-002": ("内容深度", "感染力"),   # 优缺点：真实自我认知
+    "int-004": ("内容深度", "结构清晰"), # STAR：失败项目
+    "int-005": ("内容深度", "结构清晰"), # STAR：冲突解决
+    "int-008": ("内容深度", "结构清晰"), # STAR：主动承担
+    "int-009": ("应变力", "结构清晰"),   # 压力面试：薪资期望
+    "int-011": ("内容深度", "结构清晰"), # STAR：数据分析
+    "int-012": ("应变力", "结构清晰"),   # 领导决定错了：突发应对
+    "int-014": ("感染力", "结构清晰"),   # 说服经历：打动对方
+    "int-016": ("内容深度", "感染力"),   # 最近在学什么：热情呈现
+    "int-017": ("内容深度", "结构清晰"), # STAR：时间紧交付
+    "int-018": ("结构清晰", "应变力"),   # 最难的会是什么：临场组织
+    "int-019": ("感染力", "应变力"),     # 反问环节：留下印象
+    "int-020": ("内容深度", "感染力"),   # 成就感时刻：动人叙述
+}
+
 # ---- 经典种子（人工编写；id 前缀 cur/phi/car/int 对应四类）----
 SEEDS = {
     "时事观点": [
@@ -133,14 +169,36 @@ def build_seeds():
     for cat, items in SEEDS.items():
         prefix = _id_prefix(cat)
         for i, (title, sec, hint) in enumerate(items, 1):
+            tid = f"{prefix}-{i:03d}"
+            primary, sub = TAG_OVERRIDES.get(tid, CATEGORY_DEFAULT_TAGS[cat])
             topics.append({
-                "id": f"{prefix}-{i:03d}",
+                "id": tid,
                 "category": cat,
                 "title": title,
                 "timeLimitSec": sec,
                 "hint": hint,
+                "primaryDim": primary,
+                "subDims": sub,
             })
     return topics
+
+
+def validate_tags(topics):
+    """标签校验：主练必填且合法，次练分号分隔且合法。违规直接失败（宁缺不残）。"""
+    bad = []
+    for t in topics:
+        p, s = t.get("primaryDim"), t.get("subDims")
+        if p not in DIMS:
+            bad.append(f"{t['id']}: 主练非法 {p!r}")
+            continue
+        for d in (s or "").split(","):
+            if d and d not in DIMS:
+                bad.append(f"{t['id']}: 次练非法 {d!r}")
+    if bad:
+        raise SystemExit("[tag-error]\n" + "\n".join(bad))
+    from collections import Counter
+    c = Counter(t["primaryDim"] for t in topics)
+    print("[tags] 主练分布:", dict(c))
 
 
 def llm_expand(topics):
@@ -164,7 +222,9 @@ def llm_expand(topics):
         prompt = (
             f"为中文即兴表达训练出 {25 - n} 道「{cat}」类话题。要求："
             f"贴近真实表达场景、题目一句话、每题给 timeLimitSec(120 或 180)和 2~3 个词的 hint。"
-            f"严格输出 JSON 数组，元素字段 title/timeLimitSec/hint。不要任何别的文字。"
+            f"每题先想清楚练什么能力再打标签：primaryDim 从「结构清晰、内容深度、应变力、感染力」四选一，"
+            f"subDims 从同一列表选 0~2 个，逗号分隔。"
+            f"严格输出 JSON 数组，元素字段 title/timeLimitSec/hint/primaryDim/subDims。不要任何别的文字。"
         )
         try:
             r = requests.post(endpoint, headers={"Authorization": f"Bearer {key}"},
@@ -181,7 +241,9 @@ def llm_expand(topics):
             for j, t in enumerate(arr, n + 1):
                 topics.append({"id": f"{prefix}-{j:03d}", "category": cat,
                                "title": t["title"], "timeLimitSec": t.get("timeLimitSec", 180),
-                               "hint": t.get("hint", "")})
+                               "hint": t.get("hint", ""),
+                               "primaryDim": t.get("primaryDim", CATEGORY_DEFAULT_TAGS[cat][0]),
+                               "subDims": t.get("subDims", CATEGORY_DEFAULT_TAGS[cat][1])})
             changed = True
             print(f"[llm] {cat}: +{len(arr)}")
         except Exception as e:
@@ -206,6 +268,7 @@ def main():
     if do_llm:
         topics = llm_expand(topics)
     topics = dedup(topics)
+    validate_tags(topics)
     OUT.write_text(json.dumps({"topics": topics}, ensure_ascii=False, indent=1),
                    encoding="utf-8")
     # 统计

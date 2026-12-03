@@ -8,12 +8,20 @@ class Topic {
   final int timeLimitSec;
   final String? hint;
 
+  /// 题目标签（GLOSSARY）：主练板块；null = 未打标，不进处方。
+  final String? primaryDim;
+
+  /// 次练板块，逗号分隔（如「内容深度,感染力」）。
+  final String? subDims;
+
   const Topic({
     required this.id,
     required this.category,
     required this.title,
     required this.timeLimitSec,
     this.hint,
+    this.primaryDim,
+    this.subDims,
   });
 }
 
@@ -36,6 +44,9 @@ List<Topic> parseTopics(String raw) {
         title: _req<String>(t, 'title'),
         timeLimitSec: _req<int>(t, 'timeLimitSec'),
         hint: t is Map<String, dynamic> ? t['hint'] as String? : null,
+        primaryDim:
+            t is Map<String, dynamic> ? t['primaryDim'] as String? : null,
+        subDims: t is Map<String, dynamic> ? t['subDims'] as String? : null,
       ),
   ];
 }

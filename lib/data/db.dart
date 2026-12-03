@@ -14,6 +14,8 @@ class Recordings extends Table {
   TextColumn get filePath => text()();
   DateTimeColumn get createdAt => dateTime()();
   IntColumn get durationSec => integer()();
+  TextColumn get transcript => text().nullable()(); // v7：跟读转写回填
+  RealColumn get accuracy => real().nullable()(); // v7：吐字近似分 0-10
 }
 
 /// 打卡状态表（每日推荐指针 + streak）。
@@ -44,9 +46,10 @@ class SpeechAttempts extends Table {
   IntColumn get durationSec => integer()();
   TextColumn get transcript => text().nullable()(); // 转写成功后回填
   TextColumn get review => text().nullable()(); // 评审 JSON，成功后回填
+  TextColumn get metrics => text().nullable()(); // v6：流畅度测量 JSON（fluency_meter）
 }
 
-/// 用户生成话题表（App 内 LLM 生成，schema v4）。与打包静态题库合并展示。
+/// 用户生成话题表（App 内 LLM 生成，schema v4；v5 加题目标签）。与打包静态题库合并展示。
 class CustomTopics extends Table {
   TextColumn get id => text()(); // 生成时即唯一（gen-<类别>-<时间戳>）
   TextColumn get category => text()();
@@ -54,6 +57,9 @@ class CustomTopics extends Table {
   IntColumn get timeLimitSec => integer()();
   TextColumn get hint => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+  // 题目标签（GLOSSARY）：主练板块 + 次练板块（逗号分隔）；老行 null = 未打标不进处方
+  TextColumn get primaryDim => text().nullable()();
+  TextColumn get subDims => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -76,7 +82,7 @@ class AppDb extends _$AppDb {
   DateTime now() => _now();
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -99,12 +105,27 @@ class AppDb extends _$AppDb {
             }
           }
           if (from < 3) {
-            // v3 新增：即兴阐述尝试表
+            // v3 新增：即兴阐述尝试表（createTable 建出的已是 v6 全量
+            // schema 含 metrics，因此 else-if：仅 v3~v5 库补列）
             await m.createTable(speechAttempts);
+          } else if (from < 6) {
+            // v6 新增：流畅度测量列（可空，老数据不动）
+            await m.addColumn(speechAttempts, speechAttempts.metrics);
           }
           if (from < 4) {
-            // v4 新增：用户生成话题表（只建表不动任何旧数据）
+            // v4 新增：用户生成话题表（从更老版本直升时 createTable 建出的
+            // 已是 v5 全量 schema，含标签列，不能再 addColumn）
             await m.createTable(customTopics);
+          } else if (from < 5) {
+            // v5 新增：题目标签两列（可空，老数据不动）——仅 v4 库需要补列
+            await m.addColumn(customTopics, customTopics.primaryDim);
+            await m.addColumn(customTopics, customTopics.subDims);
+          }
+          if (from < 7) {
+            // v7 新增：跟读转写 + 吐字近似分（可空，老数据不动；
+            // recordings 表自 v1 就存在，所有升级路径都走 addColumn）
+            await m.addColumn(recordings, recordings.transcript);
+            await m.addColumn(recordings, recordings.accuracy);
           }
         },
       );
@@ -137,15 +158,16 @@ class AppDb extends _$AppDb {
     return {for (final r in rows) r.materialId: r};
   }
 
-  Future<void> addRecording(
+  Future<int> addRecording(
       String materialId, String filePath, int durationSec) async {
-    await into(recordings).insert(RecordingsCompanion.insert(
+    final id = await into(recordings).insert(RecordingsCompanion.insert(
       materialId: materialId,
       filePath: filePath,
       createdAt: now(),
       durationSec: durationSec,
     ));
     await markTodayDone();
+    return id; // v7：跟读转写回填需要行 id
   }
 
   /// 打卡：跟读 addRecording 与即兴 addAttempt 共用。
@@ -242,6 +264,18 @@ class AppDb extends _$AppDb {
   Future<void> updateAttemptReview(int id, String reviewJson) =>
       (update(speechAttempts)..where((s) => s.id.equals(id)))
           .write(SpeechAttemptsCompanion(review: Value(reviewJson)));
+
+  /// v6：回填流畅度测量（录音停止时算好即存，不等评审）。
+  Future<void> updateAttemptMetrics(int id, String metricsJson) =>
+      (update(speechAttempts)..where((s) => s.id.equals(id)))
+          .write(SpeechAttemptsCompanion(metrics: Value(metricsJson)));
+
+  /// v7：跟读转写 + 吐字近似分回填（后台转写完成后调用）。
+  Future<void> updateRecordingArticulation(
+          int id, String transcript, double accuracy) =>
+      (update(recordings)..where((r) => r.id.equals(id))).write(
+          RecordingsCompanion(
+              transcript: Value(transcript), accuracy: Value(accuracy)));
 
   /// 某话题全部尝试，最新在前（id 倒序，时间戳秒级不可靠）。
   Future<List<SpeechAttempt>> attemptsOf(String topicId) {

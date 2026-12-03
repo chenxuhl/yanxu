@@ -191,9 +191,13 @@ void main() {
       title: '生成测试题',
       timeLimitSec: 180,
       hint: const Value('提示'),
+      primaryDim: const Value('内容深度'),
+      subDims: const Value('结构清晰'),
       createdAt: DateTime(2026, 11, 19),
     ));
     expect(await v4.allCustomTopics().then((l) => l.length), 1, reason: '生成话题表可用');
+    final gen = await v4.allCustomTopics();
+    expect(gen.first.primaryDim, '内容深度', reason: 'v5 升级路径：标签列已加');
     await v4.close();
     dir.deleteSync(recursive: true);
   });

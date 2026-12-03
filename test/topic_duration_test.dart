@@ -21,6 +21,7 @@ void main() {
     final container = ProviderContainer(overrides: [
       dbProvider.overrideWithValue(db),
       clockProvider.overrideWithValue(() => fakeNow),
+      ampSamplingProvider.overrideWithValue(false), // 振幅 Timer 会挂死 pumpAndSettle
       topicsProvider.overrideWith((ref) async {
         return const [
           Topic(
@@ -117,6 +118,7 @@ void main() {
     final container = ProviderContainer(overrides: [
       dbProvider.overrideWithValue(db),
       clockProvider.overrideWithValue(() => fakeNow),
+      ampSamplingProvider.overrideWithValue(false),
       topicsProvider.overrideWith((ref) async {
         return const [
           Topic(

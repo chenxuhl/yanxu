@@ -1,0 +1,138 @@
+import '../data/materials.dart';
+import '../data/topics.dart';
+import 'ability_profile.dart';
+import 'review_result.dart';
+
+/// 处方（GLOSSARY Q5/Q8/Q9/Q10）：按能力画像选「今天练什么」，本地规则零 API。
+/// 纯函数，注入 profile/topics/materials 即可测。
+///
+/// 选角规则（Q8）：
+/// - 画像空（无任何打分样本）→ coldStart：给一道带标签题引导先练一次（Q10）。
+/// - 有样本：打分四角中均分最低者优先；并列取六角固定序（防同分抖动）。
+/// - 客观两角（吐字/流畅）暂不参与排序：无测量就没有分数（Q7），
+///   v0.12/v0.13 测量落地后接入（GLOSSARY Q16 跟读分支届时接上）。
+/// - 题池只收带 primaryDim 标签的题（Q13：无标签不进处方）；
+///   选中角无题顺延下一候选角；全库无标签题 → coldStart 引导。
+class Prescription {
+  final String dim; // 主练板块
+  final Topic? topic; // 即兴题；null 仅当全库无标签题
+  final String focus; // 练前重点一句话
+  final bool coldStart; // 画像空/无题：引导先完成一次即兴
+
+  /// 表达流畅角 → 4/3/2 重复讲（GLOSSARY Q16/Q19：唯一有 RCT 证据的流畅训练法）。
+  final bool drill432;
+
+  /// 吐字清晰角 → 跟读素材（Q11/Q16：跟读练吐字口气语速），非空时 topic 为 null。
+  final String? readMaterialId;
+
+  const Prescription({
+    required this.dim,
+    this.topic,
+    required this.focus,
+    this.coldStart = false,
+    this.drill432 = false,
+    this.readMaterialId,
+  });
+}
+
+/// 各板块练前重点（v0.11 固定文案；后续可按短板个性化）。
+const kDimFocus = {
+  '结构清晰': '开口前先定框架：观点一句、理由两点、例子一个',
+  '内容深度': '至少讲一个具体事例：有时间、有人物、有细节',
+  '应变力': '中途故意换一次角度重讲，停顿别超过三秒',
+  '感染力': '放慢语速，重点句之前停半拍再出口',
+  '吐字清晰': '读清每个字，宁慢勿糊',
+  '表达流畅': '句子读完再换气，别在词中间断',
+};
+
+int _daySeed(DateTime t) => t.year * 10000 + t.month * 100 + t.day;
+
+Topic? _pick(List<Topic> pool, int seed, int skip) =>
+    pool.isEmpty ? null : pool[(seed + skip) % pool.length];
+
+Prescription prescribe({
+  required AbilityProfile profile,
+  required List<Topic> topics,
+  List<Material2> materials = const [],
+  int skip = 0,
+  DateTime? now,
+}) {
+  final today = now ?? DateTime.now();
+  final seed = _daySeed(today);
+  final taggedPool = [
+    for (final t in topics)
+      if (t.primaryDim != null && kDimFocus.containsKey(t.primaryDim)) t
+  ];
+
+  // 候选角：有样本按均分升序在前（含已测量的客观两角），
+  // 无样本按固定序殿后（不估分）
+  final candidates = [
+    ...[for (final d in kCapabilityDims) profile.dims[d]!],
+    profile.dims['表达流畅']!,
+    profile.dims['吐字清晰']!,
+  ];
+  candidates.sort((a, b) {
+    final aa = a.avg, bb = b.avg;
+    if (aa != null && bb != null) {
+      final c = aa.compareTo(bb);
+      if (c != 0) return c;
+    }
+    if ((aa == null) != (bb == null)) return aa == null ? 1 : -1;
+    const order = [...kCapabilityDims, '表达流畅', '吐字清晰'];
+    return order.indexOf(a.dim).compareTo(order.indexOf(b.dim));
+  });
+
+  final hasScored = candidates.any((d) => d.avg != null);
+  if (!hasScored || taggedPool.isEmpty) {
+    // coldStart（Q10）：引导先完成一次即兴，直接给一道题
+    // 角名：回落题带标签用其标签；否则有样本用最弱打分角，全新用户用固定第一角
+    final t = _pick(taggedPool, seed, skip) ??
+        (topics.isEmpty ? null : topics[seed % topics.length]);
+    return Prescription(
+      dim: t?.primaryDim ??
+          (hasScored ? candidates.first.dim : kCapabilityDims.first),
+      topic: t,
+      focus: kDimFocus[t?.primaryDim] ?? kDimFocus[candidates.first.dim]!,
+      coldStart: true,
+    );
+  }
+
+  // 最低分角优先；该角无题/无素材顺延下一候选角
+  for (final d in candidates) {
+    if (d.avg == null) continue;
+    // 吐字清晰 → 跟读素材（每日轮换，Q11/Q16）
+    if (d.dim == '吐字清晰') {
+      if (materials.isEmpty) continue;
+      final pickM = dailyPick(materials, today);
+      return Prescription(
+        dim: d.dim,
+        focus: kDimFocus[d.dim] ?? '',
+        readMaterialId: pickM.id,
+      );
+    }
+    // 表达流畅 → 4/3/2 重复讲，题目不限标签（流畅训练用任何题都行）
+    final pool = d.dim == '表达流畅'
+        ? taggedPool
+        : [
+            for (final t in taggedPool)
+              if (t.primaryDim == d.dim) t
+          ];
+    final t = _pick(pool, seed, skip);
+    if (t != null) {
+      return Prescription(
+        dim: d.dim,
+        topic: t,
+        focus: kDimFocus[d.dim] ?? '',
+        drill432: d.dim == '表达流畅',
+      );
+    }
+  }
+  // 打分角全无题：回落到全部标签题
+  final t = _pick(taggedPool, seed, skip);
+  return Prescription(
+    dim: t?.primaryDim ?? kCapabilityDims.first,
+    topic: t,
+    focus: kDimFocus[t?.primaryDim] ?? '',
+    coldStart: true,
+  );
+}

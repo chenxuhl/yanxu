@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'db.dart';
 import 'materials.dart';
 import 'topics.dart';
+import '../services/ability_profile.dart';
+import '../services/prescription.dart';
 import '../services/siliconflow.dart';
 import '../services/weakness_profile.dart';
 
@@ -100,6 +102,38 @@ final allRecordingsProvider =
 final allAttemptsProvider =
     FutureProvider.autoDispose<List<SpeechAttempt>>((ref) {
   return ref.watch(dbProvider).allAttempts();
+});
+
+/// 能力画像（GLOSSARY）：六角雷达数据源。本地聚合历次评审，零 API 成本；
+/// 每次评审成功后 invalidate（同 weaknessProfileProvider 的刷新时机）。
+final abilityProfileProvider = FutureProvider<AbilityProfile>((ref) async {
+  final db = ref.watch(dbProvider);
+  return abilityProfile(
+    await db.allAttempts(),
+    recordings: await db.allRecordings(),
+  );
+});
+
+/// 「换一题」游标：处方卡跳过按钮递增，同日同角换下一道候选题（不持久化）。
+final prescriptionSkipProvider = StateProvider<int>((ref) => 0);
+
+/// 振幅采样开关（v0.12 流畅测量）：生产恒开。
+/// 测试必须 override false——record 的 onAmplitudeChanged 内部是
+/// Timer.periodic，widget 测试里会让 pumpAndSettle 永不 settle（挂死教训）。
+final ampSamplingProvider = Provider<bool>((ref) => true);
+
+/// 处方（GLOSSARY）：首页第一张卡的数据源。画像/题库任一更新自动重算。
+final prescriptionProvider = FutureProvider<Prescription>((ref) async {
+  final topics = await ref.watch(topicsProvider.future);
+  final materials = await ref.watch(materialsProvider.future);
+  final profile = await ref.watch(abilityProfileProvider.future);
+  final skip = ref.watch(prescriptionSkipProvider);
+  return prescribe(
+      profile: profile,
+      topics: topics,
+      materials: materials,
+      skip: skip,
+      now: DateTime.now());
 });
 
 /// 画像聚类可注入缝：测试用假 gen 替换 LLM；生产读 key 走真聚类。

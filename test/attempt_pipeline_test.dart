@@ -78,16 +78,25 @@ void main() {
     expect(pFirst.contains('上次评审'), isFalse);
   });
 
-  test('Q1 能力维度唯一来源：通用/面试各四维且锚点齐全', () {
+  test('Q1 能力维度唯一来源：打分四角+客观两角，六角固定，锚点齐全', () {
+    // 轴切换（2026-12-03）：所有练习同轴，面试模拟=实测不再有独立四维
     expect(dimsFor('职场成长'), kCapabilityDims);
-    expect(dimsFor('面试模拟'), kInterviewDims);
-    for (final d in [...kCapabilityDims, ...kInterviewDims]) {
+    expect(dimsFor('面试模拟'), kCapabilityDims);
+    // 取消的重叠轴不再出现
+    expect(kCapabilityDims.contains('语言表达'), isFalse);
+    expect(kCapabilityDims.contains('说服力'), isFalse);
+    // 雷达固定六角（Q23）：打分四角 + 吐字/流畅
+    expect(kRadarDims.length, 6);
+    expect(kRadarDims, containsAll(['吐字清晰', '表达流畅']));
+    for (final d in kRadarDims) {
       expect(kDimDescriptions[d], isNotNull, reason: '$d 缺评分锚点');
     }
     // prompt 仍带锚点说明（评分质量）
     final p = buildReviewPrompt(
         title: 't', category: '职场成长', transcript: 'x');
-    expect(p, contains('内容深度（观点是否有洞察而非套话）'));
+    expect(p, contains('内容深度（观点是否有洞察、有事例支撑而非套话）'));
+    expect(p, contains('应变力（被追问或话题被打断时能否接得住、调整得快）'));
+    expect(p, contains('感染力（语气与节奏是否让人愿意听下去）'));
   });
 
   test('Q2 prompt 注入：弱点画像让 AI 重点检查共性短板', () {

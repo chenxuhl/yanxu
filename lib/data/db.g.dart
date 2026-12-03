@@ -66,6 +66,28 @@ class $RecordingsTable extends Recordings
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _transcriptMeta = const VerificationMeta(
+    'transcript',
+  );
+  @override
+  late final GeneratedColumn<String> transcript = GeneratedColumn<String>(
+    'transcript',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accuracyMeta = const VerificationMeta(
+    'accuracy',
+  );
+  @override
+  late final GeneratedColumn<double> accuracy = GeneratedColumn<double>(
+    'accuracy',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -73,6 +95,8 @@ class $RecordingsTable extends Recordings
     filePath,
     createdAt,
     durationSec,
+    transcript,
+    accuracy,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -124,6 +148,18 @@ class $RecordingsTable extends Recordings
     } else if (isInserting) {
       context.missing(_durationSecMeta);
     }
+    if (data.containsKey('transcript')) {
+      context.handle(
+        _transcriptMeta,
+        transcript.isAcceptableOrUnknown(data['transcript']!, _transcriptMeta),
+      );
+    }
+    if (data.containsKey('accuracy')) {
+      context.handle(
+        _accuracyMeta,
+        accuracy.isAcceptableOrUnknown(data['accuracy']!, _accuracyMeta),
+      );
+    }
     return context;
   }
 
@@ -153,6 +189,14 @@ class $RecordingsTable extends Recordings
         DriftSqlType.int,
         data['${effectivePrefix}duration_sec'],
       )!,
+      transcript: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transcript'],
+      ),
+      accuracy: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}accuracy'],
+      ),
     );
   }
 
@@ -168,12 +212,16 @@ class Recording extends DataClass implements Insertable<Recording> {
   final String filePath;
   final DateTime createdAt;
   final int durationSec;
+  final String? transcript;
+  final double? accuracy;
   const Recording({
     required this.id,
     required this.materialId,
     required this.filePath,
     required this.createdAt,
     required this.durationSec,
+    this.transcript,
+    this.accuracy,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -183,6 +231,12 @@ class Recording extends DataClass implements Insertable<Recording> {
     map['file_path'] = Variable<String>(filePath);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['duration_sec'] = Variable<int>(durationSec);
+    if (!nullToAbsent || transcript != null) {
+      map['transcript'] = Variable<String>(transcript);
+    }
+    if (!nullToAbsent || accuracy != null) {
+      map['accuracy'] = Variable<double>(accuracy);
+    }
     return map;
   }
 
@@ -193,6 +247,12 @@ class Recording extends DataClass implements Insertable<Recording> {
       filePath: Value(filePath),
       createdAt: Value(createdAt),
       durationSec: Value(durationSec),
+      transcript: transcript == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transcript),
+      accuracy: accuracy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accuracy),
     );
   }
 
@@ -207,6 +267,8 @@ class Recording extends DataClass implements Insertable<Recording> {
       filePath: serializer.fromJson<String>(json['filePath']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       durationSec: serializer.fromJson<int>(json['durationSec']),
+      transcript: serializer.fromJson<String?>(json['transcript']),
+      accuracy: serializer.fromJson<double?>(json['accuracy']),
     );
   }
   @override
@@ -218,6 +280,8 @@ class Recording extends DataClass implements Insertable<Recording> {
       'filePath': serializer.toJson<String>(filePath),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'durationSec': serializer.toJson<int>(durationSec),
+      'transcript': serializer.toJson<String?>(transcript),
+      'accuracy': serializer.toJson<double?>(accuracy),
     };
   }
 
@@ -227,12 +291,16 @@ class Recording extends DataClass implements Insertable<Recording> {
     String? filePath,
     DateTime? createdAt,
     int? durationSec,
+    Value<String?> transcript = const Value.absent(),
+    Value<double?> accuracy = const Value.absent(),
   }) => Recording(
     id: id ?? this.id,
     materialId: materialId ?? this.materialId,
     filePath: filePath ?? this.filePath,
     createdAt: createdAt ?? this.createdAt,
     durationSec: durationSec ?? this.durationSec,
+    transcript: transcript.present ? transcript.value : this.transcript,
+    accuracy: accuracy.present ? accuracy.value : this.accuracy,
   );
   Recording copyWithCompanion(RecordingsCompanion data) {
     return Recording(
@@ -245,6 +313,10 @@ class Recording extends DataClass implements Insertable<Recording> {
       durationSec: data.durationSec.present
           ? data.durationSec.value
           : this.durationSec,
+      transcript: data.transcript.present
+          ? data.transcript.value
+          : this.transcript,
+      accuracy: data.accuracy.present ? data.accuracy.value : this.accuracy,
     );
   }
 
@@ -255,14 +327,23 @@ class Recording extends DataClass implements Insertable<Recording> {
           ..write('materialId: $materialId, ')
           ..write('filePath: $filePath, ')
           ..write('createdAt: $createdAt, ')
-          ..write('durationSec: $durationSec')
+          ..write('durationSec: $durationSec, ')
+          ..write('transcript: $transcript, ')
+          ..write('accuracy: $accuracy')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, materialId, filePath, createdAt, durationSec);
+  int get hashCode => Object.hash(
+    id,
+    materialId,
+    filePath,
+    createdAt,
+    durationSec,
+    transcript,
+    accuracy,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -271,7 +352,9 @@ class Recording extends DataClass implements Insertable<Recording> {
           other.materialId == this.materialId &&
           other.filePath == this.filePath &&
           other.createdAt == this.createdAt &&
-          other.durationSec == this.durationSec);
+          other.durationSec == this.durationSec &&
+          other.transcript == this.transcript &&
+          other.accuracy == this.accuracy);
 }
 
 class RecordingsCompanion extends UpdateCompanion<Recording> {
@@ -280,12 +363,16 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<String> filePath;
   final Value<DateTime> createdAt;
   final Value<int> durationSec;
+  final Value<String?> transcript;
+  final Value<double?> accuracy;
   const RecordingsCompanion({
     this.id = const Value.absent(),
     this.materialId = const Value.absent(),
     this.filePath = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.durationSec = const Value.absent(),
+    this.transcript = const Value.absent(),
+    this.accuracy = const Value.absent(),
   });
   RecordingsCompanion.insert({
     this.id = const Value.absent(),
@@ -293,6 +380,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     required String filePath,
     required DateTime createdAt,
     required int durationSec,
+    this.transcript = const Value.absent(),
+    this.accuracy = const Value.absent(),
   }) : materialId = Value(materialId),
        filePath = Value(filePath),
        createdAt = Value(createdAt),
@@ -303,6 +392,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     Expression<String>? filePath,
     Expression<DateTime>? createdAt,
     Expression<int>? durationSec,
+    Expression<String>? transcript,
+    Expression<double>? accuracy,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -310,6 +401,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       if (filePath != null) 'file_path': filePath,
       if (createdAt != null) 'created_at': createdAt,
       if (durationSec != null) 'duration_sec': durationSec,
+      if (transcript != null) 'transcript': transcript,
+      if (accuracy != null) 'accuracy': accuracy,
     });
   }
 
@@ -319,6 +412,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     Value<String>? filePath,
     Value<DateTime>? createdAt,
     Value<int>? durationSec,
+    Value<String?>? transcript,
+    Value<double?>? accuracy,
   }) {
     return RecordingsCompanion(
       id: id ?? this.id,
@@ -326,6 +421,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       filePath: filePath ?? this.filePath,
       createdAt: createdAt ?? this.createdAt,
       durationSec: durationSec ?? this.durationSec,
+      transcript: transcript ?? this.transcript,
+      accuracy: accuracy ?? this.accuracy,
     );
   }
 
@@ -347,6 +444,12 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     if (durationSec.present) {
       map['duration_sec'] = Variable<int>(durationSec.value);
     }
+    if (transcript.present) {
+      map['transcript'] = Variable<String>(transcript.value);
+    }
+    if (accuracy.present) {
+      map['accuracy'] = Variable<double>(accuracy.value);
+    }
     return map;
   }
 
@@ -357,7 +460,9 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
           ..write('materialId: $materialId, ')
           ..write('filePath: $filePath, ')
           ..write('createdAt: $createdAt, ')
-          ..write('durationSec: $durationSec')
+          ..write('durationSec: $durationSec, ')
+          ..write('transcript: $transcript, ')
+          ..write('accuracy: $accuracy')
           ..write(')'))
         .toString();
   }
@@ -910,6 +1015,17 @@ class $SpeechAttemptsTable extends SpeechAttempts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _metricsMeta = const VerificationMeta(
+    'metrics',
+  );
+  @override
+  late final GeneratedColumn<String> metrics = GeneratedColumn<String>(
+    'metrics',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -919,6 +1035,7 @@ class $SpeechAttemptsTable extends SpeechAttempts
     durationSec,
     transcript,
     review,
+    metrics,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -982,6 +1099,12 @@ class $SpeechAttemptsTable extends SpeechAttempts
         review.isAcceptableOrUnknown(data['review']!, _reviewMeta),
       );
     }
+    if (data.containsKey('metrics')) {
+      context.handle(
+        _metricsMeta,
+        metrics.isAcceptableOrUnknown(data['metrics']!, _metricsMeta),
+      );
+    }
     return context;
   }
 
@@ -1019,6 +1142,10 @@ class $SpeechAttemptsTable extends SpeechAttempts
         DriftSqlType.string,
         data['${effectivePrefix}review'],
       ),
+      metrics: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metrics'],
+      ),
     );
   }
 
@@ -1036,6 +1163,7 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
   final int durationSec;
   final String? transcript;
   final String? review;
+  final String? metrics;
   const SpeechAttempt({
     required this.id,
     required this.topicId,
@@ -1044,6 +1172,7 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
     required this.durationSec,
     this.transcript,
     this.review,
+    this.metrics,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1058,6 +1187,9 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
     }
     if (!nullToAbsent || review != null) {
       map['review'] = Variable<String>(review);
+    }
+    if (!nullToAbsent || metrics != null) {
+      map['metrics'] = Variable<String>(metrics);
     }
     return map;
   }
@@ -1075,6 +1207,9 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
       review: review == null && nullToAbsent
           ? const Value.absent()
           : Value(review),
+      metrics: metrics == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metrics),
     );
   }
 
@@ -1091,6 +1226,7 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
       durationSec: serializer.fromJson<int>(json['durationSec']),
       transcript: serializer.fromJson<String?>(json['transcript']),
       review: serializer.fromJson<String?>(json['review']),
+      metrics: serializer.fromJson<String?>(json['metrics']),
     );
   }
   @override
@@ -1104,6 +1240,7 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
       'durationSec': serializer.toJson<int>(durationSec),
       'transcript': serializer.toJson<String?>(transcript),
       'review': serializer.toJson<String?>(review),
+      'metrics': serializer.toJson<String?>(metrics),
     };
   }
 
@@ -1115,6 +1252,7 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
     int? durationSec,
     Value<String?> transcript = const Value.absent(),
     Value<String?> review = const Value.absent(),
+    Value<String?> metrics = const Value.absent(),
   }) => SpeechAttempt(
     id: id ?? this.id,
     topicId: topicId ?? this.topicId,
@@ -1123,6 +1261,7 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
     durationSec: durationSec ?? this.durationSec,
     transcript: transcript.present ? transcript.value : this.transcript,
     review: review.present ? review.value : this.review,
+    metrics: metrics.present ? metrics.value : this.metrics,
   );
   SpeechAttempt copyWithCompanion(SpeechAttemptsCompanion data) {
     return SpeechAttempt(
@@ -1137,6 +1276,7 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
           ? data.transcript.value
           : this.transcript,
       review: data.review.present ? data.review.value : this.review,
+      metrics: data.metrics.present ? data.metrics.value : this.metrics,
     );
   }
 
@@ -1149,7 +1289,8 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
           ..write('createdAt: $createdAt, ')
           ..write('durationSec: $durationSec, ')
           ..write('transcript: $transcript, ')
-          ..write('review: $review')
+          ..write('review: $review, ')
+          ..write('metrics: $metrics')
           ..write(')'))
         .toString();
   }
@@ -1163,6 +1304,7 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
     durationSec,
     transcript,
     review,
+    metrics,
   );
   @override
   bool operator ==(Object other) =>
@@ -1174,7 +1316,8 @@ class SpeechAttempt extends DataClass implements Insertable<SpeechAttempt> {
           other.createdAt == this.createdAt &&
           other.durationSec == this.durationSec &&
           other.transcript == this.transcript &&
-          other.review == this.review);
+          other.review == this.review &&
+          other.metrics == this.metrics);
 }
 
 class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
@@ -1185,6 +1328,7 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
   final Value<int> durationSec;
   final Value<String?> transcript;
   final Value<String?> review;
+  final Value<String?> metrics;
   const SpeechAttemptsCompanion({
     this.id = const Value.absent(),
     this.topicId = const Value.absent(),
@@ -1193,6 +1337,7 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
     this.durationSec = const Value.absent(),
     this.transcript = const Value.absent(),
     this.review = const Value.absent(),
+    this.metrics = const Value.absent(),
   });
   SpeechAttemptsCompanion.insert({
     this.id = const Value.absent(),
@@ -1202,6 +1347,7 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
     required int durationSec,
     this.transcript = const Value.absent(),
     this.review = const Value.absent(),
+    this.metrics = const Value.absent(),
   }) : topicId = Value(topicId),
        filePath = Value(filePath),
        createdAt = Value(createdAt),
@@ -1214,6 +1360,7 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
     Expression<int>? durationSec,
     Expression<String>? transcript,
     Expression<String>? review,
+    Expression<String>? metrics,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1223,6 +1370,7 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
       if (durationSec != null) 'duration_sec': durationSec,
       if (transcript != null) 'transcript': transcript,
       if (review != null) 'review': review,
+      if (metrics != null) 'metrics': metrics,
     });
   }
 
@@ -1234,6 +1382,7 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
     Value<int>? durationSec,
     Value<String?>? transcript,
     Value<String?>? review,
+    Value<String?>? metrics,
   }) {
     return SpeechAttemptsCompanion(
       id: id ?? this.id,
@@ -1243,6 +1392,7 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
       durationSec: durationSec ?? this.durationSec,
       transcript: transcript ?? this.transcript,
       review: review ?? this.review,
+      metrics: metrics ?? this.metrics,
     );
   }
 
@@ -1270,6 +1420,9 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
     if (review.present) {
       map['review'] = Variable<String>(review.value);
     }
+    if (metrics.present) {
+      map['metrics'] = Variable<String>(metrics.value);
+    }
     return map;
   }
 
@@ -1282,7 +1435,8 @@ class SpeechAttemptsCompanion extends UpdateCompanion<SpeechAttempt> {
           ..write('createdAt: $createdAt, ')
           ..write('durationSec: $durationSec, ')
           ..write('transcript: $transcript, ')
-          ..write('review: $review')
+          ..write('review: $review, ')
+          ..write('metrics: $metrics')
           ..write(')'))
         .toString();
   }
@@ -1354,6 +1508,28 @@ class $CustomTopicsTable extends CustomTopics
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _primaryDimMeta = const VerificationMeta(
+    'primaryDim',
+  );
+  @override
+  late final GeneratedColumn<String> primaryDim = GeneratedColumn<String>(
+    'primary_dim',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _subDimsMeta = const VerificationMeta(
+    'subDims',
+  );
+  @override
+  late final GeneratedColumn<String> subDims = GeneratedColumn<String>(
+    'sub_dims',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1362,6 +1538,8 @@ class $CustomTopicsTable extends CustomTopics
     timeLimitSec,
     hint,
     createdAt,
+    primaryDim,
+    subDims,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1421,6 +1599,18 @@ class $CustomTopicsTable extends CustomTopics
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('primary_dim')) {
+      context.handle(
+        _primaryDimMeta,
+        primaryDim.isAcceptableOrUnknown(data['primary_dim']!, _primaryDimMeta),
+      );
+    }
+    if (data.containsKey('sub_dims')) {
+      context.handle(
+        _subDimsMeta,
+        subDims.isAcceptableOrUnknown(data['sub_dims']!, _subDimsMeta),
+      );
+    }
     return context;
   }
 
@@ -1454,6 +1644,14 @@ class $CustomTopicsTable extends CustomTopics
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      primaryDim: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}primary_dim'],
+      ),
+      subDims: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sub_dims'],
+      ),
     );
   }
 
@@ -1470,6 +1668,8 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
   final int timeLimitSec;
   final String? hint;
   final DateTime createdAt;
+  final String? primaryDim;
+  final String? subDims;
   const CustomTopic({
     required this.id,
     required this.category,
@@ -1477,6 +1677,8 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
     required this.timeLimitSec,
     this.hint,
     required this.createdAt,
+    this.primaryDim,
+    this.subDims,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1489,6 +1691,12 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
       map['hint'] = Variable<String>(hint);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || primaryDim != null) {
+      map['primary_dim'] = Variable<String>(primaryDim);
+    }
+    if (!nullToAbsent || subDims != null) {
+      map['sub_dims'] = Variable<String>(subDims);
+    }
     return map;
   }
 
@@ -1500,6 +1708,12 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
       timeLimitSec: Value(timeLimitSec),
       hint: hint == null && nullToAbsent ? const Value.absent() : Value(hint),
       createdAt: Value(createdAt),
+      primaryDim: primaryDim == null && nullToAbsent
+          ? const Value.absent()
+          : Value(primaryDim),
+      subDims: subDims == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subDims),
     );
   }
 
@@ -1515,6 +1729,8 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
       timeLimitSec: serializer.fromJson<int>(json['timeLimitSec']),
       hint: serializer.fromJson<String?>(json['hint']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      primaryDim: serializer.fromJson<String?>(json['primaryDim']),
+      subDims: serializer.fromJson<String?>(json['subDims']),
     );
   }
   @override
@@ -1527,6 +1743,8 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
       'timeLimitSec': serializer.toJson<int>(timeLimitSec),
       'hint': serializer.toJson<String?>(hint),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'primaryDim': serializer.toJson<String?>(primaryDim),
+      'subDims': serializer.toJson<String?>(subDims),
     };
   }
 
@@ -1537,6 +1755,8 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
     int? timeLimitSec,
     Value<String?> hint = const Value.absent(),
     DateTime? createdAt,
+    Value<String?> primaryDim = const Value.absent(),
+    Value<String?> subDims = const Value.absent(),
   }) => CustomTopic(
     id: id ?? this.id,
     category: category ?? this.category,
@@ -1544,6 +1764,8 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
     timeLimitSec: timeLimitSec ?? this.timeLimitSec,
     hint: hint.present ? hint.value : this.hint,
     createdAt: createdAt ?? this.createdAt,
+    primaryDim: primaryDim.present ? primaryDim.value : this.primaryDim,
+    subDims: subDims.present ? subDims.value : this.subDims,
   );
   CustomTopic copyWithCompanion(CustomTopicsCompanion data) {
     return CustomTopic(
@@ -1555,6 +1777,10 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
           : this.timeLimitSec,
       hint: data.hint.present ? data.hint.value : this.hint,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      primaryDim: data.primaryDim.present
+          ? data.primaryDim.value
+          : this.primaryDim,
+      subDims: data.subDims.present ? data.subDims.value : this.subDims,
     );
   }
 
@@ -1566,14 +1792,24 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
           ..write('title: $title, ')
           ..write('timeLimitSec: $timeLimitSec, ')
           ..write('hint: $hint, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('primaryDim: $primaryDim, ')
+          ..write('subDims: $subDims')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, category, title, timeLimitSec, hint, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    category,
+    title,
+    timeLimitSec,
+    hint,
+    createdAt,
+    primaryDim,
+    subDims,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1583,7 +1819,9 @@ class CustomTopic extends DataClass implements Insertable<CustomTopic> {
           other.title == this.title &&
           other.timeLimitSec == this.timeLimitSec &&
           other.hint == this.hint &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.primaryDim == this.primaryDim &&
+          other.subDims == this.subDims);
 }
 
 class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
@@ -1593,6 +1831,8 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
   final Value<int> timeLimitSec;
   final Value<String?> hint;
   final Value<DateTime> createdAt;
+  final Value<String?> primaryDim;
+  final Value<String?> subDims;
   final Value<int> rowid;
   const CustomTopicsCompanion({
     this.id = const Value.absent(),
@@ -1601,6 +1841,8 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
     this.timeLimitSec = const Value.absent(),
     this.hint = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.primaryDim = const Value.absent(),
+    this.subDims = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CustomTopicsCompanion.insert({
@@ -1610,6 +1852,8 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
     required int timeLimitSec,
     this.hint = const Value.absent(),
     required DateTime createdAt,
+    this.primaryDim = const Value.absent(),
+    this.subDims = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        category = Value(category),
@@ -1623,6 +1867,8 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
     Expression<int>? timeLimitSec,
     Expression<String>? hint,
     Expression<DateTime>? createdAt,
+    Expression<String>? primaryDim,
+    Expression<String>? subDims,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1632,6 +1878,8 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
       if (timeLimitSec != null) 'time_limit_sec': timeLimitSec,
       if (hint != null) 'hint': hint,
       if (createdAt != null) 'created_at': createdAt,
+      if (primaryDim != null) 'primary_dim': primaryDim,
+      if (subDims != null) 'sub_dims': subDims,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1643,6 +1891,8 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
     Value<int>? timeLimitSec,
     Value<String?>? hint,
     Value<DateTime>? createdAt,
+    Value<String?>? primaryDim,
+    Value<String?>? subDims,
     Value<int>? rowid,
   }) {
     return CustomTopicsCompanion(
@@ -1652,6 +1902,8 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
       timeLimitSec: timeLimitSec ?? this.timeLimitSec,
       hint: hint ?? this.hint,
       createdAt: createdAt ?? this.createdAt,
+      primaryDim: primaryDim ?? this.primaryDim,
+      subDims: subDims ?? this.subDims,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1677,6 +1929,12 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (primaryDim.present) {
+      map['primary_dim'] = Variable<String>(primaryDim.value);
+    }
+    if (subDims.present) {
+      map['sub_dims'] = Variable<String>(subDims.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1692,6 +1950,8 @@ class CustomTopicsCompanion extends UpdateCompanion<CustomTopic> {
           ..write('timeLimitSec: $timeLimitSec, ')
           ..write('hint: $hint, ')
           ..write('createdAt: $createdAt, ')
+          ..write('primaryDim: $primaryDim, ')
+          ..write('subDims: $subDims, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1725,6 +1985,8 @@ typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   required String filePath,
   required DateTime createdAt,
   required int durationSec,
+  Value<String?> transcript,
+  Value<double?> accuracy,
 });
 typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
@@ -1732,6 +1994,8 @@ typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<String> filePath,
   Value<DateTime> createdAt,
   Value<int> durationSec,
+  Value<String?> transcript,
+  Value<double?> accuracy,
 });
 
 class $$RecordingsTableFilterComposer
@@ -1765,6 +2029,16 @@ class $$RecordingsTableFilterComposer
 
   ColumnFilters<int> get durationSec => $composableBuilder(
     column: $table.durationSec,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transcript => $composableBuilder(
+    column: $table.transcript,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get accuracy => $composableBuilder(
+    column: $table.accuracy,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1802,6 +2076,16 @@ class $$RecordingsTableOrderingComposer
     column: $table.durationSec,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get transcript => $composableBuilder(
+    column: $table.transcript,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get accuracy => $composableBuilder(
+    column: $table.accuracy,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RecordingsTableAnnotationComposer
@@ -1831,6 +2115,14 @@ class $$RecordingsTableAnnotationComposer
     column: $table.durationSec,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get transcript => $composableBuilder(
+    column: $table.transcript,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get accuracy =>
+      $composableBuilder(column: $table.accuracy, builder: (column) => column);
 }
 
 class $$RecordingsTableTableManager
@@ -1866,12 +2158,16 @@ class $$RecordingsTableTableManager
                 Value<String> filePath = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> durationSec = const Value.absent(),
+                Value<String?> transcript = const Value.absent(),
+                Value<double?> accuracy = const Value.absent(),
               }) => RecordingsCompanion(
                 id: id,
                 materialId: materialId,
                 filePath: filePath,
                 createdAt: createdAt,
                 durationSec: durationSec,
+                transcript: transcript,
+                accuracy: accuracy,
               ),
           createCompanionCallback:
               ({
@@ -1880,12 +2176,16 @@ class $$RecordingsTableTableManager
                 required String filePath,
                 required DateTime createdAt,
                 required int durationSec,
+                Value<String?> transcript = const Value.absent(),
+                Value<double?> accuracy = const Value.absent(),
               }) => RecordingsCompanion.insert(
                 id: id,
                 materialId: materialId,
                 filePath: filePath,
                 createdAt: createdAt,
                 durationSec: durationSec,
+                transcript: transcript,
+                accuracy: accuracy,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -2238,6 +2538,7 @@ typedef $$SpeechAttemptsTableCreateCompanionBuilder =
       required int durationSec,
       Value<String?> transcript,
       Value<String?> review,
+      Value<String?> metrics,
     });
 typedef $$SpeechAttemptsTableUpdateCompanionBuilder =
     SpeechAttemptsCompanion Function({
@@ -2248,6 +2549,7 @@ typedef $$SpeechAttemptsTableUpdateCompanionBuilder =
       Value<int> durationSec,
       Value<String?> transcript,
       Value<String?> review,
+      Value<String?> metrics,
     });
 
 class $$SpeechAttemptsTableFilterComposer
@@ -2291,6 +2593,11 @@ class $$SpeechAttemptsTableFilterComposer
 
   ColumnFilters<String> get review => $composableBuilder(
     column: $table.review,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metrics => $composableBuilder(
+    column: $table.metrics,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2338,6 +2645,11 @@ class $$SpeechAttemptsTableOrderingComposer
     column: $table.review,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get metrics => $composableBuilder(
+    column: $table.metrics,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SpeechAttemptsTableAnnotationComposer
@@ -2373,6 +2685,9 @@ class $$SpeechAttemptsTableAnnotationComposer
 
   GeneratedColumn<String> get review =>
       $composableBuilder(column: $table.review, builder: (column) => column);
+
+  GeneratedColumn<String> get metrics =>
+      $composableBuilder(column: $table.metrics, builder: (column) => column);
 }
 
 class $$SpeechAttemptsTableTableManager
@@ -2413,6 +2728,7 @@ class $$SpeechAttemptsTableTableManager
                 Value<int> durationSec = const Value.absent(),
                 Value<String?> transcript = const Value.absent(),
                 Value<String?> review = const Value.absent(),
+                Value<String?> metrics = const Value.absent(),
               }) => SpeechAttemptsCompanion(
                 id: id,
                 topicId: topicId,
@@ -2421,6 +2737,7 @@ class $$SpeechAttemptsTableTableManager
                 durationSec: durationSec,
                 transcript: transcript,
                 review: review,
+                metrics: metrics,
               ),
           createCompanionCallback:
               ({
@@ -2431,6 +2748,7 @@ class $$SpeechAttemptsTableTableManager
                 required int durationSec,
                 Value<String?> transcript = const Value.absent(),
                 Value<String?> review = const Value.absent(),
+                Value<String?> metrics = const Value.absent(),
               }) => SpeechAttemptsCompanion.insert(
                 id: id,
                 topicId: topicId,
@@ -2439,6 +2757,7 @@ class $$SpeechAttemptsTableTableManager
                 durationSec: durationSec,
                 transcript: transcript,
                 review: review,
+                metrics: metrics,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -2482,6 +2801,8 @@ typedef $$CustomTopicsTableCreateCompanionBuilder =
       required int timeLimitSec,
       Value<String?> hint,
       required DateTime createdAt,
+      Value<String?> primaryDim,
+      Value<String?> subDims,
       Value<int> rowid,
     });
 typedef $$CustomTopicsTableUpdateCompanionBuilder =
@@ -2492,6 +2813,8 @@ typedef $$CustomTopicsTableUpdateCompanionBuilder =
       Value<int> timeLimitSec,
       Value<String?> hint,
       Value<DateTime> createdAt,
+      Value<String?> primaryDim,
+      Value<String?> subDims,
       Value<int> rowid,
     });
 
@@ -2531,6 +2854,16 @@ class $$CustomTopicsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get primaryDim => $composableBuilder(
+    column: $table.primaryDim,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subDims => $composableBuilder(
+    column: $table.subDims,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2573,6 +2906,16 @@ class $$CustomTopicsTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get primaryDim => $composableBuilder(
+    column: $table.primaryDim,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subDims => $composableBuilder(
+    column: $table.subDims,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CustomTopicsTableAnnotationComposer
@@ -2603,6 +2946,14 @@ class $$CustomTopicsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get primaryDim => $composableBuilder(
+    column: $table.primaryDim,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get subDims =>
+      $composableBuilder(column: $table.subDims, builder: (column) => column);
 }
 
 class $$CustomTopicsTableTableManager
@@ -2642,6 +2993,8 @@ class $$CustomTopicsTableTableManager
                 Value<int> timeLimitSec = const Value.absent(),
                 Value<String?> hint = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> primaryDim = const Value.absent(),
+                Value<String?> subDims = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CustomTopicsCompanion(
                 id: id,
@@ -2650,6 +3003,8 @@ class $$CustomTopicsTableTableManager
                 timeLimitSec: timeLimitSec,
                 hint: hint,
                 createdAt: createdAt,
+                primaryDim: primaryDim,
+                subDims: subDims,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2660,6 +3015,8 @@ class $$CustomTopicsTableTableManager
                 required int timeLimitSec,
                 Value<String?> hint = const Value.absent(),
                 required DateTime createdAt,
+                Value<String?> primaryDim = const Value.absent(),
+                Value<String?> subDims = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CustomTopicsCompanion.insert(
                 id: id,
@@ -2668,6 +3025,8 @@ class $$CustomTopicsTableTableManager
                 timeLimitSec: timeLimitSec,
                 hint: hint,
                 createdAt: createdAt,
+                primaryDim: primaryDim,
+                subDims: subDims,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

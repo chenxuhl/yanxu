@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/materials.dart';
 import '../data/providers.dart';
+import '../services/articulation_meter.dart';
+import '../services/siliconflow.dart' show SiliconFlowTranscript, siliconflowKey;
 import '../widgets/app_colors.dart';
 import '../data/recording_session.dart';
 import '../widgets/circle_button.dart' show CircleButton, confirmDiscardRecording;
@@ -161,11 +163,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       setState(() {});
       final sec = dur.inSeconds;
       if (sec >= minRecordingSec && ok) {
-        await ref
+        final recId = await ref
             .read(dbProvider)
             .addRecording(widget.materialId, p.basename(s.path), sec);
         ref.invalidate(homeStatsProvider);
         ref.invalidate(recordingCountsProvider);
+        // v0.13 吐字近似：后台转写 vs 原文比对（无 key 静默跳过，跟读保持离线习惯）
+        unawaited(_articulate(recId, p.basename(s.path)));
         if (mounted) {
           ScaffoldMessenger.of(context)
               .showSnackBar(const SnackBar(content: Text('已保存，打卡 +1')));
@@ -233,6 +237,35 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
       _ticker.stop();
     }
     if (mounted) setState(() {});
+  }
+
+  /// v0.13 吐字近似（GLOSSARY Q21）：转写跟读录音与原文逐字比对打分。
+  /// 失败静默——跟读本身不依赖网络，测评是增量能力；无 key 同样静默跳过。
+  Future<void> _articulate(int recId, String fileName) async {
+    try {
+      final key = await siliconflowKey();
+      if (key == null || key.isEmpty) return;
+      final dir = await getApplicationDocumentsDirectory();
+      final transcript = await SiliconFlowTranscript(key)
+          .transcribe(p.join(dir.path, fileName));
+      final materials = ref.read(materialsProvider).valueOrNull;
+      if (materials == null) return;
+      final m = materialById(materials, widget.materialId);
+      final stats = articulationOf(m.body, transcript);
+      if (stats.transcriptChars < 10) return; // 转写几乎为空，不误导
+      await ref
+          .read(dbProvider)
+          .updateRecordingArticulation(recId, transcript, stats.accuracy);
+      if (!mounted) return;
+      ref.invalidate(abilityProfileProvider);
+      ref.invalidate(allRecordingsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              '吐字测评（近似）：读对 ${stats.matchedChars}/${stats.transcriptChars} 字，'
+              '${(stats.accuracy * 10).toStringAsFixed(0)} 分')));
+    } catch (_) {
+      // 测评失败不影响打卡
+    }
   }
 
   @override

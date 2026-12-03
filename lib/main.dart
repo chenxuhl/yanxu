@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'pages/home_page.dart';
+import 'pages/profile_page.dart';
 import 'pages/topics_page.dart';
 import 'router.dart';
 import 'widgets/app_colors.dart';
@@ -158,6 +159,7 @@ class _ShellTabsState extends State<ShellTabs> {
   static const _tabs = <Widget>[
     HomePage(),
     TopicsPage(),
+    ProfilePage(),
   ];
 
   @override
@@ -181,6 +183,11 @@ class _ShellTabsState extends State<ShellTabs> {
                 icon: Icon(Icons.forum_outlined),
                 selectedIcon: Icon(Icons.forum),
                 label: '即兴挑战',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.hexagon_outlined),
+                selectedIcon: Icon(Icons.hexagon),
+                label: '画像',
               ),
             ],
           ),

@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:yanxu/data/db.dart';
 import 'package:yanxu/data/providers.dart';
-import 'package:yanxu/services/siliconflow.dart';
 import 'package:yanxu/services/weakness_profile.dart';
 
 /// Q2 弱点画像数据层：建议收集 + provider 缓存逻辑（注入假 gen）。

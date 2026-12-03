@@ -13,7 +13,8 @@ export 'review_result.dart'
         dimsFor,
         kDimDescriptions,
         kCapabilityDims,
-        kInterviewDims,
+        kObjectiveDims,
+        kRadarDims,
         speechRateOf,
         splitByHighlights;
 
@@ -96,7 +97,7 @@ ${previous.suggestions.map((s) => '- $s').join('\n')}
       ? ''
       : '''
 
-【客观语音指标】语速 $speechRate 字/分（正常中文口语 180-240 字/分，偏快易含糊，偏慢易拖沓）——「语言表达/自信流畅」维度请参考此值。
+【客观语音指标】语速 $speechRate 字/分（正常中文口语 180-240 字/分，偏快易含糊，偏慢易拖沓）——「表达流畅」相关维度请参考此值。
 ''';
   return '''
 $role。以下是一次即兴阐述的语音转写稿（注意：是语音转写文本，同音字/标点误差由转写产生，不是用户的口误，不应作为扣分点）。
@@ -293,7 +294,8 @@ class SiliconFlowTopicGen {
 为中文即兴表达训练出 $count 道「$category」类话题。要求：
 1. 贴近真实表达场景，题目一句话，避免与常见面试题雷同
 2. 每题给 timeLimitSec（120 或 180）和 2~3 个词的 hint（切入角度提示）
-3. 严格输出 JSON：{"topics":[{"title":"...","timeLimitSec":180,"hint":"..."}]}，不要输出任何其他文字''',
+3. 每题必须先想清楚本题练什么能力，再打标签：primaryDim 从「结构清晰、内容深度、应变力、感染力」四选一（观点类选内容深度，怎么办/流程类选结构清晰，压力/追问类选应变力，需要打动听众的选感染力）；subDims 从同一列表选 0~2 个次练板块，逗号分隔
+4. 严格输出 JSON：{"topics":[{"title":"...","timeLimitSec":180,"hint":"...","primaryDim":"...","subDims":"..."}]}，不要输出任何其他文字''',
               },
             ],
             'max_tokens': 1500,
@@ -325,6 +327,8 @@ class SiliconFlowTopicGen {
             'title': t['title'] as String,
             'timeLimitSec': (t['timeLimitSec'] as num).toInt(),
             if (t['hint'] is String) 'hint': t['hint'] as String,
+            if (t['primaryDim'] is String) 'primaryDim': t['primaryDim'] as String,
+            if (t['subDims'] is String) 'subDims': t['subDims'] as String,
           }
     ];
   }
