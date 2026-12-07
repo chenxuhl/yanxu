@@ -311,7 +311,7 @@ class _AttemptTile extends ConsumerWidget {
     final a = attempt;
     final score = attemptOverallScore(a);
     return Card(
-      margin: const EdgeInsets.only(top: 8),
+      margin: const EdgeInsets.only(top: 12),
       child: ListTile(
         leading: IconButton(
           icon: Icon(

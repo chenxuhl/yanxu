@@ -61,11 +61,11 @@ class _HomePageState extends ConsumerState<HomePage> {
               // 处方卡（GLOSSARY Q9/Q11）：第一张卡，按画像选「今天练什么」；
               // 吐字角最弱时它就是跟读素材卡，跟读日常入口走瀑布流素材
               _prescriptionCard(context, rx, all),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               // 进度卡（GLOSSARY）：处方下方回顾「练得怎样」——
               // 连续天数/本周次数/累计开口；从未练过不亮卡（零态不灭火）
               _progressCard(context),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               // 分类筛选
               SizedBox(
                 height: 40,
@@ -77,7 +77,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               _waterfall(context, _filtered(ordered), clicks, recCounts),
             ],
           );
@@ -93,7 +93,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final hint = Theme.of(context).hintColor;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: Row(
           children: [
             for (final (v, label) in [
@@ -129,7 +129,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return rx.when(
       loading: () => const Card(
         child: Padding(
-          padding: EdgeInsets.all(16),
+          padding: EdgeInsets.all(20),
           child: SizedBox(
             height: 20,
             width: 20,
@@ -332,8 +332,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     return MasonryGridView.count(
       crossAxisCount: 2,
       // 卡间距统一 8（此前 grid 4 + 卡 margin 4 叠成假 8，现只由 grid 负责）
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: all.length,
@@ -351,7 +351,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
