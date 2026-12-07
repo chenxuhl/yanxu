@@ -7,7 +7,7 @@
 - 素材管线 `python tools/build_materials.py`（txt→materials.json，重跑前素材在 assets_src/texts/<分类>/）
 - 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`；`--hot` 热榜保鲜批——抓 60s API 微博/知乎热榜 + LLM 改写进时事观点，每批≤5 保 2 批，无 flag 重建不丢批，`--dry-run` 只抓榜不调 LLM，`--self-test` 纯逻辑自检）
 - 发版 `python tools/release.py`（构建+标准命名 yanxu-vX.Y.Z-release.apk）
-- 提交钩子已装：pre-commit 跑 UTF-8/BOM 检查 + analyze error 门
+- 提交钩子已装：pre-commit 跑 UTF-8/BOM 检查 + 排版刻度门（tools/check_typography.py，页面/组件禁裸 fontSize 与裸 w700，刻度唯一来源 AppTypography）+ analyze error 门
 
 ## 中文文件改动红线
 

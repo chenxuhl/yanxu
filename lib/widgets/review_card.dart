@@ -8,8 +8,10 @@ import 'app_typography.dart';
 class ReviewCard extends StatelessWidget {
   final ReviewResult review;
   final String? transcript;
+
   /// 同话题上一次评审：非空时渲染四维涨跌行（A2 对比）；首次练传 null 整段不渲染。
   final ReviewResult? previous;
+
   /// 录音秒数：有则显示语速指标行（转写字数 ÷ 分钟，本地算）。
   final int? durationSec;
 
@@ -25,131 +27,180 @@ class ReviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final dimNames = review.scores.keys.toList();
     final hintStyle = AppTypography.caption.copyWith(
-        color: Theme.of(context).hintColor);
+      color: Theme.of(context).hintColor,
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // 标题行：衬线标题独立一行，图例 caption 收到次行（窄屏不挤）
-          Row(children: [
-            Icon(Icons.assessment_outlined,
-                size: 18, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 6),
-            const Text('AI 评审', style: AppTypography.serifTitle),
-          ]),
-          const SizedBox(height: 2),
-          // 分数标尺图例：1-10 的含义一句话讲清
-          Text('9-10 洞察级 · 6-8 扎实 · 3-5 平庸 · 1-2 偏题',
-              style: hintStyle),
-          const SizedBox(height: 12),
-          for (final dim in dimNames) ...[
-            Row(children: [
-              Expanded(child: Text(dim, style: AppTypography.body)),
-              Text('${review.scores[dim]}/10',
-                  style: AppTypography.listTitle.copyWith(
-                      color: AppColors.scoreOf(context,
-                          review.scores[dim]!.toDouble()))),
-            ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 标题行：衬线标题独立一行，图例 caption 收到次行（窄屏不挤）
+            Row(
+              children: [
+                Icon(
+                  Icons.assessment_outlined,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                const Text('AI 评审', style: AppTypography.serifTitle),
+              ],
+            ),
+            const SizedBox(height: 2),
+            // 分数标尺图例：1-10 的含义一句话讲清
+            Text('9-10 洞察级 · 6-8 扎实 · 3-5 平庸 · 1-2 偏题', style: hintStyle),
+            const SizedBox(height: 12),
+            for (final dim in dimNames) ...[
+              Row(
+                children: [
+                  Expanded(child: Text(dim, style: AppTypography.body)),
+                  Text(
+                    '${review.scores[dim]}/10',
+                    style: AppTypography.listTitle.copyWith(
+                      color: AppColors.scoreOf(
+                        context,
+                        review.scores[dim]!.toDouble(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               ...(review.comments[dim] != null
                   ? [
-                      Text(review.comments[dim]!,
-                          style: AppTypography.body.copyWith(
-                              color: Theme.of(context).hintColor)),
+                      Text(
+                        review.comments[dim]!,
+                        style: AppTypography.body.copyWith(
+                          color: Theme.of(context).hintColor,
+                        ),
+                      ),
                     ]
                   : []),
               const SizedBox(height: 8),
             ],
-          // vs 上次涨跌（降噪定案：均分对比一行，不逐维列差——
-          // 四行 ±1 闪烁是噪声，单维波动交给分数行自己说话）
-          ..._vsPrevious(context),
-          if (review.suggestions.isNotEmpty) ...[
-            const Divider(height: 4),
-            const SizedBox(height: 8),
-            const Text('改进建议',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            for (final s in review.suggestions)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('· ', style: TextStyle(
-                      fontSize: 12, color: Theme.of(context).colorScheme.primary)),
-                  Expanded(
-                      child: Text(s, style: AppTypography.body.copyWith(height: 1.45))),
-                ]),
+            // vs 上次涨跌（降噪定案：均分对比一行，不逐维列差——
+            // 四行 ±1 闪烁是噪声，单维波动交给分数行自己说话）
+            ..._vsPrevious(context),
+            if (review.suggestions.isNotEmpty) ...[
+              const Divider(height: 4),
+              const SizedBox(height: 8),
+              Text(
+                '改进建议',
+                style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
               ),
-          ],
-          if (transcript != null && transcript!.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            const Divider(height: 4),
-            const SizedBox(height: 8),
-            const Text('你的阐述（转写）',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            // A：语速指标行（有录音时长才算得出）
-            if (speechRateOf(transcript!, durationSec ?? 0) != null) ...[
-              Row(children: [
-                Icon(Icons.speed,
-                    size: 14, color: Theme.of(context).hintColor),
-                const SizedBox(width: 4),
-                Text('语速 ${speechRateOf(transcript!, durationSec ?? 0)} 字/分（正常口语 180-240）',
-                    style: hintStyle),
-              ]),
-              const SizedBox(height: 6),
-            ],
-            // B：内联标注高亮（quote 逐字命中才高亮，否则整段普通文本）
-            Builder(builder: (context) {
-              final segments =
-                  splitByHighlights(transcript!, review.highlights);
-              return SelectableText.rich(
-                TextSpan(
-                    style: AppTypography.body.copyWith(height: 1.6),
+              const SizedBox(height: 4),
+              for (final s in review.suggestions)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final (text, h) in segments)
-                        TextSpan(
-                          text: text,
-                          style: h == null
-                              ? null
-                              : TextStyle(
-                                  backgroundColor: h.type == 'good'
-                                      ? AppColors.good.withValues(alpha: 0.2)
-                                      : AppColors.danger.withValues(alpha: 0.2),
-                                  decoration: h.type == 'fix'
-                                      ? TextDecoration.underline
-                                      : null,
-                                  decorationColor: AppColors.danger,
-                                ),
+                      Text(
+                        '· ',
+                        style: AppTypography.meta.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
                         ),
-                    ]),
-              );
-            }),
-            // 标注明细：note / 改写逐条列出（quote 未命中原文的也在此兜底展示）
-            for (final h in review.highlights) ...[
-              const SizedBox(height: 6),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(h.type == 'good' ? '✓ ' : '✎ ',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                      ),
+                      Expanded(
+                        child: Text(
+                          s,
+                          style: AppTypography.body.copyWith(height: 1.45),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            if (transcript != null && transcript!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Divider(height: 4),
+              const SizedBox(height: 8),
+              Text(
+                '你的阐述（转写）',
+                style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              // A：语速指标行（有录音时长才算得出）
+              if (speechRateOf(transcript!, durationSec ?? 0) != null) ...[
+                Row(
+                  children: [
+                    Icon(
+                      Icons.speed,
+                      size: 14,
+                      color: Theme.of(context).hintColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '语速 ${speechRateOf(transcript!, durationSec ?? 0)} 字/分（正常口语 180-240）',
+                      style: hintStyle,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+              ],
+              // B：内联标注高亮（quote 逐字命中才高亮，否则整段普通文本）
+              Builder(
+                builder: (context) {
+                  final segments = splitByHighlights(
+                    transcript!,
+                    review.highlights,
+                  );
+                  return SelectableText.rich(
+                    TextSpan(
+                      style: AppTypography.body.copyWith(height: 1.6),
+                      children: [
+                        for (final (text, h) in segments)
+                          TextSpan(
+                            text: text,
+                            style: h == null
+                                ? null
+                                : TextStyle(
+                                    backgroundColor: h.type == 'good'
+                                        ? AppColors.good.withValues(alpha: 0.2)
+                                        : AppColors.danger.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                    decoration: h.type == 'fix'
+                                        ? TextDecoration.underline
+                                        : null,
+                                    decorationColor: AppColors.danger,
+                                  ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              // 标注明细：note / 改写逐条列出（quote 未命中原文的也在此兜底展示）
+              for (final h in review.highlights) ...[
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      h.type == 'good' ? '✓ ' : '✎ ',
+                      style: AppTypography.meta.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: h.type == 'good'
                             ? AppColors.good
-                            : AppColors.danger)),
-                Expanded(
-                    child: Text(
+                            : AppColors.danger,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
                         '${h.note ?? (h.type == 'good' ? '亮点句' : '待改句')}${h.rewrite != null ? ' → 改写：${h.rewrite}' : ''}',
-                        style: hintStyle)),
-              ]),
+                        style: hintStyle,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ],
-        ]),
+        ),
       ),
     );
   }
-
 
   /// vs 上次均分对比行；任一侧无分数不渲染。
   List<Widget> _vsPrevious(BuildContext context) {
@@ -162,17 +213,25 @@ class ReviewCard extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('vs 上次', style: AppTypography.body),
       const SizedBox(height: 4),
-      Row(children: [
-        const Expanded(child: Text('四维均分', style: AppTypography.body)),
-        Text('${was.toStringAsFixed(1)} → ${now.toStringAsFixed(1)}',
-            style: AppTypography.caption
-                .copyWith(color: Theme.of(context).hintColor)),
-        const SizedBox(width: 8),
-        Text(_deltaLabel(delta),
+      Row(
+        children: [
+          const Expanded(child: Text('四维均分', style: AppTypography.body)),
+          Text(
+            '${was.toStringAsFixed(1)} → ${now.toStringAsFixed(1)}',
+            style: AppTypography.caption.copyWith(
+              color: Theme.of(context).hintColor,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            _deltaLabel(delta),
             style: AppTypography.body.copyWith(
-                fontWeight: FontWeight.w600,
-                color: _deltaColor(context, delta))),
-      ]),
+              fontWeight: FontWeight.w600,
+              color: _deltaColor(context, delta),
+            ),
+          ),
+        ],
+      ),
       const SizedBox(height: 8),
     ];
   }

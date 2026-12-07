@@ -8,6 +8,7 @@ import '../data/providers.dart';
 import '../data/topics.dart' show Topic;
 import '../services/siliconflow.dart';
 import '../widgets/app_colors.dart';
+import '../widgets/app_typography.dart';
 import '../widgets/show_err.dart';
 
 /// 话题列表：静态题库 + 用户生成题合并展示（生成题带徽标可删）。
@@ -28,8 +29,8 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
   Widget build(BuildContext context) {
     final topics = ref.watch(topicsProvider);
     final customAsync = ref.watch(customTopicsProvider);
-    final counts = ref.watch(attemptCountsProvider).valueOrNull ??
-        const <String, int>{};
+    final counts =
+        ref.watch(attemptCountsProvider).valueOrNull ?? const <String, int>{};
     return Scaffold(
       appBar: AppBar(
         title: const Text('即兴话题'),
@@ -47,7 +48,8 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Icon(Icons.auto_awesome_outlined),
             tooltip: _generating ? '生成中…' : 'AI 生成新话题（按当前分类）',
             onPressed: _generating ? null : _generateTopics,
@@ -66,123 +68,142 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
           final customs = customAsync.valueOrNull ?? const <CustomTopic>[];
           // 合并：生成题转 Topic 视图（isGenerated 按 id 前缀识别），生成在前新鲜优先
           final customsAsTopic = customs
-              .map((c) => Topic(
-                    id: c.id,
-                    category: c.category,
-                    title: c.title,
-                    timeLimitSec: c.timeLimitSec,
-                    hint: c.hint,
-                    primaryDim: c.primaryDim,
-                    subDims: c.subDims,
-                  ))
+              .map(
+                (c) => Topic(
+                  id: c.id,
+                  category: c.category,
+                  title: c.title,
+                  timeLimitSec: c.timeLimitSec,
+                  hint: c.hint,
+                  primaryDim: c.primaryDim,
+                  subDims: c.subDims,
+                ),
+              )
               .toList();
           final merged = [...customsAsTopic, ...all];
           final generatedIds = customs.map((c) => c.id).toSet();
-          final shown = (_filter == null
-                  ? merged
-                  : merged.where((t) => t.category == _filter))
-              .where((t) =>
-                  _query.isEmpty || t.title.contains(_query))
-              .toList();
-          return Column(children: [
-            // 呼吸节奏：页面边 16 / 区块间 12~16 / 卡间距 10（全局统一）
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: TextField(
-                onChanged: (v) => setState(() => _query = v.trim()),
-                // 边框/底色走全局 inputDecorationTheme（audit P1-2）
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: '搜话题…（重练某道题不用翻列表）',
-                  prefixIcon: Icon(Icons.search, size: 20),
-                  contentPadding: EdgeInsets.symmetric(vertical: 10),
+          final shown =
+              (_filter == null
+                      ? merged
+                      : merged.where((t) => t.category == _filter))
+                  .where((t) => _query.isEmpty || t.title.contains(_query))
+                  .toList();
+          return Column(
+            children: [
+              // 呼吸节奏：页面边 16 / 区块间 12~16 / 卡间距 10（全局统一）
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  // 边框/底色走全局 inputDecorationTheme（audit P1-2）
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: '搜话题…（重练某道题不用翻列表）',
+                    prefixIcon: Icon(Icons.search, size: 20),
+                    contentPadding: EdgeInsets.symmetric(vertical: 10),
+                  ),
                 ),
               ),
-            ),
-            // 短板卡移至画像页（Q12′：画像独立 tab）
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 38,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  _chip('全部', null),
-                  for (final c in all.map((t) => t.category).toSet())
-                    _chip(c, c),
-                ],
+              // 短板卡移至画像页（Q12′：画像独立 tab）
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 38,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    _chip('全部', null),
+                    for (final c in all.map((t) => t.category).toSet())
+                      _chip(c, c),
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              child: shown.isEmpty
-                  ? Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Text('该分类暂无话题'),
-                      const SizedBox(height: 12),
-                      FilledButton.tonal(
-                          onPressed: () => setState(() => _filter = null),
-                          child: const Text('看全部话题')),
-                    ]))
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                      itemCount: shown.length,
-                      itemBuilder: (_, i) {
-                        final t = shown[i];
-                        final isCustom = generatedIds.contains(t.id);
-                        final n = counts[t.id] ?? 0;
-                        final accent = AppColors.categoryOf(t.category);
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            dense: true,
-                            visualDensity: VisualDensity.compact,
-                            title: Text(t.title,
+              Expanded(
+                child: shown.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('该分类暂无话题'),
+                            const SizedBox(height: 12),
+                            FilledButton.tonal(
+                              onPressed: () => setState(() => _filter = null),
+                              child: const Text('看全部话题'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        itemCount: shown.length,
+                        itemBuilder: (_, i) {
+                          final t = shown[i];
+                          final isCustom = generatedIds.contains(t.id);
+                          final n = counts[t.id] ?? 0;
+                          final accent = AppColors.categoryOf(t.category);
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: ListTile(
+                              dense: true,
+                              visualDensity: VisualDensity.compact,
+                              title: Text(
+                                t.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                // 衬线卡题：与首页瀑布流同声（书卷气落点）
-                                style: const TextStyle(
-                                    fontFamily: 'serif',
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700)),
-                            subtitle: Text(
+                                // 排版轮：去衬线（系统回退伪粗），与首页卡题统一
+                                style: AppTypography.listTitle,
+                              ),
+                              subtitle: Text(
                                 '${t.timeLimitSec ~/ 60} 分钟'
                                 '${n > 0 ? ' · 已练 $n 次' : ''}',
-                                style: TextStyle(
-                                    fontSize: 12, color: AppColors.hint)),
-                            // 生成题徽标 + 长按删除（静态题无此交互）
-                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                              if (isCustom)
-                                GestureDetector(
-                                  onTap: () => _deleteCustom(t.id),
-                                  child: const Icon(Icons.delete_outline,
-                                      size: 18, color: AppColors.hint),
+                                style: AppTypography.meta.copyWith(
+                                  color: AppColors.hint,
                                 ),
-                              if (isCustom)
-                                const SizedBox(width: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                    isCustom ? 'AI 生成' : t.category,
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: accent)),
                               ),
-                              const SizedBox(width: 4),
-                              const Icon(Icons.chevron_right, size: 18),
-                            ]),
-                            onTap: () => context.push('/topic-session/${t.id}'),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ]);
+                              // 生成题徽标 + 长按删除（静态题无此交互）
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isCustom)
+                                    GestureDetector(
+                                      onTap: () => _deleteCustom(t.id),
+                                      child: const Icon(
+                                        Icons.delete_outline,
+                                        size: 18,
+                                        color: AppColors.hint,
+                                      ),
+                                    ),
+                                  if (isCustom) const SizedBox(width: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      isCustom ? 'AI 生成' : t.category,
+                                      style: AppTypography.caption.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: accent,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.chevron_right, size: 18),
+                                ],
+                              ),
+                              onTap: () =>
+                                  context.push('/topic-session/${t.id}'),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
         },
       ),
     );
@@ -208,22 +229,24 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
       var added = 0;
       for (var i = 0; i < raw.length; i++) {
         final id = 'gen-$category-${now.millisecondsSinceEpoch}-$i';
-        await db.addCustomTopic(CustomTopicsCompanion.insert(
-          id: id,
-          category: category,
-          title: raw[i]['title'] as String,
-          timeLimitSec: raw[i]['timeLimitSec'] as int,
-          hint: Value(raw[i]['hint'] as String?),
-          primaryDim: Value(raw[i]['primaryDim'] as String?),
-          subDims: Value(raw[i]['subDims'] as String?),
-          createdAt: now,
-        ));
+        await db.addCustomTopic(
+          CustomTopicsCompanion.insert(
+            id: id,
+            category: category,
+            title: raw[i]['title'] as String,
+            timeLimitSec: raw[i]['timeLimitSec'] as int,
+            hint: Value(raw[i]['hint'] as String?),
+            primaryDim: Value(raw[i]['primaryDim'] as String?),
+            subDims: Value(raw[i]['subDims'] as String?),
+            createdAt: now,
+          ),
+        );
         added++;
       }
       ref.invalidate(customTopicsProvider);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已生成 $added 道「$category」话题')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('已生成 $added 道「$category」话题')));
     } catch (e) {
       if (mounted) showErr(context, e);
     } finally {
@@ -239,11 +262,13 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
         content: const Text('仅删除话题，不影响已练记录。确定吗？'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('删除')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('删除'),
+          ),
         ],
       ),
     );
@@ -264,8 +289,9 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
         selectedColor: color.withValues(alpha: 0.15),
         checkmarkColor: color,
         labelStyle: TextStyle(
-            color: selected ? color : null,
-            fontWeight: selected ? FontWeight.w600 : null),
+          color: selected ? color : null,
+          fontWeight: selected ? FontWeight.w600 : null,
+        ),
         onSelected: (_) => setState(() => _filter = value),
       ),
     );

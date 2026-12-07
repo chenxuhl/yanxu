@@ -51,10 +51,11 @@ class TopicHistoryPage extends ConsumerWidget {
             padding: const EdgeInsets.all(12),
             itemCount: rows.length,
             itemBuilder: (_, i) => _AttemptRow(
-                attempt: rows[i],
-                playing: rows[i].id == playingId,
-                topicId: topicId,
-                previous: _previousOf(rows, i)),
+              attempt: rows[i],
+              playing: rows[i].id == playingId,
+              topicId: topicId,
+              previous: _previousOf(rows, i),
+            ),
           );
         },
       ),
@@ -68,8 +69,12 @@ class _AttemptRow extends ConsumerStatefulWidget {
   final bool playing;
   final String topicId;
   final ReviewResult? previous; // A2：更早一条可解析评审，涨跌行用
-  const _AttemptRow(
-      {required this.attempt, required this.playing, required this.topicId, this.previous});
+  const _AttemptRow({
+    required this.attempt,
+    required this.playing,
+    required this.topicId,
+    this.previous,
+  });
 
   @override
   ConsumerState<_AttemptRow> createState() => _AttemptRowState();
@@ -92,33 +97,41 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
     setState(() => _busyStage = '处理中…');
     try {
       final key = await siliconflowKey();
-      final topics =
-          ref.read(allTopicsProvider).valueOrNull ?? const <Topic>[];
+      final topics = ref.read(allTopicsProvider).valueOrNull ?? const <Topic>[];
       final topic = topics.where((t) => t.id == widget.topicId).firstOrNull;
-      final outcome = await AttemptPipeline(
-        db: ref.read(dbProvider),
-        apiKey: () => key ?? '',
-        resolveAudioPath: resolveRecordingPath,
-      ).run(widget.attempt,
-          title: topic?.title ?? widget.topicId,
-          category: topic?.category ?? '',
-          weaknesses:
-              ref.read(weaknessProfileProvider).valueOrNull ?? const [],
-          onStage: (stage) {
-            if (mounted) {
-              setState(() => _busyStage =
-                  stage == AttemptStage.transcribing ? '转写中…' : 'AI 评审中…');
-            }
-          });
+      final outcome =
+          await AttemptPipeline(
+            db: ref.read(dbProvider),
+            apiKey: () => key ?? '',
+            resolveAudioPath: resolveRecordingPath,
+          ).run(
+            widget.attempt,
+            title: topic?.title ?? widget.topicId,
+            category: topic?.category ?? '',
+            weaknesses:
+                ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+            onStage: (stage) {
+              if (mounted) {
+                setState(
+                  () => _busyStage = stage == AttemptStage.transcribing
+                      ? '转写中…'
+                      : 'AI 评审中…',
+                );
+              }
+            },
+          );
       if (!mounted) return;
       if (outcome.missingKey) {
         showErr(context, Exception('未配置 API key，请先到设置页填写'));
       } else if (!outcome.ok) {
         showErr(
-            context,
-            Exception(outcome.failedAt == AttemptStage.transcribing
+          context,
+          Exception(
+            outcome.failedAt == AttemptStage.transcribing
                 ? '转写失败，可稍后重试'
-                : '评审失败，可稍后重试'));
+                : '评审失败，可稍后重试',
+          ),
+        );
       }
       ref.invalidate(attemptsProvider(widget.topicId));
       ref.invalidate(allAttemptsProvider);
@@ -136,84 +149,101 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
     final a = widget.attempt;
     final review = _review;
     final speed = ref.watch(playbackSpeedProvider);
-    return Column(key: ValueKey(a.id), children: [
-      ListTile(
-        leading: Icon(
+    return Column(
+      key: ValueKey(a.id),
+      children: [
+        ListTile(
+          leading: Icon(
             widget.playing ? Icons.graphic_eq : Icons.play_circle_outline,
-            color: widget.playing ? AppColors.danger : null),
-        title:
-            Text('${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'),
-        // 播放中：倍速 chip（1.0→1.5→2.0 循环，复盘自查提速）
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (widget.playing)
-            GestureDetector(
-              onTap: () => ref.read(recordingListProvider.notifier).cycleSpeed(),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text('${speed.toStringAsFixed(1)}x',
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary)),
-              ),
-            ),
-          IconButton(
-            icon: Icon(widget.playing ? Icons.stop : Icons.play_arrow),
-            onPressed: () async {
-              try {
-                await ref
-                    .read(recordingListProvider.notifier)
-                    .togglePlay(a.id, a.filePath, applySpeed: true);
-              } catch (e) {
-                if (context.mounted) showErr(context, e);
-              }
-            },
+            color: widget.playing ? AppColors.danger : null,
           ),
-        ]),
-      ),
-      if (a.transcript == null)
-        _actionBtn('补转写并评审', Icons.cloud_upload_outlined)
-      // 评审缺失或解析失败（坏 JSON）都走补评审——死局入口堵死
-      else if (a.review == null || review == null)
-        _actionBtn('补评审', Icons.rate_review_outlined)
-      else
-        ReviewCard(
+          title: Text(
+            '${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒',
+          ),
+          // 播放中：倍速 chip（1.0→1.5→2.0 循环，复盘自查提速）
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.playing)
+                GestureDetector(
+                  onTap: () =>
+                      ref.read(recordingListProvider.notifier).cycleSpeed(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${speed.toStringAsFixed(1)}x',
+                      style: AppTypography.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              IconButton(
+                icon: Icon(widget.playing ? Icons.stop : Icons.play_arrow),
+                onPressed: () async {
+                  try {
+                    await ref
+                        .read(recordingListProvider.notifier)
+                        .togglePlay(a.id, a.filePath, applySpeed: true);
+                  } catch (e) {
+                    if (context.mounted) showErr(context, e);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        if (a.transcript == null)
+          _actionBtn('补转写并评审', Icons.cloud_upload_outlined)
+        // 评审缺失或解析失败（坏 JSON）都走补评审——死局入口堵死
+        else if (a.review == null || review == null)
+          _actionBtn('补评审', Icons.rate_review_outlined)
+        else
+          ReviewCard(
             review: review,
             transcript: a.transcript,
             previous: widget.previous,
-            durationSec: a.durationSec),
-      if (_busyStage != null)
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(children: [
-            const SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(strokeWidth: 2)),
-            const SizedBox(width: 8),
-            Text(_busyStage!, style: AppTypography.body),
-          ]),
-        ),
-      const SizedBox(height: 8),
-    ]);
+            durationSec: a.durationSec,
+          ),
+        if (_busyStage != null)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+                Text(_busyStage!, style: AppTypography.body),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+      ],
+    );
   }
 
   Widget _actionBtn(String label, IconData icon) => Padding(
-        padding: const EdgeInsets.only(left: 16),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: Icon(icon, size: 16),
-            label: Text(label),
-            onPressed: _busyStage == null ? _pipelineRun : null,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(left: 16),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        icon: Icon(icon, size: 16),
+        label: Text(label),
+        onPressed: _busyStage == null ? _pipelineRun : null,
+      ),
+    ),
+  );
 }
 
 /// 空态统一件：图标 + 衬线一句话 + 提示（此前裸 Text）。
@@ -225,11 +255,14 @@ class _EmptyHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 40, color: Theme.of(context).hintColor),
-        const SizedBox(height: 12),
-        Text(text, style: AppTypography.serifTitle),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 40, color: Theme.of(context).hintColor),
+          const SizedBox(height: 12),
+          Text(text, style: AppTypography.serifTitle),
+        ],
+      ),
     );
   }
 }

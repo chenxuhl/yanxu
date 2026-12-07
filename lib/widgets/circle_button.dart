@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_typography.dart';
 
 /// 圆形控制钮：录音/结束/暂停等录音控制统一件（radius 36 + 下方 12px 标签）。
 /// 此前 reader_page._circleBtn 与 topic_session_page._circle 各抄一份。
@@ -22,24 +23,29 @@ class CircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      CircleAvatar(
-        radius: 36,
-        backgroundColor: background,
-        child: IconButton(
-          icon: Icon(icon, size: 34),
-          color: foreground,
-          onPressed: onPressed,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CircleAvatar(
+          radius: 36,
+          backgroundColor: background,
+          child: IconButton(
+            icon: Icon(icon, size: 34),
+            color: foreground,
+            onPressed: onPressed,
+          ),
         ),
-      ),
-      const SizedBox(height: 4),
-      Text(label,
-          style: TextStyle(
-              fontSize: 12,
-              color: background == AppColors.danger
-                  ? AppColors.danger
-                  : Theme.of(context).hintColor)),
-    ]);
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: AppTypography.meta.copyWith(
+            color: background == AppColors.danger
+                ? AppColors.danger
+                : Theme.of(context).hintColor,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -53,14 +59,17 @@ Future<bool> confirmDiscardRecording(BuildContext context) async {
       content: const Text('离开页面将丢弃本次录音，确定吗？'),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('继续录音')),
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('继续录音'),
+        ),
         TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(
-                foregroundColor: AppColors.danger,
-                textStyle: const TextStyle(fontWeight: FontWeight.w600)),
-            child: const Text('丢弃并离开')),
+          onPressed: () => Navigator.pop(ctx, true),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.danger,
+            textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          child: const Text('丢弃并离开'),
+        ),
       ],
     ),
   );

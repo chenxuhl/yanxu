@@ -26,9 +26,9 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
   final Set<int> _selected = {};
 
   void _exitSelect() => setState(() {
-        _selectMode = false;
-        _selected.clear();
-      });
+    _selectMode = false;
+    _selected.clear();
+  });
 
   Future<void> _batchDelete(AppDb db, List<SpeechAttempt> rows) async {
     final list = rows.where((a) => _selected.contains(a.id)).toList();
@@ -40,12 +40,14 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
         content: const Text('录音文件将一并删除，不可恢复。确定吗？'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('删除')),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('删除'),
+          ),
         ],
       ),
     );
@@ -55,8 +57,11 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
         .deleteAttempts(db, list);
     if (!mounted) return;
     _exitSelect();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(fail > 0 ? '已删除 $done 条，$fail 条失败' : '已删除 $done 条挑战记录')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(fail > 0 ? '已删除 $done 条，$fail 条失败' : '已删除 $done 条挑战记录'),
+      ),
+    );
   }
 
   Future<void> _batchShare(List<SpeechAttempt> rows) async {
@@ -90,12 +95,15 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
         actions: [
           if (_selectMode)
             IconButton(
-              icon: Icon(_selected.length == (attemptsAsync.valueOrNull?.length ?? 0)
-                  ? Icons.deselect
-                  : Icons.select_all),
+              icon: Icon(
+                _selected.length == (attemptsAsync.valueOrNull?.length ?? 0)
+                    ? Icons.deselect
+                    : Icons.select_all,
+              ),
               tooltip: '全选/取消',
               onPressed: () => setState(() {
-                final rows = attemptsAsync.valueOrNull ?? const <SpeechAttempt>[];
+                final rows =
+                    attemptsAsync.valueOrNull ?? const <SpeechAttempt>[];
                 if (_selected.length == rows.length) {
                   _selected.clear();
                 } else {
@@ -111,91 +119,102 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
         data: (rows) {
           if (rows.isEmpty) {
             return const Center(
-                child: _EmptyHint(
-                    icon: Icons.mic_external_on, text: '还没有挑战记录'));
+              child: _EmptyHint(icon: Icons.mic_external_on, text: '还没有挑战记录'),
+            );
           }
           final topics = ref.watch(allTopicsProvider).valueOrNull;
-          final progress =
-              ref.watch(practiceProgressProvider).valueOrNull;
+          final progress = ref.watch(practiceProgressProvider).valueOrNull;
           final stats = challengeStats(rows);
-          return Column(children: [
-            // 多选模式隐藏总览卡，腾出选区可视高度
-            if (!_selectMode) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                child: _ProgressCard(
-                    stats: stats, streak: progress?.streakDays ?? 0),
-              ),
-              const SizedBox(height: 4),
-            ],
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: rows.length,
-                itemBuilder: (_, i) {
-                  final a = rows[i];
-                  final topic =
-                      topics?.where((t) => t.id == a.topicId).firstOrNull;
-                  if (_selectMode) {
-                    return CheckboxListTile(
-                      value: _selected.contains(a.id),
-                      onChanged: (_) => setState(() =>
-                          _selected.contains(a.id)
+          return Column(
+            children: [
+              // 多选模式隐藏总览卡，腾出选区可视高度
+              if (!_selectMode) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  child: _ProgressCard(
+                    stats: stats,
+                    streak: progress?.streakDays ?? 0,
+                  ),
+                ),
+                const SizedBox(height: 4),
+              ],
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: rows.length,
+                  itemBuilder: (_, i) {
+                    final a = rows[i];
+                    final topic = topics
+                        ?.where((t) => t.id == a.topicId)
+                        .firstOrNull;
+                    if (_selectMode) {
+                      return CheckboxListTile(
+                        value: _selected.contains(a.id),
+                        onChanged: (_) => setState(
+                          () => _selected.contains(a.id)
                               ? _selected.remove(a.id)
-                              : _selected.add(a.id)),
-                      secondary: Icon(
+                              : _selected.add(a.id),
+                        ),
+                        secondary: Icon(
                           a.id == playingId
                               ? Icons.graphic_eq
                               : Icons.play_circle_outline,
-                          color: a.id == playingId ? AppColors.danger : null),
-                      title: Text(topic?.title ?? a.topicId,
+                          color: a.id == playingId ? AppColors.danger : null,
+                        ),
+                        title: Text(
+                          topic?.title ?? a.topicId,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w600)),
-                      subtitle: Text('${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'),
-                      controlAffinity: ListTileControlAffinity.leading,
+                          style: AppTypography.listTitle,
+                        ),
+                        subtitle: Text(
+                          '${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒',
+                        ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                      );
+                    }
+                    return _AttemptTile(
+                      attempt: a,
+                      playing: a.id == playingId,
+                      topic: topic,
+                      onLongPress: () => setState(() {
+                        _selectMode = true;
+                        _selected.add(a.id);
+                      }),
                     );
-                  }
-                  return _AttemptTile(
-                    attempt: a,
-                    playing: a.id == playingId,
-                    topic: topic,
-                    onLongPress: () => setState(() {
-                      _selectMode = true;
-                      _selected.add(a.id);
-                    }),
-                  );
-                },
-              ),
-            ),
-            // 多选操作栏
-            if (_selectMode)
-              SafeArea(
-                child: BottomAppBar(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      TextButton.icon(
-                        onPressed: _selected.isEmpty
-                            ? null
-                            : () => _batchShare(rows),
-                        icon: const Icon(Icons.ios_share),
-                        label: const Text('导出'),
-                      ),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-                        onPressed: _selected.isEmpty
-                            ? null
-                            : () => _batchDelete(ref.read(dbProvider), rows),
-                        icon: const Icon(Icons.delete_outline),
-                        label: const Text('删除'),
-                      ),
-                    ],
-                  ),
+                  },
                 ),
               ),
-          ]);
+              // 多选操作栏
+              if (_selectMode)
+                SafeArea(
+                  child: BottomAppBar(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        TextButton.icon(
+                          onPressed: _selected.isEmpty
+                              ? null
+                              : () => _batchShare(rows),
+                          icon: const Icon(Icons.ios_share),
+                          label: const Text('导出'),
+                        ),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                          ),
+                          onPressed: _selected.isEmpty
+                              ? null
+                              : () => _batchDelete(ref.read(dbProvider), rows),
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('删除'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
         },
       ),
     );
@@ -215,46 +234,60 @@ class _ProgressCard extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Column(children: [
-          Row(children: [
-            for (final (v, label) in [
-              ('${stats.totalAttempts}', '总挑战'),
-              ('${stats.weekAttempts}', '本周挑战'),
-              // streak 口径＝练习连续非打卡（GLOSSARY 进度卡）
-              ('$streak 天', '连续练习'),
-              (stats.avgScore?.toStringAsFixed(1) ?? '—', '平均分'),
-            ]) ...[
-              Expanded(
-                child: Column(children: [
-                  Text(v, style: AppTypography.serifDisplay),
-                  const SizedBox(height: 2),
-                  Text(label, style: AppTypography.caption.copyWith(color: hint)),
-                ]),
-              ),
-            ]
-          ]),
-          if (delta != null) ...[
-            const SizedBox(height: 10),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(delta >= 0 ? Icons.trending_up : Icons.trending_down,
-                  size: 14,
-                  color: delta >= 0
-                      ? AppColors.good
-                      : Theme.of(context).colorScheme.error),
-              const SizedBox(width: 4),
-              Text(
-                delta >= 0
-                    ? '最近 5 次比之前高 ${delta.abs().toStringAsFixed(1)} 分，在进步'
-                    : '最近 5 次比之前低 ${delta.abs().toStringAsFixed(1)} 分，稳住',
-                style: TextStyle(
-                    fontSize: 12,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                for (final (v, label) in [
+                  ('${stats.totalAttempts}', '总挑战'),
+                  ('${stats.weekAttempts}', '本周挑战'),
+                  // streak 口径＝练习连续非打卡（GLOSSARY 进度卡）
+                  ('$streak 天', '连续练习'),
+                  (stats.avgScore?.toStringAsFixed(1) ?? '—', '平均分'),
+                ]) ...[
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(v, style: AppTypography.serifDisplay),
+                        const SizedBox(height: 2),
+                        Text(
+                          label,
+                          style: AppTypography.caption.copyWith(color: hint),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (delta != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    delta >= 0 ? Icons.trending_up : Icons.trending_down,
+                    size: 14,
                     color: delta >= 0
                         ? AppColors.good
-                        : Theme.of(context).colorScheme.error),
+                        : Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    delta >= 0
+                        ? '最近 5 次比之前高 ${delta.abs().toStringAsFixed(1)} 分，在进步'
+                        : '最近 5 次比之前低 ${delta.abs().toStringAsFixed(1)} 分，稳住',
+                    style: AppTypography.meta.copyWith(
+                      color: delta >= 0
+                          ? AppColors.good
+                          : Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
               ),
-            ]),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }
@@ -282,8 +315,9 @@ class _AttemptTile extends ConsumerWidget {
       child: ListTile(
         leading: IconButton(
           icon: Icon(
-              playing ? Icons.graphic_eq : Icons.play_circle_outline,
-              color: playing ? AppColors.danger : null),
+            playing ? Icons.graphic_eq : Icons.play_circle_outline,
+            color: playing ? AppColors.danger : null,
+          ),
           onPressed: () async {
             try {
               await ref
@@ -298,39 +332,44 @@ class _AttemptTile extends ConsumerWidget {
           topic?.title ?? a.topicId,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          style: AppTypography.listTitle,
         ),
         subtitle: Text(
           '${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'
           '${a.transcript == null ? ' · 待转写' : ''}',
-          style: TextStyle(
-              fontSize: 12, color: Theme.of(context).hintColor),
+          style: AppTypography.meta.copyWith(
+            color: Theme.of(context).hintColor,
+          ),
         ),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (score != null)
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.scoreOf(context, score).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (score != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.scoreOf(
+                    context,
+                    score,
+                  ).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  score.toStringAsFixed(1),
+                  style: AppTypography.meta.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.scoreOf(context, score),
+                  ),
+                ),
               ),
-              child: Text(
-                score.toStringAsFixed(1),
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.scoreOf(context, score)),
-              ),
-            ),
-          const Icon(Icons.chevron_right, size: 18),
-        ]),
+            const Icon(Icons.chevron_right, size: 18),
+          ],
+        ),
         onTap: () => context.push('/topic-history/${a.topicId}'),
         onLongPress: onLongPress,
       ),
     );
   }
-
 }
 
 /// 空态统一件（与话题历史页同款）。
@@ -342,11 +381,14 @@ class _EmptyHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 40, color: Theme.of(context).hintColor),
-        const SizedBox(height: 12),
-        Text(text, style: AppTypography.serifTitle),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 40, color: Theme.of(context).hintColor),
+          const SizedBox(height: 12),
+          Text(text, style: AppTypography.serifTitle),
+        ],
+      ),
     );
   }
 }
