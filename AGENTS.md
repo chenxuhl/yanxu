@@ -37,3 +37,13 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - 录音会话时长唯一公式在 RecordingSession（lib/data/recording_session.dart）；会话页（即兴挑战）暂有手写副本——改时长逻辑两处都要动，迁移债记录于 2026-11-17 grilling 共识
 - LLM 评审 schema：非整数分一律拒收（`parseReview` FormatException→重试），评审 JSON 用 jsonEncode 存库
 - key 从不硬编码：SharedPreferences `siliconflow_api_key`，设置页自填
+
+## Agent skills
+
+### Issue tracker
+
+Issues 在 GitHub Issues（chenxuhl/yanxu，gh CLI）。见 `docs/agents/issue-tracker.md`。
+
+### Domain docs
+
+单上下文：根 `GLOSSARY.md` + `docs/adr/`。见 `docs/agents/domain.md`。
