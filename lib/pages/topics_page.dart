@@ -101,7 +101,8 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                   decoration: InputDecoration(
                     isDense: true,
                     hintText: '搜话题…（重练某道题不用翻列表）',
-                    prefixIcon: AppIcon(AppIcons.search, size: 20),
+                    prefixIcon: AppIcon(AppIcons.search, size: 18),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 18, minHeight: 18),
                     contentPadding: EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),

@@ -15,6 +15,8 @@ class AppIcon extends StatelessWidget {
     final theme = IconTheme.of(context);
     final s = size ?? theme.size ?? 24.0;
     final c = color ?? theme.color ?? const Color(0xFF2E3328);
+    // 注意：不要在此包 Center/UnconstrainedBox——InputDecorator.prefixIcon 等
+    // min 约束位会连带布局异常；尺寸钳制交给调用方的 prefixIconConstraints。
     return SizedBox.square(
       dimension: s,
       child: CustomPaint(painter: _IconPainter(def, c)),
@@ -37,10 +39,11 @@ class _IconPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final scale = size.width / 24;
+    // 笔画固定 24 网格单位：canvas.scale 统一缩放，任意尺寸同光学重量（勿乘 scale，双重缩放会随尺寸变粗细）
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2 * scale
+      ..strokeWidth = 2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final fill = Paint()
@@ -153,8 +156,8 @@ class AppIcons {
 
   /// 播放圈
   static final IconDef playCircle = IconDef([
-    _circle(12, 12, 8.5),
-    _poly([10.2, 8.8, 15.4, 12, 10.2, 15.2], close: true),
+    _circle(12, 12, 7.8),
+    _poly([10.4, 9.2, 15, 12, 10.4, 14.8], close: true),
   ]);
 
   /// 播放三角
@@ -173,11 +176,11 @@ class AppIcons {
 
   /// 声波（播放中指示）
   static final IconDef waveform = IconDef([
-    _line(4, 10, 4, 14),
-    _line(8, 6.5, 8, 17.5),
-    _line(12, 3.5, 12, 20.5),
-    _line(16, 6.5, 16, 17.5),
-    _line(20, 10, 20, 14),
+    _line(4.5, 10.5, 4.5, 13.5),
+    _line(8.25, 7.5, 8.25, 16.5),
+    _line(12, 4.5, 12, 19.5),
+    _line(15.75, 7.5, 15.75, 16.5),
+    _line(19.5, 10.5, 19.5, 13.5),
   ]);
 
   /// 右箭头
@@ -205,8 +208,8 @@ class AppIcons {
 
   /// 搜索
   static final IconDef search = IconDef([
-    _circle(11, 11, 6),
-    _line(15.5, 15.5, 20, 20),
+    _circle(10.8, 10.8, 5.2),
+    _line(14.9, 14.9, 19.2, 19.2),
   ]);
 
   /// 上行趋势
@@ -235,8 +238,8 @@ class AppIcons {
 
   /// 勾选圈
   static final IconDef checkCircle = IconDef([
-    _circle(12, 12, 8.5),
-    _poly([8.5, 12.2, 11, 14.7, 15.5, 9.8]),
+    _circle(12, 12, 7.8),
+    _poly([8.7, 12.1, 10.9, 14.3, 15.2, 9.8]),
   ]);
 
   /// 历史（弧 + 逆时针箭头 + 指针）
@@ -293,7 +296,7 @@ class AppIcons {
 
   /// 读速表
   static final IconDef gauge = IconDef(
-    [_arc(12, 15.5, 8, -180, 180), _line(12, 13.5, 16, 8.5)],
+    [_arc(12, 15.5, 7.5, -180, 180), _line(12, 13.5, 15.5, 8.8)],
     [_circle(12, 13.5, 1.6)],
   );
 
@@ -447,9 +450,9 @@ class AppIcons {
 
   /// 错误圈
   static final IconDef errorOutline = IconDef([
-    _circle(12, 12, 8.5),
-    _line(12, 7.5, 12, 13),
-    _line(12, 16.2, 12, 16.3),
+    _circle(12, 12, 7.8),
+    _line(12, 7.8, 12, 12.8),
+    _line(12, 15.8, 12, 15.9),
   ]);
 
   /// 逆时针回放
