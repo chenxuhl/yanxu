@@ -31,7 +31,8 @@ def main():
     if "--publish" in sys.argv:
         notes = input("Release notes (一行): ") or f"yanxu v{name}"
         run(f'gh release create v{name} "{dst}" --title "言序 v{name}" --notes "{notes}"')
-        run("git add -A && git commit -m "
+        # 发版标记：干净树也留 chore 提交（--allow-empty），否则 publish 最后一步必炸
+        run("git add -A && git commit --allow-empty -m "
             f'"chore: 发布 v{name}" && git push')
 
 
