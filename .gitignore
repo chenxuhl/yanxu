@@ -1,6 +1,5 @@
-# 音频与生成物可由 tools/build_materials.py 重建，不进 git
+# 录音产物不进 git；materials.json 已入库（CI 需要它，2026-12-07）
 assets/audio/
-assets/materials.json
 
 # Flutter
 .dart_tool/
