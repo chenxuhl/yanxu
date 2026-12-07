@@ -248,7 +248,7 @@ String _deltaLabel(double delta) => delta > 0
     : (delta < 0 ? delta.toStringAsFixed(1) : '持平');
 
 Color _deltaColor(BuildContext context, double delta) {
-  if (delta > 0) return AppColors.good;
-  if (delta < 0) return AppColors.danger;
+  if (delta > 0) return AppColors.goodText;
+  if (delta < 0) return AppColors.dangerText;
   return AppColors.hint;
 }

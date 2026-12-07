@@ -201,7 +201,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             '到期重练',
                             style: AppTypography.caption.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: AppColors.warn,
+                              color: AppColors.warnText,
                             ),
                           ),
                         ),

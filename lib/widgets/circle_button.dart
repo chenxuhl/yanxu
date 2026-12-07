@@ -40,7 +40,7 @@ class CircleButton extends StatelessWidget {
           label,
           style: AppTypography.meta.copyWith(
             color: background == AppColors.danger
-                ? AppColors.danger
+                ? AppColors.dangerText
                 : Theme.of(context).hintColor,
           ),
         ),

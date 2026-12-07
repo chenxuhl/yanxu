@@ -419,7 +419,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                             : '准备就绪',
                         style: AppTypography.body.copyWith(
                           color: recording && !paused
-                              ? AppColors.danger
+                              ? AppColors.dangerText
                               : Theme.of(context).hintColor,
                         ),
                       ),
