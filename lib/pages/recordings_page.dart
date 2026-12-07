@@ -8,6 +8,7 @@ import '../data/paths.dart';
 import '../data/providers.dart';
 import '../widgets/app_colors.dart';
 import '../data/recording_list.dart';
+import '../widgets/app_typography.dart';
 import 'history_page.dart' show recordingRow;
 
 /// 全部录音（跨素材总列表）。支持多选批量操作：
@@ -24,9 +25,9 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
   final Set<int> _selected = {};
 
   void _exitSelect() => setState(() {
-        _selectMode = false;
-        _selected.clear();
-      });
+    _selectMode = false;
+    _selected.clear();
+  });
 
   Future<void> _batchDelete(AppDb db, List<Recording> rows) async {
     final list = rows.where((r) => _selected.contains(r.id)).toList();
@@ -39,32 +40,37 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
         content: const Text('录音文件将一并删除，不可恢复。确定吗？'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('删除')),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('删除'),
+          ),
         ],
       ),
     );
     if (ok != true || !mounted) return;
-    final (done, fail) =
-        await ref.read(recordingListProvider.notifier).deleteAll(db, list);
+    final (done, fail) = await ref
+        .read(recordingListProvider.notifier)
+        .deleteAll(db, list);
     if (!mounted) return;
     _exitSelect();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(fail > 0
-            ? '已删除 $done 条，$fail 条失败'
-            : '已删除 $done 条录音')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(fail > 0 ? '已删除 $done 条，$fail 条失败' : '已删除 $done 条录音'),
+      ),
+    );
   }
 
   Future<void> _batchShare(List<Recording> rows) async {
     final list = rows.where((r) => _selected.contains(r.id)).toList();
     if (list.isEmpty) return;
     try {
-      final (done, fail) =
-          await ref.read(recordingListProvider.notifier).shareAll(list);
+      final (done, fail) = await ref
+          .read(recordingListProvider.notifier)
+          .shareAll(list);
       if (!mounted) return;
       _exitSelect();
       if (fail > 0) {
@@ -89,22 +95,15 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_selectMode
-            ? '已选 ${_selected.length} 项'
-            : '全部录音'),
+        title: Text(_selectMode ? '已选 ${_selected.length} 项' : '全部录音'),
         leading: _selectMode
-            ? IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: _exitSelect,
-              )
+            ? IconButton(icon: const Icon(Icons.close), onPressed: _exitSelect)
             : null,
         actions: [
           if (_selectMode) ...[
             // 全选/取消全选
             IconButton(
-              icon: Icon(allSelected
-                  ? Icons.deselect
-                  : Icons.select_all),
+              icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
               tooltip: allSelected ? '取消全选' : '全选',
               onPressed: () => setState(() {
                 if (allSelected) {
@@ -127,18 +126,24 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                 final title = titles == null
                     ? r.materialId
                     : materialById(titles, r.materialId).title;
-                final row = recordingRow(context, ref, db, r, playing,
-                    key: ValueKey(r.id), title: title);
+                final row = recordingRow(
+                  context,
+                  ref,
+                  db,
+                  r,
+                  playing,
+                  key: ValueKey(r.id),
+                  title: title,
+                );
 
                 if (!_selectMode) {
                   // 普通模式：点行跳该素材历史页定位单条；长按进入多选
                   return GestureDetector(
                     onTap: () => context.push('/history/${r.materialId}'),
-                    onLongPress: () =>
-                        setState(() {
-                          _selectMode = true;
-                          _selected.add(r.id);
-                        }),
+                    onLongPress: () => setState(() {
+                      _selectMode = true;
+                      _selected.add(r.id);
+                    }),
                     child: row,
                   );
                 }
@@ -153,14 +158,14 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                           : _selected.add(r.id);
                     }),
                     secondary: Icon(
-                        playing ? Icons.graphic_eq : Icons.play_circle_outline,
-                        color: playing ? AppColors.danger : null),
-                    title: Text(title,
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w500)),
+                      playing ? Icons.graphic_eq : Icons.play_circle_outline,
+                      color: playing ? AppColors.danger : null,
+                    ),
+                    title: Text(title, style: AppTypography.listTitle),
                     subtitle: Text(
-                        '${fmtDateTime(r.createdAt)} · ${r.durationSec} 秒',
-                        style: const TextStyle(fontSize: 12)),
+                      '${fmtDateTime(r.createdAt)} · ${r.durationSec} 秒',
+                      style: AppTypography.meta,
+                    ),
                     controlAffinity: ListTileControlAffinity.leading,
                   ),
                 );
@@ -182,7 +187,8 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                     ),
                     TextButton.icon(
                       style: TextButton.styleFrom(
-                          foregroundColor: AppColors.danger),
+                        foregroundColor: AppColors.danger,
+                      ),
                       onPressed: _selected.isEmpty
                           ? null
                           : () => _batchDelete(db, rows),

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/app_typography.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db.dart';
@@ -25,8 +28,13 @@ class HistoryPage extends ConsumerWidget {
           : ListView.builder(
               itemCount: rows.length,
               itemBuilder: (_, i) => recordingRow(
-                  context, ref, db, rows[i], rows[i].id == playingId,
-                  title: fmtDateTime(rows[i].createdAt)),
+                context,
+                ref,
+                db,
+                rows[i],
+                rows[i].id == playingId,
+                title: fmtDateTime(rows[i].createdAt),
+              ),
             ),
     );
   }
@@ -35,17 +43,25 @@ class HistoryPage extends ConsumerWidget {
 /// 两个列表页共用的行 UI 与操作（播放/分享/删除走控制器，错误统一提示）。
 /// [title] 默认为录音时间；全部录音页传素材名。
 /// [onTap] 点行回调（全部录音页传「跳该素材历史页」定位单条，IDEAS ①轮搭车）。
-Widget recordingRow(BuildContext context, WidgetRef ref, AppDb db, Recording r,
-    bool playing,
-    {String? title, Key? key, VoidCallback? onTap}) {
+Widget recordingRow(
+  BuildContext context,
+  WidgetRef ref,
+  AppDb db,
+  Recording r,
+  bool playing, {
+  String? title,
+  Key? key,
+  VoidCallback? onTap,
+}) {
   final controller = ref.read(recordingListProvider.notifier);
   Future<void> guarded(Future<void> Function() action) async {
     try {
       await action();
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('$e'.replaceFirst('Exception: ', ''))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))),
+        );
       }
     }
   }
@@ -54,31 +70,39 @@ Widget recordingRow(BuildContext context, WidgetRef ref, AppDb db, Recording r,
   return Card(
     margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
     child: ListTile(
-    key: key,
-    onTap: onTap,
-    leading: Icon(playing ? Icons.graphic_eq : Icons.play_circle_outline,
-        color: playing ? AppColors.danger : null),
-    title: Text(title ?? fmtDateTime(r.createdAt),
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-    subtitle: Text(
+      key: key,
+      onTap: onTap,
+      leading: Icon(
+        playing ? Icons.graphic_eq : Icons.play_circle_outline,
+        color: playing ? AppColors.danger : null,
+      ),
+      title: Text(
+        title ?? fmtDateTime(r.createdAt),
+        style: AppTypography.listTitle,
+      ),
+      subtitle: Text(
         '${fmtDateTime(r.createdAt)} · ${r.durationSec} 秒${playing ? ' · 播放中' : ''}',
-        style: const TextStyle(fontSize: 12)),
-    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-      IconButton(
-        icon: Icon(playing ? Icons.stop : Icons.play_arrow),
-        onPressed: () =>
-            guarded(() => controller.togglePlay(r.id, r.filePath)),
+        style: AppTypography.meta,
       ),
-      IconButton(
-        icon: const Icon(Icons.ios_share),
-        tooltip: '导出/分享',
-        onPressed: () => guarded(() => controller.share(r.filePath)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(playing ? Icons.stop : Icons.play_arrow),
+            onPressed: () =>
+                guarded(() => controller.togglePlay(r.id, r.filePath)),
+          ),
+          IconButton(
+            icon: const Icon(Icons.ios_share),
+            tooltip: '导出/分享',
+            onPressed: () => guarded(() => controller.share(r.filePath)),
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => guarded(() => controller.delete(db, r)),
+          ),
+        ],
       ),
-      IconButton(
-        icon: const Icon(Icons.delete_outline),
-        onPressed: () => guarded(() => controller.delete(db, r)),
-      ),
-    ]),
-  ),
+    ),
   );
 }

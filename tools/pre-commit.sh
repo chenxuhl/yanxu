@@ -1,7 +1,10 @@
 #!/bin/sh
-# 言序 pre-commit：编码完整性 + analyze/test PASS 门
-# 安装：sh tools/install-hooks.sh（或直接把本文件复制为 .git/hooks/pre-commit）
+# 言序 pre-commit：编码完整性 + 排版刻度门 + analyze PASS 门
+# 安装：python tools/install-hooks.py（或直接把本文件复制为 .git/hooks/pre-commit）
 python tools/check_utf8.py || exit 1
+
+# 排版纪律：页面/组件禁止裸 fontSize 与裸 w700（刻度唯一来源 AppTypography）
+python tools/check_typography.py || exit 1
 
 # guardrail：analyze 零 error 才放行（tests 在 CI/发版跑，pre-commit 保持快）
 if command -v flutter >/dev/null 2>&1; then

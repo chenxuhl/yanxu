@@ -87,6 +87,33 @@ void main() {
     expect(find.text('1 次'), findsOneWidget);
     expect(find.text('2 分钟'), findsOneWidget); // 125/60 → 四舍五入 2
   });
+
+  testWidgets('排版轮回归：素材卡题两行放下、元信息行含作者', (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      fakeMaterials(),
+      fakeTopics(),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 排版轮：卡题 maxLines 1→2（话题题中位 15 字，单行必截断）；
+    // 分类·作者合并一行，旧的单行「张三」元信息不再存在
+    final title = tester
+        .widgetList<Text>(find.text('测试篇'))
+        .first; // 今日推荐与瀑布流各一张卡，取第一张
+    expect(title.maxLines, 2);
+    expect(find.text('童话故事 · 张三'), findsOneWidget);
+  });
 }
 
 /// 素材/题库直接 override——asset mock 跨用例不稳（未应答的 channel

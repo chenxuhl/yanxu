@@ -34,32 +34,43 @@ class YanxuApp extends StatelessWidget {
     final theme = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
-      textTheme: textTheme.apply(
-        bodyColor: AppColors.ink,
-        displayColor: AppColors.ink,
-      ).copyWith(
-        // 标题级全衬线化——「言之有序」的书卷气从 typography 开始
-        displayLarge: textTheme.displayLarge?.copyWith(fontFamily: serifFamily),
-        displayMedium: textTheme.displayMedium?.copyWith(fontFamily: serifFamily),
-        displaySmall: textTheme.displaySmall?.copyWith(fontFamily: serifFamily),
-        headlineLarge:
-            textTheme.headlineLarge?.copyWith(fontFamily: serifFamily),
-        headlineMedium:
-            textTheme.headlineMedium?.copyWith(fontFamily: serifFamily),
-        headlineSmall:
-            textTheme.headlineSmall?.copyWith(fontFamily: serifFamily),
-        titleLarge: textTheme.titleLarge?.copyWith(fontFamily: serifFamily),
-        titleMedium: textTheme.titleMedium?.copyWith(fontFamily: serifFamily),
-      ),
+      textTheme: textTheme
+          .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink)
+          .copyWith(
+            // 标题级全衬线化——「言之有序」的书卷气从 typography 开始
+            displayLarge: textTheme.displayLarge?.copyWith(
+              fontFamily: serifFamily,
+            ),
+            displayMedium: textTheme.displayMedium?.copyWith(
+              fontFamily: serifFamily,
+            ),
+            displaySmall: textTheme.displaySmall?.copyWith(
+              fontFamily: serifFamily,
+            ),
+            headlineLarge: textTheme.headlineLarge?.copyWith(
+              fontFamily: serifFamily,
+            ),
+            headlineMedium: textTheme.headlineMedium?.copyWith(
+              fontFamily: serifFamily,
+            ),
+            headlineSmall: textTheme.headlineSmall?.copyWith(
+              fontFamily: serifFamily,
+            ),
+            titleLarge: textTheme.titleLarge?.copyWith(fontFamily: serifFamily),
+            titleMedium: textTheme.titleMedium?.copyWith(
+              fontFamily: serifFamily,
+            ),
+          ),
       scaffoldBackgroundColor: AppColors.desk, // 桌面底衬
       appBarTheme: const AppBarTheme(
         centerTitle: false,
         toolbarHeight: 48, // 密度优先：顶栏从默认 56 压到 48
         titleTextStyle: TextStyle(
-            fontFamily: serifFamily,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.inkDeep),
+          fontFamily: serifFamily,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          color: AppColors.inkDeep,
+        ),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -80,33 +91,31 @@ class YanxuApp extends StatelessWidget {
         filled: true,
         fillColor: Colors.white,
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.cardBorder, width: 1)),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.cardBorder, width: 1),
+        ),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.2)),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.2),
+        ),
       ),
       // 卡内 ListTile：呼吸感全局节奏——水平 16、垂直 6（此前 12/2 太挤）
       listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: paper,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
-      chipTheme: const ChipThemeData(
-        side: BorderSide.none,
-      ),
+      chipTheme: const ChipThemeData(side: BorderSide.none),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: seed,
           foregroundColor: Colors.white,
           shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(14))),
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
         ),
       ),
@@ -130,7 +139,7 @@ class YanxuApp extends StatelessWidget {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             color: selected ? seed : AppColors.navIdle,
           );
         }),
@@ -141,17 +150,15 @@ class YanxuApp extends StatelessWidget {
         contentTextStyle: TextStyle(color: Colors.white, fontSize: 14),
       ),
       dividerTheme: const DividerThemeData(color: AppColors.cardBorder),
-      pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      }),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
     );
 
-    return MaterialApp.router(
-      title: '言序',
-      theme: theme,
-      routerConfig: router,
-    );
+    return MaterialApp.router(title: '言序', theme: theme, routerConfig: router);
   }
 }
 
@@ -167,11 +174,7 @@ class ShellTabs extends StatefulWidget {
 class _ShellTabsState extends State<ShellTabs> {
   int _index = 0;
 
-  static const _tabs = <Widget>[
-    HomePage(),
-    TopicsPage(),
-    ProfilePage(),
-  ];
+  static const _tabs = <Widget>[HomePage(), TopicsPage(), ProfilePage()];
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +208,6 @@ class _ShellTabsState extends State<ShellTabs> {
           ),
         ),
       ),
-
     );
   }
 }
