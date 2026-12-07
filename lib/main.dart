@@ -180,7 +180,8 @@ class _ShellTabsState extends State<ShellTabs> {
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
+          // 底导航与卡同一半径 16（audit P2 #7：22 介于卡 16/对话框 20 之间多一档）
+          borderRadius: BorderRadius.circular(16),
           child: NavigationBar(
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() => _index = i),

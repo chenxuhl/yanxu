@@ -52,7 +52,7 @@ void main() {
     expect(find.textContaining('改写：用数据说话'), findsOneWidget);
   });
 
-  testWidgets('previous null：无「vs 上次」；有 previous：出现且显示 +1', (tester) async {
+  testWidgets('previous null：无「vs 上次」；有 previous：均分对比一行', (tester) async {
     await pump(tester, ReviewCard(review: review()));
     expect(find.text('vs 上次'), findsNothing);
 
@@ -65,7 +65,30 @@ void main() {
                 comments: {},
                 suggestions: [])));
     expect(find.text('vs 上次'), findsOneWidget);
-    expect(find.text('+1'), findsOneWidget); // 内容深度 6−5
-    expect(find.text('持平'), findsOneWidget); // 说服力 7−7
+    // 降噪定案：均分对比一行（6.0 → 6.5，+0.5），不逐维列差
+    expect(find.text('四维均分'), findsOneWidget);
+    expect(find.text('6.0 → 6.5'), findsOneWidget);
+    expect(find.text('+0.5'), findsOneWidget);
+  });
+
+  testWidgets('done 态卡全要素：均分行+语速行+建议+转写标注同屏', (tester) async {
+    await pump(
+        tester,
+        ReviewCard(
+            review: review(highlights: [
+              const ReviewHighlight(
+                  quote: '今天很棒', type: 'good', note: '例证具体'),
+            ]),
+            previous: const ReviewResult(
+                scores: {'内容深度': 5, '说服力': 7},
+                comments: {},
+                suggestions: []),
+            transcript: '今天' * 100, // 200 字
+            durationSec: 60));
+    expect(find.text('vs 上次'), findsOneWidget);
+    expect(find.textContaining('语速 200 字/分'), findsOneWidget);
+    expect(find.text('改进建议'), findsOneWidget);
+    expect(find.text('你的阐述（转写）'), findsOneWidget);
+    expect(find.textContaining('例证具体'), findsOneWidget);
   });
 }

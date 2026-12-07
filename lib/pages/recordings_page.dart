@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../data/db.dart';
 import '../data/materials.dart';
@@ -130,8 +131,9 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                     key: ValueKey(r.id), title: title);
 
                 if (!_selectMode) {
-                  // 普通模式：长按进入多选
+                  // 普通模式：点行跳该素材历史页定位单条；长按进入多选
                   return GestureDetector(
+                    onTap: () => context.push('/history/${r.materialId}'),
                     onLongPress: () =>
                         setState(() {
                           _selectMode = true;

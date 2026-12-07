@@ -115,15 +115,16 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                     icon: Icons.mic_external_on, text: '还没有挑战记录'));
           }
           final topics = ref.watch(allTopicsProvider).valueOrNull;
-          final streak =
-              ref.watch(homeStatsProvider).valueOrNull?.streak ?? 0;
+          final progress =
+              ref.watch(practiceProgressProvider).valueOrNull;
           final stats = challengeStats(rows);
           return Column(children: [
             // 多选模式隐藏总览卡，腾出选区可视高度
             if (!_selectMode) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                child: _ProgressCard(stats: stats, streak: streak),
+                child: _ProgressCard(
+                    stats: stats, streak: progress?.streakDays ?? 0),
               ),
               const SizedBox(height: 4),
             ],
@@ -219,7 +220,8 @@ class _ProgressCard extends StatelessWidget {
             for (final (v, label) in [
               ('${stats.totalAttempts}', '总挑战'),
               ('${stats.weekAttempts}', '本周挑战'),
-              ('$streak 天', '连续打卡'),
+              // streak 口径＝练习连续非打卡（GLOSSARY 进度卡）
+              ('$streak 天', '连续练习'),
               (stats.avgScore?.toStringAsFixed(1) ?? '—', '平均分'),
             ]) ...[
               Expanded(

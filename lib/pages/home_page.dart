@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../data/db.dart';
 import '../data/materials.dart';
+
 import '../data/providers.dart';
 import '../services/prescription.dart';
 import '../widgets/app_colors.dart';
@@ -56,6 +57,10 @@ class _HomePageState extends ConsumerState<HomePage> {
               // 吐字角最弱时它就是跟读素材卡，跟读日常入口走瀑布流素材
               _prescriptionCard(context, rx, all),
               const SizedBox(height: 16),
+              // 进度卡（GLOSSARY）：处方下方回顾「练得怎样」——
+              // 连续天数/本周次数/累计开口；从未练过不亮卡（零态不灭火）
+              _progressCard(context),
+              const SizedBox(height: 16),
               // 分类筛选
               SizedBox(
                 height: 40,
@@ -72,6 +77,34 @@ class _HomePageState extends ConsumerState<HomePage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// 进度卡：与挑战录音库总览卡同款三列视觉（serifDisplay 数字 + caption 标签）。
+  Widget _progressCard(BuildContext context) {
+    final pp = ref.watch(practiceProgressProvider).valueOrNull;
+    if (pp == null || pp.totalSec == 0) return const SizedBox.shrink();
+    final hint = Theme.of(context).hintColor;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(children: [
+          for (final (v, label) in [
+            ('${pp.streakDays} 天', '连续练习'),
+            ('${pp.weekCount} 次', '本周'),
+            ('${pp.minutes} 分钟', '累计开口'),
+          ]) ...[
+            Expanded(
+              child: Column(children: [
+                Text(v, style: AppTypography.serifDisplay),
+                const SizedBox(height: 2),
+                Text(label,
+                    style: AppTypography.caption.copyWith(color: hint)),
+              ]),
+            ),
+          ]
+        ]),
       ),
     );
   }

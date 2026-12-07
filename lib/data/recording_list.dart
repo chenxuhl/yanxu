@@ -123,7 +123,7 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
       } catch (_) {} // 文件删不掉不阻塞删库记录
     }
     await db.deleteRecording(r.id);
-    ref.invalidate(homeStatsProvider);
+    ref.invalidate(practiceProgressProvider);
     ref.invalidate(recordingCountsProvider);
     // 列表刷新：两个列表页 watch 这两个 provider，删除后自动重建
     ref.invalidate(allRecordingsProvider);
@@ -160,7 +160,7 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
       }
     }
     if (ok > 0) {
-      ref.invalidate(homeStatsProvider);
+      ref.invalidate(practiceProgressProvider);
       ref.invalidate(recordingCountsProvider);
       ref.invalidate(allRecordingsProvider);
       // family 逐素材失效
@@ -215,7 +215,7 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
       }
     }
     if (ok > 0) {
-      ref.invalidate(homeStatsProvider);
+      ref.invalidate(practiceProgressProvider);
       ref.invalidate(allAttemptsProvider);
       ref.invalidate(attemptCountsProvider);
       for (final id in list.map((a) => a.topicId).toSet()) {

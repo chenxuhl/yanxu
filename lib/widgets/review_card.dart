@@ -59,21 +59,9 @@ class ReviewCard extends StatelessWidget {
                   : []),
               const SizedBox(height: 8),
             ],
-          // A2：vs 上次涨跌行（previous null 即首次练，整段不渲染）
-          if (previous != null) ...[
-            const Divider(height: 4),
-            const SizedBox(height: 8),
-            const Text('vs 上次',
-                style: AppTypography.body),
-            const SizedBox(height: 4),
-            for (final dim in dimNames)
-              _DeltaRow(
-                dim: dim,
-                now: review.scores[dim] ?? 0,
-                was: previous!.scores[dim] ?? 0,
-              ),
-            const SizedBox(height: 8),
-          ],
+          // vs 上次涨跌（降噪定案：均分对比一行，不逐维列差——
+          // 四行 ±1 闪烁是噪声，单维波动交给分数行自己说话）
+          ..._vsPrevious(context),
           if (review.suggestions.isNotEmpty) ...[
             const Divider(height: 4),
             const SizedBox(height: 8),
@@ -162,42 +150,46 @@ class ReviewCard extends StatelessWidget {
     );
   }
 
+
+  /// vs 上次均分对比行；任一侧无分数不渲染。
+  List<Widget> _vsPrevious(BuildContext context) {
+    final was = previous == null ? null : _avg(previous!);
+    final now = _avg(review);
+    if (was == null || now == null) return const [];
+    final delta = now - was;
+    return [
+      const Divider(height: 4),
+      const SizedBox(height: 8),
+      const Text('vs 上次', style: AppTypography.body),
+      const SizedBox(height: 4),
+      Row(children: [
+        const Expanded(child: Text('四维均分', style: AppTypography.body)),
+        Text('${was.toStringAsFixed(1)} → ${now.toStringAsFixed(1)}',
+            style: AppTypography.caption
+                .copyWith(color: Theme.of(context).hintColor)),
+        const SizedBox(width: 8),
+        Text(_deltaLabel(delta),
+            style: AppTypography.body.copyWith(
+                fontWeight: FontWeight.w600,
+                color: _deltaColor(context, delta))),
+      ]),
+      const SizedBox(height: 8),
+    ];
+  }
 }
 
-/// 单维涨跌行：仅显示差值（新维度无上次时显示「新增维度」）。
-class _DeltaRow extends StatelessWidget {
-  final String dim;
-  final int now;
-  final int was;
-  const _DeltaRow({required this.dim, required this.now, required this.was});
+/// 四维均分：各角分数均值；无分数返回 null（整段不渲染）。
+double? _avg(ReviewResult r) {
+  if (r.scores.isEmpty) return null;
+  return r.scores.values.reduce((a, b) => a + b) / r.scores.length;
+}
 
-  @override
-  Widget build(BuildContext context) {
-    final delta = now - was;
-    final textStyle = AppTypography.body.copyWith(
-        fontWeight: FontWeight.w600, color: colorOf(context, delta));
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Row(children: [
-        Expanded(child: Text(dim, style: AppTypography.body)),
-        if (was > 0) ...[
-          Text('上次 $was',
-              style: AppTypography.caption.copyWith(color: AppColors.hint)),
-          const SizedBox(width: 8),
-          Text(label(delta), style: textStyle),
-        ] else
-          Text('新增',
-              style: AppTypography.caption.copyWith(color: AppColors.hint)),
-      ]),
-    );
-  }
+String _deltaLabel(double delta) => delta > 0
+    ? '+${delta.toStringAsFixed(1)}'
+    : (delta < 0 ? delta.toStringAsFixed(1) : '持平');
 
-  static String label(int delta) =>
-      delta > 0 ? '+$delta' : (delta < 0 ? '$delta' : '持平');
-
-  static Color colorOf(BuildContext context, int delta) {
-    if (delta > 0) return AppColors.good;
-    if (delta < 0) return AppColors.danger;
-    return AppColors.hint;
-  }
+Color _deltaColor(BuildContext context, double delta) {
+  if (delta > 0) return AppColors.good;
+  if (delta < 0) return AppColors.danger;
+  return AppColors.hint;
 }

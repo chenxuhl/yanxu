@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'db.dart';
 import 'materials.dart';
+import 'practice_progress.dart';
 import 'topics.dart';
 import '../services/ability_profile.dart';
 import '../services/prescription.dart';
@@ -55,16 +56,14 @@ final attemptCountsProvider = FutureProvider<Map<String, int>>((ref) async {
   return ref.watch(dbProvider).attemptCounts();
 });
 
-/// 打卡与录音的快照，首页用。
-class HomeStats {
-  final int streak;
-  final Recording? last;
-  HomeStats(this.streak, this.last);
-}
-
-final homeStatsProvider = FutureProvider<HomeStats>((ref) async {
+/// 进度卡三指标（GLOSSARY 进度卡）：首页/挑战录音库共用。
+/// 每次练习、删除录音或挑战记录后必须 invalidate（同 homeStats 旧惯例）。
+final practiceProgressProvider = FutureProvider<PracticeProgress>((ref) async {
   final db = ref.watch(dbProvider);
-  return HomeStats(await db.streak(), await db.lastRecording());
+  return practiceProgress(
+    recordings: await db.allRecordings(),
+    attempts: await db.allAttempts(),
+  );
 });
 
 /// 素材点击统计（materialId → 统计行），首页排序用。
