@@ -173,4 +173,56 @@ void main() {
     expect(rx.dim, '表达流畅');
     expect(rx.drill432, isTrue);
   });
+
+  // 短板闭环（2026-12-03 定案）：排除刚练的题 + 指定板块参数化调用
+  test('excludeIds：刚练的题不再被推出', () {
+    final p = fakeProfile({'内容深度': 4.0, '结构清晰': 6.0});
+    final r1 = prescribe(profile: p, topics: allDimsTopics, now: DateTime(2026, 12, 3));
+    final r2 = prescribe(
+      profile: p,
+      topics: allDimsTopics,
+      excludeIds: {r1.topic!.id},
+      now: DateTime(2026, 12, 3),
+    );
+    expect(r2.topic!.id, isNot(r1.topic!.id));
+    expect(r2.dim, '内容深度');
+  });
+
+  test('forceDim：指定板块跳过最低角优先规则', () {
+    final p = fakeProfile({'内容深度': 4.0, '结构清晰': 6.0, '感染力': 7.0});
+    final rx = prescribe(
+      profile: p,
+      topics: allDimsTopics,
+      forceDim: '感染力',
+      now: DateTime(2026, 12, 3),
+    );
+    expect(rx.dim, '感染力', reason: '内容深度分更低，但用户指定了感染力');
+    expect(rx.topic!.primaryDim, '感染力');
+    expect(rx.coldStart, isFalse);
+  });
+
+  test('forceDim 吐字清晰：无测量也可指定，出跟读素材', () {
+    final p = fakeProfile({'内容深度': 5.0, '结构清晰': 5.0});
+    final rx = prescribe(
+      profile: p,
+      topics: allDimsTopics,
+      materials: materials,
+      forceDim: '吐字清晰',
+      now: DateTime(2026, 12, 3),
+    );
+    expect(rx.dim, '吐字清晰');
+    expect(rx.readMaterialId, isNotNull);
+  });
+
+  test('forceDim 表达流畅：出 4/3/2', () {
+    final p = fakeProfile({'内容深度': 5.0, '结构清晰': 5.0});
+    final rx = prescribe(
+      profile: p,
+      topics: allDimsTopics,
+      forceDim: '表达流畅',
+      now: DateTime(2026, 12, 3),
+    );
+    expect(rx.drill432, isTrue);
+    expect(rx.topic, isNotNull);
+  });
 }

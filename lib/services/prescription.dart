@@ -81,6 +81,8 @@ Prescription prescribe({
   List<Material2> materials = const [],
   Set<String> dueIds = const {}, // 间隔重练：到期题优先（v0.14）
   Set<String> assessmentTopicIds = const {}, // 实测题（面试）不进处方（Q17）
+  Set<String> excludeIds = const {}, // 短板闭环：排除刚练的题（done 态「接下来」卡）
+  String? forceDim, // 短板闭环：用户指定板块，跳过最低板块优先规则（GLOSSARY 处方）
   int skip = 0,
   DateTime? now,
 }) {
@@ -90,7 +92,8 @@ Prescription prescribe({
     for (final t in topics)
       if (t.primaryDim != null &&
           kDimFocus.containsKey(t.primaryDim) &&
-          !assessmentTopicIds.contains(t.id))
+          !assessmentTopicIds.contains(t.id) &&
+          !excludeIds.contains(t.id))
         t
   ];
 
@@ -111,6 +114,12 @@ Prescription prescribe({
     const order = [...kCapabilityDims, '表达流畅', '吐字清晰'];
     return order.indexOf(a.dim).compareTo(order.indexOf(b.dim));
   });
+
+  // 指定板块（短板闭环）：排最前；无测量也能指定（吐字→跟读、流畅→重复讲本就不依赖均分）
+  if (forceDim != null) {
+    final fi = candidates.indexWhere((d) => d.dim == forceDim);
+    if (fi > 0) candidates.insert(0, candidates.removeAt(fi));
+  }
 
   final hasScored = candidates.any((d) => d.avg != null);
   if (!hasScored || taggedPool.isEmpty) {
@@ -135,7 +144,7 @@ Prescription prescribe({
   }
 
   for (final d in candidates) {
-    if (d.avg == null) continue;
+    if (d.avg == null && d.dim != forceDim) continue;
     // 吐字清晰 → 跟读素材（每日轮换，Q11/Q16）
     if (d.dim == '吐字清晰') {
       if (materials.isEmpty) continue;

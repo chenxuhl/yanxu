@@ -2,9 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../data/materials.dart' show materialsProvider;
 import '../data/providers.dart';
 import '../services/ability_profile.dart';
+import '../services/prescription.dart';
 import '../services/review_result.dart';
 import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
@@ -38,6 +41,13 @@ class ProfilePage extends ConsumerWidget {
                     textAlign: TextAlign.center,
                     style: AppTypography.body
                         .copyWith(color: AppColors.hint, height: 1.8)),
+                const SizedBox(height: 16),
+                // 短板闭环：把空态文案变成可点的第一步
+                FilledButton.icon(
+                  icon: const Icon(Icons.mic, size: 18),
+                  label: const Text('开始第一次挑战'),
+                  onPressed: () => context.push('/topics'),
+                ),
               ]),
             );
           }
@@ -58,7 +68,8 @@ class ProfilePage extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               // 六角全渲染：客观两角（吐字/流畅）已测量的也显示分数行
-              for (final d in kRadarDims) _dimRow(p.dims[d]!),
+              for (final d in kRadarDims)
+                _dimRow(context, ref, p.dims[d]!, _trainable(ref, d)),
               weaknesses.when(
                 loading: () => const SizedBox.shrink(),
                 error: (_, __) => const SizedBox.shrink(),
@@ -72,7 +83,46 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _dimRow(DimProfile d) {
+  /// 板块可指定训练？（跟「接下来」卡同一套池子规则：有标签题/有跟读素材）
+  bool _trainable(WidgetRef ref, String dim) {
+    final topics = ref.watch(allTopicsProvider).valueOrNull ?? const [];
+    final assess =
+        ref.watch(assessmentTopicIdsProvider).valueOrNull ?? const <String>{};
+    if (dim == '吐字清晰') {
+      return (ref.watch(materialsProvider).valueOrNull ?? const []).isNotEmpty;
+    }
+    return topics.any((t) =>
+        t.primaryDim != null &&
+        !assess.contains(t.id) &&
+        (dim == '表达流畅' || t.primaryDim == dim));
+  }
+
+  /// 短板行「练这个」＝ 处方(指定板块) 的参数化调用（GLOSSARY 处方），直达会话页。
+  Future<void> _train(BuildContext context, WidgetRef ref, String dim) async {
+    final topics = await ref.read(allTopicsProvider.future);
+    final mats = await ref.read(materialsProvider.future);
+    final profile = await ref.read(abilityProfileProvider.future);
+    final db = ref.read(dbProvider);
+    final now = DateTime.now();
+    final rx = prescribe(
+        profile: profile,
+        topics: topics,
+        materials: mats,
+        dueIds: dueTopicIds(await db.allAttempts(), now),
+        assessmentTopicIds: await ref.read(assessmentTopicIdsProvider.future),
+        forceDim: dim,
+        now: now);
+    if (!context.mounted) return;
+    if (rx.readMaterialId != null) {
+      context.push('/read/${rx.readMaterialId}');
+    } else if (rx.topic != null) {
+      context.push('/topic-session/${rx.topic!.id}',
+          extra: rx.drill432 ? 'drill432' : null);
+    }
+  }
+
+  Widget _dimRow(
+      BuildContext context, WidgetRef ref, DimProfile d, bool trainable) {
     final avg = d.avg;
     return Card(
       margin: const EdgeInsets.only(top: 8),
@@ -115,6 +165,18 @@ class ProfilePage extends ConsumerWidget {
               style: AppTypography.caption.copyWith(color: AppColors.hint),
             ),
           ),
+          // 短板闭环：短板从只读变可操作——仍由处方可题，只是指定了板块
+          if (trainable)
+            SizedBox(
+              width: 64,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    textStyle: const TextStyle(fontSize: 12.5)),
+                onPressed: () => _train(context, ref, d.dim),
+                child: const Text('练这个')),
+            ),
         ]),
       ),
     );

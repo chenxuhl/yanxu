@@ -184,9 +184,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                   Row(children: [
                     FilledButton(
                       onPressed: go,
+                      // 短板闭环：画像空时把第一步说白（跳即兴 tab 自己选题）
                       child: Text(readM != null
                           ? '去跟读'
-                          : (rx.drill432 ? '开始重复讲' : '开始练习')),
+                          : rx.coldStart
+                              ? '开始第一次挑战'
+                              : (rx.drill432 ? '开始重复讲' : '开始练习')),
                     ),
                     const Spacer(),
                     if (readM == null)

@@ -147,6 +147,24 @@ final prescriptionProvider = FutureProvider<Prescription>((ref) async {
       now: now);
 });
 
+/// 评审出炉后的「接下来」卡（短板闭环）：画像说了算出下一题，排除刚练的题。
+final nextPrescriptionProvider =
+    FutureProvider.family<Prescription, String>((ref, excludeId) async {
+  final topics = await ref.watch(allTopicsProvider.future);
+  final materials = await ref.watch(materialsProvider.future);
+  final profile = await ref.watch(abilityProfileProvider.future);
+  final db = ref.watch(dbProvider);
+  final now = DateTime.now();
+  return prescribe(
+      profile: profile,
+      topics: topics,
+      materials: materials,
+      dueIds: dueTopicIds(await db.allAttempts(), now),
+      assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
+      excludeIds: {excludeId},
+      now: now);
+});
+
 /// 画像聚类可注入缝：测试用假 gen 替换 LLM；生产读 key 走真聚类。
 final weaknessGenProvider =
     Provider<Future<List<String>> Function(List<String> suggestions)>((ref) {
