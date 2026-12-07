@@ -96,12 +96,15 @@ class _HomePageState extends ConsumerState<HomePage> {
             ? null
             : materialById(all, rx.readMaterialId!);
         final title = readM?.title ?? t?.title ?? '题库为空，先到设置检查素材';
-        VoidCallback? go = readM != null
+        // 冷启动：第一步是自选一题（跳即兴列表），不直塞会话页（与画像页空态按钮一致）
+        final go = readM != null
             ? () => context.push('/read/${readM.id}')
-            : t == null
-                ? null
-                : () => context.push('/topic-session/${t.id}',
-                    extra: rx.drill432 ? 'drill432' : null);
+            : rx.coldStart
+                ? () => context.push('/topics')
+                : t == null
+                    ? null
+                    : () => context.push('/topic-session/${t.id}',
+                        extra: rx.drill432 ? 'drill432' : null);
         return Card(
           clipBehavior: Clip.antiAlias,
           child: InkWell(

@@ -225,4 +225,39 @@ void main() {
     expect(rx.drill432, isTrue);
     expect(rx.topic, isNotNull);
   });
+
+  test('forceDim：全空画像不被冷启动门拦截', () {
+    final rx = prescribe(
+      profile: fakeProfile({}),
+      topics: allDimsTopics,
+      forceDim: '内容深度',
+      now: DateTime(2026, 12, 3),
+    );
+    expect(rx.dim, '内容深度');
+    expect(rx.coldStart, isFalse);
+    expect(rx.topic!.primaryDim, '内容深度');
+  });
+
+  test('coldStart 回落池也排除实测题与刚练题', () {
+    final rx = prescribe(
+      profile: fakeProfile({}),
+      topics: [
+        topic('a1', '内容深度'),
+        Topic(
+            id: 'x1',
+            category: '时事观点',
+            title: '无标签1',
+            timeLimitSec: 180),
+        Topic(
+            id: 'x2',
+            category: '时事观点',
+            title: '无标签2',
+            timeLimitSec: 180),
+      ],
+      assessmentTopicIds: {'a1'},
+      excludeIds: {'x1'},
+      now: DateTime(2026, 12, 3),
+    );
+    expect(rx.topic!.id, 'x2');
+  });
 }

@@ -933,9 +933,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                     color: AppColors.warn.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Text('到期重练',
-                      style: TextStyle(
-                          fontSize: 11,
+                  child: Text('到期重练',
+                      style: AppTypography.caption.copyWith(
                           fontWeight: FontWeight.w600,
                           color: AppColors.warn)),
                 ),
@@ -947,8 +946,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(rx.drill432 ? '重复讲 4/3/2' : rx.dim,
-                    style: const TextStyle(
-                        fontSize: 11,
+                    style: AppTypography.caption.copyWith(
                         fontWeight: FontWeight.w600,
                         color: AppColors.primary)),
               ),

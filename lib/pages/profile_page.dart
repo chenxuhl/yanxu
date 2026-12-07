@@ -173,7 +173,7 @@ class ProfilePage extends ConsumerWidget {
                 style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(0, 32),
-                    textStyle: const TextStyle(fontSize: 12.5)),
+                    textStyle: AppTypography.body),
                 onPressed: () => _train(context, ref, d.dim),
                 child: const Text('练这个')),
             ),

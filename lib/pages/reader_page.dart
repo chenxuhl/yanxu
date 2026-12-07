@@ -175,7 +175,11 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
               content: const Text('已保存，打卡 +1'),
               // 短板闭环：跟读收尾固定引导去即兴（迁移到综合输出，不走处方防专项打转）
               action: SnackBarAction(
-                  label: '去即兴挑战', onPressed: () => context.push('/topics'))));
+                  label: '去即兴挑战',
+                  onPressed: () {
+                    // snackbar 活得比页面久，pop 后点 action 防卸载 context
+                    if (context.mounted) context.push('/topics');
+                  })));
         }
       } else if (mounted) {
         // stop 失败（文件不完整已清理）与时长不足分开提示，不再误报
@@ -267,7 +271,10 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
               '吐字测评（近似）：读对 ${stats.matchedChars}/${stats.transcriptChars} 字，'
               '${(stats.accuracy * 10).toStringAsFixed(0)} 分'),
           action: SnackBarAction(
-              label: '拿去讲即兴题', onPressed: () => context.push('/topics'))));
+              label: '拿去讲即兴题',
+              onPressed: () {
+                if (context.mounted) context.push('/topics');
+              })));
     } catch (_) {
       // 测评失败不影响打卡
     }

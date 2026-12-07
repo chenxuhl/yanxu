@@ -122,11 +122,17 @@ Prescription prescribe({
   }
 
   final hasScored = candidates.any((d) => d.avg != null);
-  if (!hasScored || taggedPool.isEmpty) {
+  // 指定板块时不走冷启动门：用户已明确要练什么，真空画像也能指定（短闭环修复⑥）
+  if ((!hasScored && forceDim == null) || taggedPool.isEmpty) {
     // coldStart（Q10）：引导先完成一次即兴，直接给一道题
     // 角名：回落题带标签用其标签；否则有样本用最弱打分角，全新用户用固定第一角
+    // 回落池同样排除实测题与刚练题（短闭环修复②）
+    final fallback = [
+      for (final t in topics)
+        if (!assessmentTopicIds.contains(t.id) && !excludeIds.contains(t.id)) t
+    ];
     final t = _pick(taggedPool, seed, skip) ??
-        (topics.isEmpty ? null : topics[seed % topics.length]);
+        (fallback.isEmpty ? null : fallback[seed % fallback.length]);
     return Prescription(
       dim: t?.primaryDim ??
           (hasScored ? candidates.first.dim : kCapabilityDims.first),
