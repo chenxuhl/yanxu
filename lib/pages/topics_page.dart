@@ -90,9 +90,9 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                   .toList();
           return Column(
             children: [
-              // 呼吸节奏：页面边 16 / 区块间 12~16 / 卡间距 10（全局统一）
+              // 呼吸节奏：页面边 20 / 区块间 16 / 卡间距 12（呼吸感轮统一升一档）
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: TextField(
                   onChanged: (v) => setState(() => _query = v.trim()),
                   // 边框/底色走全局 inputDecorationTheme（audit P1-2）
@@ -105,12 +105,12 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                 ),
               ),
               // 短板卡移至画像页（Q12′：画像独立 tab）
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               SizedBox(
                 height: 38,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   children: [
                     _chip('全部', null),
                     for (final c in all.map((t) => t.category).toSet())
@@ -134,7 +134,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                         itemCount: shown.length,
                         itemBuilder: (_, i) {
                           final t = shown[i];
@@ -142,7 +142,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                           final n = counts[t.id] ?? 0;
                           final accent = AppColors.categoryOf(t.category);
                           return Card(
-                            margin: const EdgeInsets.only(bottom: 10),
+                            margin: const EdgeInsets.only(bottom: 12),
                             child: ListTile(
                               dense: true,
                               visualDensity: VisualDensity.compact,

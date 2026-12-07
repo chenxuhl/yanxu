@@ -173,13 +173,29 @@ class ShellTabs extends StatefulWidget {
 
 class _ShellTabsState extends State<ShellTabs> {
   int _index = 0;
+  final PageController _page = PageController();
 
-  static const _tabs = <Widget>[HomePage(), TopicsPage(), ProfilePage()];
+  static const _tabs = <Widget>[
+    _KeepAliveTab(HomePage()),
+    _KeepAliveTab(TopicsPage()),
+    _KeepAliveTab(ProfilePage()),
+  ];
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _index, children: _tabs),
+      // 左右滑动切换 tab（用户定案）；子页保活，滑走不丢滚动位置
+      body: PageView(
+        controller: _page,
+        onPageChanged: (i) => setState(() => _index = i),
+        children: _tabs,
+      ),
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: ClipRRect(
@@ -187,7 +203,7 @@ class _ShellTabsState extends State<ShellTabs> {
           borderRadius: BorderRadius.circular(16),
           child: NavigationBar(
             selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
+            onDestinationSelected: (i) => _page.jumpToPage(i),
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.menu_book_outlined),
@@ -209,5 +225,27 @@ class _ShellTabsState extends State<ShellTabs> {
         ),
       ),
     );
+  }
+}
+
+/// PageView 子页保活：滑走不丢滚动位置与 Riverpod 流状态。
+class _KeepAliveTab extends StatefulWidget {
+  const _KeepAliveTab(this.child);
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
