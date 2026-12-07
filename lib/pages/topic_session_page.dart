@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../data/db.dart';
+import '../data/materials.dart' show materialById, materialsProvider;
 import '../data/providers.dart';
 import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
@@ -889,7 +890,94 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             child: const Text('查看历史'),
           ),
         ]),
+        // 短板闭环：评审出炉后按画像给下一步（追问轮不加，自有连环回路）
+        if (!_inFollowup) _buildNextCard(context),
       ]),
+    );
+  }
+
+  /// 「接下来」卡（GLOSSARY 处方）：画像说了算出下一题，排除刚练的本题。
+  Widget _buildNextCard(BuildContext context) {
+    final rx =
+        ref.watch(nextPrescriptionProvider(widget.topicId)).valueOrNull;
+    final t = rx?.topic;
+    final mats = ref.watch(materialsProvider).valueOrNull ?? const [];
+    final readM = rx?.readMaterialId == null
+        ? null
+        : materialById(mats, rx!.readMaterialId!);
+    if (rx == null || (t == null && readM == null)) {
+      return const SizedBox.shrink();
+    }
+    final title = readM?.title ?? t!.title;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.task_alt, size: 14, color: AppColors.primary),
+              const SizedBox(width: 4),
+              Text('接下来 · 按你的画像',
+                  style: AppTypography.caption.copyWith(
+                      color: AppColors.primary, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              if (rx.due)
+                Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.warn.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text('到期重练',
+                      style: AppTypography.caption.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.warn)),
+                ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(rx.drill432 ? '重复讲 4/3/2' : rx.dim,
+                    style: AppTypography.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('练前重点：${rx.focus}',
+                style: AppTypography.caption.copyWith(color: AppColors.hint)),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => readM != null
+                    ? context.push('/read/${readM.id}')
+                    : context.push('/topic-session/${t!.id}',
+                        extra: rx.drill432 ? 'drill432' : null),
+                child: Text(readM != null
+                    ? '去跟读'
+                    : (rx.drill432 ? '开始重复讲' : '开始练习')),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

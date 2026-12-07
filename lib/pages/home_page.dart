@@ -96,12 +96,15 @@ class _HomePageState extends ConsumerState<HomePage> {
             ? null
             : materialById(all, rx.readMaterialId!);
         final title = readM?.title ?? t?.title ?? '题库为空，先到设置检查素材';
-        VoidCallback? go = readM != null
+        // 冷启动：第一步是自选一题（跳即兴列表），不直塞会话页（与画像页空态按钮一致）
+        final go = readM != null
             ? () => context.push('/read/${readM.id}')
-            : t == null
-                ? null
-                : () => context.push('/topic-session/${t.id}',
-                    extra: rx.drill432 ? 'drill432' : null);
+            : rx.coldStart
+                ? () => context.push('/topics')
+                : t == null
+                    ? null
+                    : () => context.push('/topic-session/${t.id}',
+                        extra: rx.drill432 ? 'drill432' : null);
         return Card(
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -184,9 +187,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                   Row(children: [
                     FilledButton(
                       onPressed: go,
+                      // 短板闭环：画像空时把第一步说白（跳即兴 tab 自己选题）
                       child: Text(readM != null
                           ? '去跟读'
-                          : (rx.drill432 ? '开始重复讲' : '开始练习')),
+                          : rx.coldStart
+                              ? '开始第一次挑战'
+                              : (rx.drill432 ? '开始重复讲' : '开始练习')),
                     ),
                     const Spacer(),
                     if (readM == null)

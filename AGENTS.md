@@ -25,7 +25,7 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - 起不来先杀残留：`Get-Process | ? {$_.ProcessName -match "qemu|emulator"} | Stop-Process -Force`——残留 qemu 会触发「multiple emulators same AVD」Fatal
 - **orca emulator attach 已证实会让 AVD 中途死（wifi_mode None）——绕过直启**：`& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd lifepilot-test -no-snapshot -no-audio -no-window -no-boot-anim`，然后 `adb wait-for-device` + 轮询 `sys.boot_completed`
 - 冷启动 8 分钟级；`orca emulator attach` 内置等待较短，超时≠失败，冷启动后 attach
-- release 包不可 `run-as`（not debuggable）；真机截图用 `adb shell screencap -p /sdcard/x.png` + `adb pull`（PS 重定向 `>` 会毁 PNG 字节流）
+- release 包不可 `run-as`（not debuggable）；真机截图用 `adb shell screencap -p /sdcard/x.png` + `adb pull`（PS 重定向 `>` 会毁 PNG 字节流）；模拟器上 `screencap -p /sdcard/x.png` 可能报 usage 拒路径——用 `adb exec-out screencap -p > x.png`（git-bash 重定向二进制安全，2026-12-03 实测）
 - Release 的 Flutter 页面不上报文本到无障碍树（ax dump 只有 contentDesc 碎片）——验证页面前先 `adb shell dumpsys activity | grep mCurrentFocus` 确认路由，再截图判读；误判页面曾浪费一整轮排查
 
 ## 架构决策（背后原因见 docs/superpowers/specs 与 IDEAS.md）
@@ -37,3 +37,13 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - 录音会话时长唯一公式在 RecordingSession（lib/data/recording_session.dart）；会话页（即兴挑战）暂有手写副本——改时长逻辑两处都要动，迁移债记录于 2026-11-17 grilling 共识
 - LLM 评审 schema：非整数分一律拒收（`parseReview` FormatException→重试），评审 JSON 用 jsonEncode 存库
 - key 从不硬编码：SharedPreferences `siliconflow_api_key`，设置页自填
+
+## Agent skills
+
+### Issue tracker
+
+Issues 在 GitHub Issues（chenxuhl/yanxu，gh CLI）。见 `docs/agents/issue-tracker.md`。
+
+### Domain docs
+
+单上下文：根 `GLOSSARY.md` + `docs/adr/`。见 `docs/agents/domain.md`。
