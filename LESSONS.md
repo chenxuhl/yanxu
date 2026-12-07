@@ -37,3 +37,9 @@
 - 根因：PS 5.1 管道对无 BOM UTF-8 按 ANSI 读写，重编码无声丢失
 - 规矩：中文文件的批量改动一律用 python 脚本或 Edit 工具，PS 管道只用于纯 ASCII；已装 pre-commit UTF-8/BOM 检查（tools/check_utf8.py）兜底
 - 状态：已升级（pre-commit 强制检查）
+
+### 2026-12-07｜Edit 工具改多层括号行，凭记忆重构 3 次失配
+- 触发：reader_page snackbar 加 mounted 防护，箭头函数多层闭括号（SnackBarAction+SnackBar+showSnackBar），oldText 连续 3 次括号数错
+- 根因：没看原文就重构，闭括号层数靠脑补；且前一轮「成功」提示实际只改了同调用里的另一个文件，误以为已改
+- 规矩：改含多层闭括号/长链调用的行，先 `sed -n 'X,Yp' file` 看原文照抄 oldText；改完立刻 `flutter analyze` 秒验，不等全量 test
+- 状态：提醒中

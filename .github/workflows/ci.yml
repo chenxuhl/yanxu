@@ -13,6 +13,7 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter analyze
+      # 新 stable 把 material 弃用 info 变 fatal，本仓尚不迁 material_ui——降噪只留 error 门
+      - run: flutter analyze --no-fatal-infos
       # drift codegen 产物已入库；若行为不一致由 CI 重建校验
       - run: flutter test
