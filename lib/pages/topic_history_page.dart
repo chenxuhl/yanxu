@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db.dart';
@@ -45,7 +47,7 @@ class TopicHistoryPage extends ConsumerWidget {
         error: (e, _) => Center(child: Text('加载失败: $e')),
         data: (rows) {
           if (rows.isEmpty) {
-            return const _EmptyHint(icon: Icons.history_edu, text: '还没有练习记录');
+            return _EmptyHint(icon: AppIcons.doc, text: '还没有练习记录');
           }
           return ListView.builder(
             padding: const EdgeInsets.all(12),
@@ -153,8 +155,8 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
       key: ValueKey(a.id),
       children: [
         ListTile(
-          leading: Icon(
-            widget.playing ? Icons.graphic_eq : Icons.play_circle_outline,
+          leading: AppIcon(
+            widget.playing ? AppIcons.waveform : AppIcons.playCircle,
             color: widget.playing ? AppColors.danger : null,
           ),
           title: Text(
@@ -175,7 +177,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       '${speed.toStringAsFixed(1)}x',
@@ -187,7 +189,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
                   ),
                 ),
               IconButton(
-                icon: Icon(widget.playing ? Icons.stop : Icons.play_arrow),
+                icon: AppIcon(widget.playing ? AppIcons.stop : AppIcons.play),
                 onPressed: () async {
                   try {
                     await ref
@@ -202,10 +204,10 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
           ),
         ),
         if (a.transcript == null)
-          _actionBtn('补转写并评审', Icons.cloud_upload_outlined)
+          _actionBtn('补转写并评审', AppIcons.cloudUpload)
         // 评审缺失或解析失败（坏 JSON）都走补评审——死局入口堵死
         else if (a.review == null || review == null)
-          _actionBtn('补评审', Icons.rate_review_outlined)
+          _actionBtn('补评审', AppIcons.review)
         else
           ReviewCard(
             review: review,
@@ -233,12 +235,12 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
     );
   }
 
-  Widget _actionBtn(String label, IconData icon) => Padding(
+  Widget _actionBtn(String label, IconDef icon) => Padding(
     padding: const EdgeInsets.only(left: 16),
     child: Align(
       alignment: Alignment.centerLeft,
       child: TextButton.icon(
-        icon: Icon(icon, size: 16),
+        icon: AppIcon(icon, size: 16),
         label: Text(label),
         onPressed: _busyStage == null ? _pipelineRun : null,
       ),
@@ -248,7 +250,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
 
 /// 空态统一件：图标 + 衬线一句话 + 提示（此前裸 Text）。
 class _EmptyHint extends StatelessWidget {
-  final IconData icon;
+  final IconDef icon;
   final String text;
   const _EmptyHint({required this.icon, required this.text});
 
@@ -258,7 +260,7 @@ class _EmptyHint extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 40, color: Theme.of(context).hintColor),
+          AppIcon(icon, size: 40, color: Theme.of(context).hintColor),
           const SizedBox(height: 12),
           Text(text, style: AppTypography.serifTitle),
         ],

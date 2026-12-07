@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -97,13 +99,13 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
       appBar: AppBar(
         title: Text(_selectMode ? '已选 ${_selected.length} 项' : '全部录音'),
         leading: _selectMode
-            ? IconButton(icon: const Icon(Icons.close), onPressed: _exitSelect)
+            ? IconButton(icon: AppIcon(AppIcons.close), onPressed: _exitSelect)
             : null,
         actions: [
           if (_selectMode) ...[
             // 全选/取消全选
             IconButton(
-              icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
+              icon: AppIcon(allSelected ? AppIcons.square : AppIcons.checkSquare),
               tooltip: allSelected ? '取消全选' : '全选',
               onPressed: () => setState(() {
                 if (allSelected) {
@@ -157,8 +159,8 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                           ? _selected.remove(r.id)
                           : _selected.add(r.id);
                     }),
-                    secondary: Icon(
-                      playing ? Icons.graphic_eq : Icons.play_circle_outline,
+                    secondary: AppIcon(
+                      playing ? AppIcons.waveform : AppIcons.playCircle,
                       color: playing ? AppColors.danger : null,
                     ),
                     title: Text(title, style: AppTypography.listTitle),
@@ -182,7 +184,7 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                       onPressed: _selected.isEmpty
                           ? null
                           : () => _batchShare(rows),
-                      icon: const Icon(Icons.ios_share),
+                      icon: AppIcon(AppIcons.share),
                       label: const Text('导出'),
                     ),
                     TextButton.icon(
@@ -192,7 +194,7 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                       onPressed: _selected.isEmpty
                           ? null
                           : () => _batchDelete(db, rows),
-                      icon: const Icon(Icons.delete_outline),
+                      icon: AppIcon(AppIcons.trash),
                       label: const Text('删除'),
                     ),
                   ],

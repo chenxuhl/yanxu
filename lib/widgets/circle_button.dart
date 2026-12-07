@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/app_icons.dart';
+
 import 'app_colors.dart';
 import 'app_typography.dart';
 
 /// 圆形控制钮：录音/结束/暂停等录音控制统一件（radius 36 + 下方 12px 标签）。
 /// 此前 reader_page._circleBtn 与 topic_session_page._circle 各抄一份。
 class CircleButton extends StatelessWidget {
-  final IconData icon;
+  final IconDef icon;
   final String label;
   final Color background;
   final Color foreground;
@@ -30,7 +32,7 @@ class CircleButton extends StatelessWidget {
           radius: 36,
           backgroundColor: background,
           child: IconButton(
-            icon: Icon(icon, size: 34),
+            icon: AppIcon(icon, size: 34),
             color: foreground,
             onPressed: onPressed,
           ),

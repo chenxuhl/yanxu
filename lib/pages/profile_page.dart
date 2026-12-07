@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -44,7 +46,7 @@ class ProfilePage extends ConsumerWidget {
                 const SizedBox(height: 16),
                 // 短板闭环：把空态文案变成可点的第一步
                 FilledButton.icon(
-                  icon: const Icon(Icons.mic, size: 18),
+                  icon: AppIcon(AppIcons.mic, size: 18),
                   label: const Text('开始第一次挑战'),
                   onPressed: () => context.push('/topics'),
                 ),
@@ -189,7 +191,7 @@ class ProfilePage extends ConsumerWidget {
         padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.track_changes, size: 14, color: AppColors.primary),
+            AppIcon(AppIcons.target, size: 14, color: AppColors.primary),
             const SizedBox(width: 6),
             Text('你的短板（AI 从历次建议中归纳）',
                 style: AppTypography.caption

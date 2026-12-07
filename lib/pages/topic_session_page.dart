@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -551,8 +553,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                     padding: const EdgeInsets.all(12),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.quiz,
+                        AppIcon(
+                          AppIcons.quiz,
                           size: 18,
                           color: AppColors.primary,
                         ),
@@ -693,8 +695,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                             // 等待期可回放刚录的音频（音频已落盘，干等是体验空洞）
                             if (_attemptId != null)
                               TextButton.icon(
-                                icon: const Icon(
-                                  Icons.play_circle_outline,
+                                icon: AppIcon(
+                                  AppIcons.playCircle,
                                   size: 18,
                                 ),
                                 label: const Text(
@@ -729,7 +731,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 CircleButton(
-                  icon: Icons.stop,
+                  icon: AppIcons.stop,
                   label: '结束',
                   background: AppColors.danger,
                   foreground: Colors.white,
@@ -737,8 +739,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                 ),
                 CircleButton(
                   icon: _stage == _Stage.paused
-                      ? Icons.play_arrow
-                      : Icons.pause,
+                      ? AppIcons.play
+                      : AppIcons.pause,
                   label: _stage == _Stage.paused ? '继续' : '暂停',
                   background: AppColors.desk,
                   foreground: AppColors.ink,
@@ -757,7 +759,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                   radius: 36,
                   backgroundColor: AppColors.primary,
                   child: IconButton(
-                    icon: const Icon(Icons.mic, size: 34),
+                    icon: AppIcon(AppIcons.mic, size: 34),
                     color: Colors.white,
                     onPressed: _startRecording,
                   ),
@@ -792,8 +794,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                Icon(
-                  Icons.history,
+                AppIcon(
+                  AppIcons.history,
                   size: 18,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -804,7 +806,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                     style: AppTypography.body,
                   ),
                 ),
-                const Icon(Icons.chevron_right, size: 18),
+                AppIcon(AppIcons.chevronRight, size: 18),
               ],
             ),
           ),
@@ -821,8 +823,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
       child: Row(
         children: [
-          Icon(
-            Icons.track_changes,
+          AppIcon(
+            AppIcons.target,
             size: 15,
             color: Theme.of(context).colorScheme.primary,
           ),
@@ -842,8 +844,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         child: !_hintExpanded
             ? Row(
                 children: [
-                  Icon(
-                    Icons.lightbulb_outline,
+                  AppIcon(
+                    AppIcons.lightbulb,
                     size: 16,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -938,8 +940,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.error_outline,
+          AppIcon(
+            AppIcons.errorOutline,
             size: 48,
             color: Theme.of(context).colorScheme.error,
           ),
@@ -955,12 +957,12 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             children: [
               if (_noKey)
                 FilledButton.tonalIcon(
-                  icon: const Icon(Icons.settings),
+                  icon: AppIcon(AppIcons.sliders),
                   label: const Text('去设置'),
                   onPressed: () => context.push('/settings'),
                 ),
               FilledButton.icon(
-                icon: const Icon(Icons.refresh),
+                icon: AppIcon(AppIcons.cycle),
                 label: const Text('重试'),
                 onPressed: _runPipeline,
               ),
@@ -1008,7 +1010,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             alignment: WrapAlignment.center,
             children: [
               FilledButton.icon(
-                icon: const Icon(Icons.replay),
+                icon: AppIcon(AppIcons.replay),
                 label: const Text('再练一次'),
                 // 直达录音态（高频路径少一次点击）
                 onPressed: () {
@@ -1031,7 +1033,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               // 追问（应变力真测量）：原陈述还在就能追问，追问轮可连环追问
               if (_origTranscript != null)
                 TextButton.icon(
-                  icon: const Icon(Icons.quiz, size: 18),
+                  icon: AppIcon(AppIcons.quiz, size: 18),
                   label: Text(_inFollowup ? '再追问一轮' : '追问一轮'),
                   onPressed: _startFollowup,
                 ),
@@ -1072,8 +1074,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             children: [
               Row(
                 children: [
-                  const Icon(
-                    Icons.task_alt,
+                  AppIcon(
+                    AppIcons.checkCircle,
                     size: 14,
                     color: AppColors.primary,
                   ),
@@ -1095,7 +1097,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.warn.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '到期重练',
@@ -1112,7 +1114,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       rx.drill432 ? '重复讲 4/3/2' : rx.dim,
