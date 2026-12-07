@@ -75,6 +75,7 @@ String buildReviewPrompt({
   ReviewResult? previous,
   List<String> weaknesses = const [],
   int? speechRate,
+  String? goal,
 }) {
   final role = category == '面试模拟' ? '你是一位资深面试官' : '你是一位专业的表达教练';
   final dims =
@@ -99,9 +100,16 @@ ${previous.suggestions.map((s) => '- $s').join('\n')}
 
 【客观语音指标】语速 $speechRate 字/分（正常中文口语 180-240 字/分，偏快易含糊，偏慢易拖沓）——「表达流畅」相关维度请参考此值。
 ''';
+  // 练前目标（GLOSSARY Q4-B）：目标-反馈对齐，否则目标不建
+  final goalBlock = goal == null || goal.isEmpty
+      ? ''
+      : '''
+
+【练前目标】学员录音前自设：采用「$goal」结构组织本次陈述。请检查目标执行情况：结构是否清晰可辨、是否贯穿全篇，并在「结构清晰」维度点评与改进建议中给出对齐反馈。
+''';
   return '''
 $role。以下是一次即兴阐述的语音转写稿（注意：是语音转写文本，同音字/标点误差由转写产生，不是用户的口误，不应作为扣分点）。
-$prevBlock$weaknessBlock$rateBlock【题目】$title（类别：$category）
+$prevBlock$weaknessBlock$rateBlock$goalBlock【题目】$title（类别：$category）
 【转写稿】$transcript
 
 请按以下要求评审：
@@ -172,6 +180,7 @@ class SiliconFlowReview {
     ReviewResult? previous,
     List<String> weaknesses = const [],
     int? speechRate,
+    String? goal,
   }) async {
     final resp = await http
         .post(
@@ -191,7 +200,8 @@ class SiliconFlowReview {
                     transcript: transcript,
                     previous: previous,
                     weaknesses: weaknesses,
-                    speechRate: speechRate),
+                    speechRate: speechRate,
+                    goal: goal),
               },
             ],
             'max_tokens': 800,

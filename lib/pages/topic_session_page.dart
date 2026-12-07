@@ -265,7 +265,11 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         title: topic?.title ?? widget.topicId,
         category: topic?.category ?? '',
         weaknesses:
-            ref.read(weaknessProfileProvider).valueOrNull ?? const []);
+            ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+        // 练前目标（GLOSSARY Q4-B）：选了结构模板即为目标，喂进评审做目标-反馈对齐
+        goal: _template == null
+            ? null
+            : '$_template（${_templates[_template]!.join('→')}）');
     if (!mounted) return;
     if (outcome.missingKey) {
       _noKey = true;
@@ -736,7 +740,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     );
   }
 
-  /// 构思提示卡：切入角度 + 结构模板 chips。
+  /// 练前目标卡（GLOSSARY Q4-B）：结构模板即练习意图，评审对照检查执行情况。
   Widget _buildHintCard(BuildContext context, Topic topic) {
     Widget card = Card(
       margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
@@ -749,7 +753,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                 const SizedBox(width: 6),
                 Expanded(
                     child: Text(
-                        '构思提示：选一个结构模板帮你组织语言（点开看看）',
+                        '练前目标：选个结构模板，评审会检查你用得怎么样（点开看看）',
                         style: TextStyle(
                             fontSize: 12,
                             color: Theme.of(context).hintColor))),
@@ -760,12 +764,12 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  const Text('结构模板',
+                  const Text('练前目标 · 结构模板',
                       style: TextStyle(
                           fontSize: 13, fontWeight: FontWeight.w600)),
                   const Spacer(),
                   Text(
-                    '选好开始，录音时可瞄一眼',
+                    '选好开始，评审对照检查执行情况',
                     style:
                         TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
                   ),
