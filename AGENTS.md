@@ -9,6 +9,12 @@
 - 发版 `python tools/release.py`（构建+标准命名 yanxu-vX.Y.Z-release.apk）
 - 提交钩子已装：pre-commit 跑 UTF-8/BOM 检查 + 排版刻度门（tools/check_typography.py，页面/组件禁裸 fontSize 与裸 w700，刻度唯一来源 AppTypography）+ analyze error 门
 
+## 自绘图标族（app_icons.dart）
+
+- 笔画宽度必须是 24 网格常量（strokeWidth=2，靠 canvas.scale 缩放）——乘 scale 会双重缩放，笔画粗细随渲染尺寸漂移（13px 发丝/48px 粗棒，即"不协调"根因）
+- AppIcon 勿内包 Center/UnconstrainedBox：InputDecorator.prefixIcon 的 min 约束会连带 hint 消失；尺寸钳制用调用方的 `prefixIconConstraints`
+- 测试找图标用 `appIcon(AppIcons.x)`（test 侧 helper，按 IconDef identical 匹配），IconDef 是 static final 单例
+
 ## 中文文件改动红线
 
 PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文的文件（PS 5.1 按 ANSI 重编码）。改 .dart/.md 用 Edit 工具或 python；pre-commit 会拦，别浪费一轮提交。
