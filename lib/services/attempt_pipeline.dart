@@ -64,6 +64,7 @@ class AttemptPipeline {
         {required String title,
         required String category,
         List<String> weaknesses = const [],
+        String? goal,
         void Function(AttemptStage stage)? onStage}) async {
     final key = apiKey();
     if (key.isEmpty) {
@@ -90,7 +91,8 @@ class AttemptPipeline {
           transcript: transcript,
           previous: previous,
           weaknesses: weaknesses,
-          speechRate: rate);
+          speechRate: rate,
+          goal: goal);
       await db.updateAttemptReview(attempt.id, encodeReview(review));
       _stage = null;
       return AttemptOutcome(ok: true, review: review, previous: previous);

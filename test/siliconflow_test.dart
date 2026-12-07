@@ -72,6 +72,21 @@ void main() {
     }
   });
 
+  test('练前目标：goalBlock 注入与缺省（GLOSSARY Q4-B 目标-反馈对齐，否则不建）', () {
+    final withGoal = buildReviewPrompt(
+        title: '你怎么看远程办公？',
+        category: '时事观点',
+        transcript: '大家好',
+        goal: 'STAR（情境→任务→行动→结果）');
+    expect(withGoal, contains('【练前目标】'));
+    expect(withGoal, contains('STAR'));
+    expect(withGoal, contains('目标执行情况'));
+
+    final noGoal = buildReviewPrompt(
+        title: '你怎么看远程办公？', category: '时事观点', transcript: '大家好');
+    expect(noGoal.contains('【练前目标】'), isFalse);
+  });
+
   test('面试类 prompt 同轴打分（面试=实测，Q17）', () {
     final p = buildReviewPrompt(
         title: '自我介绍', category: '面试模拟', transcript: '面试官好');
