@@ -30,7 +30,8 @@ def main():
 
     if "--publish" in sys.argv:
         notes = input("Release notes (一行): ") or f"yanxu v{name}"
-        # notes 走 UTF-8 临时文件（--notes-file）：内联 --notes 经 cmd shell 会双重编码成乱码
+        # notes 走 UTF-8 临时文件（--notes-file）：曾因管道咄入的 UTF-8 被 input() 按 GBK
+        # 解码（PYTHONIOENCODING 未设的老进程）而双重乱码；文件路径对控制台编码免疫
         notes_file = ROOT / "build" / "release_notes.txt"
         notes_file.write_text(notes, encoding="utf-8")
         run(f'gh release create v{name} "{dst}" --title "言序 v{name}" --notes-file "{notes_file}"')
