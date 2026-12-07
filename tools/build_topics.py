@@ -1,17 +1,24 @@
 # -*- coding: utf-8 -*-
-"""言序话题题库生成：经典种子（人工编写，零依赖可直接跑）+ 可选 LLM 扩充。
+"""言序话题题库生成：经典种子（人工编写，零依赖可直接跑）+ 可选 LLM 扩充 + 热榜保鲜批。
 
 用法：
-  python tools/build_topics.py            # 经典种子直出（无需 key）
+  python tools/build_topics.py            # 经典种子直出（无需 key；自动保留现有热榜批）
   SILICONFLOW_API_KEY=sk-... python tools/build_topics.py --llm-expand
                                          # LLM 按类补足到 25 道并生成 hint
+  SILICONFLOW_API_KEY=sk-... python tools/build_topics.py --hot
+                                         # 抓 60s API 微博/知乎热榜 → LLM 过滤改写 →
+                                         # 时事观点类新一批保鲜题（IDEAS ②轮，每批≤5 保 2 批）
+  python tools/build_topics.py --hot --dry-run   # 只抓榜拼 prompt 不调 LLM（无 key 可验）
+  python tools/build_topics.py --self-test       # 纯逻辑自检（轮换/替换/去重），不写文件
 
-产物：assets/topics.json（parseTopics schema：id/category/title/timeLimitSec/hint）
-幂等：按 id 去重，四类配额校验。
+产物：assets/topics.json（parseTopics schema：id/category/title/timeLimitSec/hint/primaryDim/subDims）
+幂等：按 id 去重；热榜题 id 带 yyyyMMdd 批次日期，无 flag 重建不丢批，同日重跑替换当日批。
 """
 import json
 import os
+import re
 import sys
+from datetime import date
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "topics.json"
@@ -262,13 +269,174 @@ def dedup(topics):
     return out
 
 
+# ---- 热榜保鲜批（IDEAS ②轮定案）----
+# 源：60s API 公共实例（开源 https://github.com/vikiboss/60s，可自部署兑底）；
+# UAPIS/vvhan 本机直连不通（2026-12-07 实测弃）。
+HOT_SOURCES = [
+    ("微博", "https://60s.viki.moe/v2/weibo", 30),
+    ("知乎", "https://60s.viki.moe/v2/zhihu", 20),
+]
+HOT_ID_RE = re.compile(r"^hot-(\d{8})-\d+$")
+HOT_KEEP_BATCHES = 2  # 保留最近 2 批
+HOT_BATCH_MAX = 5     # 每批最多 5 道
+
+
+def load_existing_hot():
+    """从现有 topics.json 回填热榜批——无 flag 重建不丢批。文件缺/坏返回 []。"""
+    if not OUT.exists():
+        return []
+    try:
+        rows = json.loads(OUT.read_text(encoding="utf-8"))["topics"]
+    except Exception as e:
+        print(f"[hot-warn] 现有 topics.json 读不出（{e}），热榜批丢弃")
+        return []
+    return [t for t in rows if HOT_ID_RE.match(t.get("id", ""))]
+
+
+def batch_date(topic_id):
+    m = HOT_ID_RE.match(topic_id)
+    return m.group(1) if m else ""
+
+
+def rotate_hot(hot):
+    """保留最近 HOT_KEEP_BATCHES 个日期的批（id 日期即状态，无额外状态文件）。"""
+    dates = sorted({batch_date(t["id"]) for t in hot}, reverse=True)
+    keep = set(dates[:HOT_KEEP_BATCHES])
+    dropped = [t["id"] for t in hot if batch_date(t["id"]) not in keep]
+    if dropped:
+        print(f"[hot] 轮换丢弃 {len(dropped)} 道：{dropped}")
+    return [t for t in hot if batch_date(t["id"]) in keep]
+
+
+def fetch_hot_titles():
+    """抓各源热榜标题；单源失败不阻塞（用另一个源）。全失败返回 []。"""
+    import requests
+    titles = []
+    for name, url, top_n in HOT_SOURCES:
+        try:
+            body = requests.get(url, timeout=15).json()
+            rows = body["data"][:top_n]
+            got = [r["title"].strip() for r in rows if r.get("title", "").strip()]
+            titles.extend(got)
+            print(f"[hot] {name}: 抓到 {len(got)} 条")
+        except Exception as e:
+            print(f"[hot-warn] {name} 抓取失败（{e}），跳过该源")
+    return titles
+
+
+def hot_prompt(titles):
+    standard = (
+        "你在为中文即兴口语表达训练 app 挑选时事话题。下面是今天微博和知乎热榜标题。"
+        "筛选并改写成 3 分钟即兴阐述题，标准："
+        "①有观点空间，能说满 3 分钟（有正反方、能举例）；"
+        "②普通人的生活经验可谈，不依赖专业背景；"
+        "③时事只留观点之争或已冷却话题，不追突发灾难/案件细节；"
+        "④剔除娱乐八卦、灾难苦难、纯梗。"
+        "改写成「你怎么看 X」或同构的一句话题，落到普通人能谈的经验层面。"
+        f"输出 JSON 数组，最多 {HOT_BATCH_MAX} 题："
+        '[{"title":"...","hint":"2~3 个词的切入角度"}]。'
+        "没有合格题就输出 []。不要输出任何其他文字。\n热榜标题：\n"
+    )
+    return standard + "\n".join(f"{i}. {t}" for i, t in enumerate(titles, 1))
+
+
+def build_hot_batch(key, dry_run=False):
+    """抓榜 → （LLM 改写除非 dry_run）→ 新批次题列表；任一步失败返回 [] 不阻塞题库重建。"""
+    titles = fetch_hot_titles()
+    if not titles:
+        print("[hot-warn] 全部热榜源失败，本批不出题")
+        return []
+    prompt = hot_prompt(titles)
+    if dry_run:
+        print("[dry-run] prompt 头 500 字：\n" + prompt[:500])
+        return []
+    if not key:
+        print("[hot-skip] 未设置 SILICONFLOW_API_KEY，仅验证抓取；全量跑：SILICONFLOW_API_KEY=sk-... --hot")
+        return []
+    import requests
+    try:
+        r = requests.post(
+            "https://api.siliconflow.cn/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}"},
+            json={"model": "deepseek-ai/DeepSeek-V4.1-Flash",
+                  "messages": [{"role": "user", "content": prompt}],
+                  "max_tokens": 1500, "temperature": 0.5},
+            timeout=90)
+        body = r.json()["choices"][0]["message"]["content"].strip()
+        if body.startswith("```"):
+            body = body.split("\n", 1)[1]
+            if body.endswith("```"):
+                body = body[:-3].strip()
+        arr = json.loads(body)
+        if not isinstance(arr, list):
+            raise ValueError("LLM 未返回数组")
+        arr = arr[:HOT_BATCH_MAX]
+        today = date.today().strftime("%Y%m%d")
+        primary, sub = CATEGORY_DEFAULT_TAGS["时事观点"]
+        batch = [{"id": f"hot-{today}-{n:02d}",
+                  "category": "时事观点",
+                  "title": t["title"],
+                  "timeLimitSec": 180,
+                  "hint": t.get("hint", ""),
+                  "primaryDim": primary,
+                  "subDims": sub}
+                 for n, t in enumerate(arr, 1)]
+        print(f"[hot] 新批 {today}：{len(batch)} 道")
+        return batch
+    except Exception as e:
+        print(f"[hot-fail] LLM 改写失败（{e}），本批不出题（保留已有批）")
+        return []
+
+
+def self_test():
+    """纯逻辑自检：轮换/同日替换/去重。不碰网络、不写文件。"""
+    def t(tid):
+        return {"id": tid, "category": "时事观点", "title": "t", "timeLimitSec": 180,
+                "hint": "", "primaryDim": "内容深度", "subDims": "结构清晰"}
+
+    # 保留最近 2 批
+    hot = [t(f"hot-2026120{i}-01") for i in (1, 2, 3)]
+    kept = rotate_hot(hot)
+    assert sorted(batch_date(x["id"]) for x in kept) == ["20261202", "20261203"], kept
+
+    # 同日替换：当日旧批让位新批
+    merged = [t("hot-20261207-01"), t("hot-20261207-02"), t("hot-20261206-01")]
+    today = "20261207"
+    merged = [x for x in merged if batch_date(x["id"]) != today] + [t("hot-20261207-03")]
+    assert [x["id"] for x in merged] == ["hot-20261206-01", "hot-20261207-03"], merged
+
+    # 轮换后旧批出局
+    rotated = rotate_hot(merged)
+    assert {x["id"] for x in rotated} == {"hot-20261206-01", "hot-20261207-03"}
+
+    # 去重保首见
+    assert len(dedup([t("hot-1-01"), t("hot-1-01")])) == 1
+    print("[self-test] 4/4 通过")
+
+
 def main():
     do_llm = "--llm-expand" in sys.argv
+    do_hot = "--hot" in sys.argv
+    dry = "--dry-run" in sys.argv
+    if "--self-test" in sys.argv:
+        self_test()
+        return
     topics = build_seeds()
+    # 热榜批：无 flag 重建也回填已有批（不丢）；--hot 抓新批，同日重跑替换当日批
+    hot = load_existing_hot()
+    if hot:
+        print(f"[hot] 已有 {len(hot)} 道热榜题（批次 {sorted({batch_date(t['id']) for t in hot}, reverse=True)}）")
+    if do_hot:
+        today = date.today().strftime("%Y%m%d")
+        hot = [t for t in hot if batch_date(t["id"]) != today]
+        hot = rotate_hot(hot + build_hot_batch(os.environ.get("SILICONFLOW_API_KEY", ""), dry))
+    topics = dedup(topics + hot)
     if do_llm:
         topics = llm_expand(topics)
-    topics = dedup(topics)
     validate_tags(topics)
+    if dry:
+        print("[dry-run] 验证完毕，不写文件")
+        return
     OUT.write_text(json.dumps({"topics": topics}, ensure_ascii=False, indent=1),
                    encoding="utf-8")
     # 统计

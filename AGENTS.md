@@ -5,7 +5,7 @@
 - 测试 `flutter test`（144 个，全绿是放行标准）；静态 `flutter analyze`
 - merge PR 前先 `gh pr checks` 等 CI 绿——CI 红不合并（2026-12-03 起红着三天没人看的事故后立规）
 - 素材管线 `python tools/build_materials.py`（txt→materials.json，重跑前素材在 assets_src/texts/<分类>/）
-- 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`）
+- 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`；`--hot` 热榜保鲜批——抓 60s API 微博/知乎热榜 + LLM 改写进时事观点，每批≤5 保 2 批，无 flag 重建不丢批，`--dry-run` 只抓榜不调 LLM，`--self-test` 纯逻辑自检）
 - 发版 `python tools/release.py`（构建+标准命名 yanxu-vX.Y.Z-release.apk）
 - 提交钩子已装：pre-commit 跑 UTF-8/BOM 检查 + analyze error 门
 
