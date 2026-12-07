@@ -610,108 +610,116 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           ),
         // 倒计时/进度
         Expanded(
-          child: Center(
-            child: _stage == _Stage.done || _stage == _Stage.failed
-                ? _buildResult(context, topic)
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // idle 大计时器预告（audit P1-1：中部空洞锚点）——
-                      // 灰化衬线钟摆展示本期限时，正式录音时同位置变墨绿倒计时
-                      if (_stage == _Stage.idle) ...[
-                        Text(
-                          _fmt(Duration(seconds: _limitSec)),
-                          style: AppTypography.timer.copyWith(
-                            color: AppColors.cardBorder,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _inFollowup ? '接住它 · 准备好就按下录音' : '准备好就按下录音',
-                          style: AppTypography.body.copyWith(
-                            color: Theme.of(context).hintColor,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _inFollowup
-                              ? '限时 60 秒 · 只评应变力 · 到点自动保存'
-                              : '限时 ${_limitSec ~/ 60} 分钟 · 到点自动保存评审',
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.hint,
-                          ),
-                        ),
-                      ] else ...[
-                        Text(
-                          _stageSubtitle(),
-                          style: AppTypography.body.copyWith(
-                            color: Theme.of(context).hintColor,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        if (inRecording)
-                          // 最后 10 秒：红色 + 字号逐级放大 + 轻微脉冲，压迫感拉满
-                          AnimatedScale(
-                            scale: remain <= 10 ? 1.3 : 1.0,
-                            duration: motionOf(context, base: 300),
-                            curve: Curves.easeOutCubic,
-                            child: AnimatedDefaultTextStyle(
-                              duration: motionOf(context, base: 300),
-                              style: AppTypography.timer.copyWith(
-                                // 基准 56（衬线），进入最后 10 秒整体放大（AnimatedScale 承担）
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                                color: remain <= 10
-                                    ? AppColors.danger
-                                    : Theme.of(context).colorScheme.primary,
-                              ),
-                              child: Text(
-                                _fmt(Duration(seconds: remain.clamp(0, limit))),
-                              ),
+          // audit R1：计时器簇贴向底部录音钮，消中部死带；结果态仍居中
+          child: _stage == _Stage.done || _stage == _Stage.failed
+              ? Center(child: _buildResult(context, topic))
+              : Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // idle 大计时器预告（audit P1-1：中部空洞锚点）——
+                        // 灰化衬线钟摆展示本期限时，正式录音时同位置变墨绿倒计时
+                        if (_stage == _Stage.idle) ...[
+                          Text(
+                            _fmt(Duration(seconds: _limitSec)),
+                            style: AppTypography.timer.copyWith(
+                              // audit R2：idle 唯一主体用 cardBorder 画 1.2:1 隐身，换 hint 可读但不抢
+                              color: AppColors.hint,
                             ),
                           ),
-                        if (inRecording)
+                          const SizedBox(height: 12),
                           Text(
-                            '已录 ${_fmt(_elapsed)}',
-                            style: AppTypography.meta.copyWith(
+                            _inFollowup ? '接住它 · 准备好就按下录音' : '准备好就按下录音',
+                            style: AppTypography.body.copyWith(
                               color: Theme.of(context).hintColor,
                             ),
                           ),
-                        if (_stage == _Stage.saving ||
-                            _stage == _Stage.transcribing ||
-                            _stage == _Stage.reviewing) ...[
-                          const CircularProgressIndicator(),
-                          const SizedBox(height: 12),
-                          // 等待期可回放刚录的音频（音频已落盘，干等是体验空洞）
-                          if (_attemptId != null)
-                            TextButton.icon(
-                              icon: const Icon(
-                                Icons.play_circle_outline,
-                                size: 18,
-                              ),
-                              label: const Text(
-                                '回放本段录音',
-                                style: AppTypography.body,
-                              ),
-                              onPressed: () async {
-                                try {
-                                  await ref
-                                      .read(recordingListProvider.notifier)
-                                      .togglePlay(
-                                        _attemptId!,
-                                        p.basename(_path!),
-                                      );
-                                } catch (e) {
-                                  if (context.mounted) showErr(context, e);
-                                }
-                              },
+                          const SizedBox(height: 6),
+                          Text(
+                            _inFollowup
+                                ? '限时 60 秒 · 只评应变力 · 到点自动保存'
+                                : '限时 ${_limitSec ~/ 60} 分钟 · 到点自动保存评审',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.hint,
                             ),
+                          ),
+                        ] else ...[
+                          Text(
+                            _stageSubtitle(),
+                            style: AppTypography.body.copyWith(
+                              color: Theme.of(context).hintColor,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (inRecording)
+                            // 最后 10 秒：红色 + 字号逐级放大 + 轻微脉冲，压迫感拉满
+                            AnimatedScale(
+                              scale: remain <= 10 ? 1.3 : 1.0,
+                              duration: motionOf(context, base: 300),
+                              curve: Curves.easeOutCubic,
+                              child: AnimatedDefaultTextStyle(
+                                duration: motionOf(context, base: 300),
+                                style: AppTypography.timer.copyWith(
+                                  // 基准 56（衬线），进入最后 10 秒整体放大（AnimatedScale 承担）
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: remain <= 10
+                                      ? AppColors.danger
+                                      : Theme.of(context).colorScheme.primary,
+                                ),
+                                child: Text(
+                                  _fmt(
+                                    Duration(seconds: remain.clamp(0, limit)),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (inRecording)
+                            Text(
+                              '已录 ${_fmt(_elapsed)}',
+                              style: AppTypography.meta.copyWith(
+                                color: Theme.of(context).hintColor,
+                              ),
+                            ),
+                          if (_stage == _Stage.saving ||
+                              _stage == _Stage.transcribing ||
+                              _stage == _Stage.reviewing) ...[
+                            const CircularProgressIndicator(),
+                            const SizedBox(height: 12),
+                            // 等待期可回放刚录的音频（音频已落盘，干等是体验空洞）
+                            if (_attemptId != null)
+                              TextButton.icon(
+                                icon: const Icon(
+                                  Icons.play_circle_outline,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  '回放本段录音',
+                                  style: AppTypography.body,
+                                ),
+                                onPressed: () async {
+                                  try {
+                                    await ref
+                                        .read(recordingListProvider.notifier)
+                                        .togglePlay(
+                                          _attemptId!,
+                                          p.basename(_path!),
+                                        );
+                                  } catch (e) {
+                                    if (context.mounted) showErr(context, e);
+                                  }
+                                },
+                              ),
+                          ],
                         ],
                       ],
-                    ],
+                    ),
                   ),
-          ),
+                ),
         ),
         // 控制条
         if (inRecording)
@@ -1093,7 +1101,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                         '到期重练',
                         style: AppTypography.caption.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: AppColors.warn,
+                          color: AppColors.warnText,
                         ),
                       ),
                     ),

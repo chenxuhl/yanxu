@@ -279,7 +279,7 @@ class _ProgressCard extends StatelessWidget {
                         : '最近 5 次比之前低 ${delta.abs().toStringAsFixed(1)} 分，稳住',
                     style: AppTypography.meta.copyWith(
                       color: delta >= 0
-                          ? AppColors.good
+                          ? AppColors.goodText
                           : Theme.of(context).colorScheme.error,
                     ),
                   ),
@@ -330,13 +330,12 @@ class _AttemptTile extends ConsumerWidget {
         ),
         title: Text(
           topic?.title ?? a.topicId,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppTypography.listTitle,
         ),
         subtitle: Text(
-          '${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒'
-          '${a.transcript == null ? ' · 待转写' : ''}',
+          '${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒',
           style: AppTypography.meta.copyWith(
             color: Theme.of(context).hintColor,
           ),
@@ -344,6 +343,22 @@ class _AttemptTile extends ConsumerWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // audit R4：状态是信息不是元数据，出列做徽章
+            if (a.transcript == null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.warn.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '待转写',
+                  style: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.warnText,
+                  ),
+                ),
+              ),
             if (score != null)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
