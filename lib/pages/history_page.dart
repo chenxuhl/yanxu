@@ -34,9 +34,10 @@ class HistoryPage extends ConsumerWidget {
 
 /// 两个列表页共用的行 UI 与操作（播放/分享/删除走控制器，错误统一提示）。
 /// [title] 默认为录音时间；全部录音页传素材名。
+/// [onTap] 点行回调（全部录音页传「跳该素材历史页」定位单条，IDEAS ①轮搭车）。
 Widget recordingRow(BuildContext context, WidgetRef ref, AppDb db, Recording r,
     bool playing,
-    {String? title, Key? key}) {
+    {String? title, Key? key, VoidCallback? onTap}) {
   final controller = ref.read(recordingListProvider.notifier);
   Future<void> guarded(Future<void> Function() action) async {
     try {
@@ -54,6 +55,7 @@ Widget recordingRow(BuildContext context, WidgetRef ref, AppDb db, Recording r,
     margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
     child: ListTile(
     key: key,
+    onTap: onTap,
     leading: Icon(playing ? Icons.graphic_eq : Icons.play_circle_outline,
         color: playing ? AppColors.danger : null),
     title: Text(title ?? fmtDateTime(r.createdAt),

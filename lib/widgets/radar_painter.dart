@@ -85,8 +85,11 @@ class _RadarPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
             text: dim,
-            style: AppTypography.caption
-                .copyWith(color: AppColors.ink, fontWeight: FontWeight.w600)),
+            // 12px（audit P2 #8：11px 中档屏可读性临界），ink + w600 已有
+            style: AppTypography.caption.copyWith(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w600,
+                fontSize: 12)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));

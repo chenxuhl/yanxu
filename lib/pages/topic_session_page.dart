@@ -220,7 +220,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     } catch (_) {
       // 测量失败不阻塞评审管线
     }
-    ref.invalidate(homeStatsProvider);
+    ref.invalidate(practiceProgressProvider);
     ref.invalidate(attemptCountsProvider);
     ref.invalidate(abilityProfileProvider); // metrics 变了，画像重算
     // 4/3/2 重复讲（Q19）：非末轮 → 3 秒缓冲自动开下一轮；只评审最后一轮
@@ -425,10 +425,22 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   @override
   Widget build(BuildContext context) {
     final topicAsync = ref.watch(allTopicsProvider);
+    // 评审等待保护（IDEAS ①轮方案 A）：保存/转写/评审中拦住返回，
+    // 中途退出丢了报告且用户不知可去历史补看；录音/暂停仍走丢弃确认。
+    final busy = _stage == _Stage.saving ||
+        _stage == _Stage.transcribing ||
+        _stage == _Stage.reviewing;
     return PopScope(
-      canPop: _stage != _Stage.recording && _stage != _Stage.paused,
+      canPop: !busy &&
+          _stage != _Stage.recording &&
+          _stage != _Stage.paused,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
+        if (busy) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('转写评审中，别走开，马上好；完成后可自由离开')));
+          return;
+        }
         final discard = await confirmDiscardRecording(context);
         if (discard && mounted) {
           _uiTicker?.cancel();

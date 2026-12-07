@@ -166,7 +166,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
         final recId = await ref
             .read(dbProvider)
             .addRecording(widget.materialId, p.basename(s.path), sec);
-        ref.invalidate(homeStatsProvider);
+        ref.invalidate(practiceProgressProvider);
         ref.invalidate(recordingCountsProvider);
         // v0.13 吐字近似：后台转写 vs 原文比对（无 key 静默跳过，跟读保持离线习惯）
         unawaited(_articulate(recId, p.basename(s.path)));

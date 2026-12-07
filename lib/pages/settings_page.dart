@@ -104,7 +104,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ]),
                 const SizedBox(height: 24),
-                Text(
+                // 可选中复制（audit P2 #6 短期方案）：不用手动抄网址
+                SelectableText(
                   'key 获取：cloud.siliconflow.cn 登录后，左侧 API 密钥页新建。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

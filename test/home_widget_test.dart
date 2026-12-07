@@ -1,10 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:yanxu/data/db.dart';
+import 'package:yanxu/data/materials.dart';
+import 'package:yanxu/data/providers.dart';
+import 'package:yanxu/data/topics.dart';
 import 'package:yanxu/pages/home_page.dart';
 
 /// 回归测试：首页瀑布流必须渲染出素材卡。
@@ -34,4 +39,74 @@ void main() {
     // 单篇素材同时出现在「今日推荐」和瀑布流，故断言 findsWidgets
     expect(find.text('测试篇'), findsWidgets);
   });
+
+  testWidgets('首页进度卡零态：从未练过不亮卡', (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      fakeMaterials(),
+      fakeTopics(),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('连续练习'), findsNothing);
+  });
+
+  testWidgets('首页进度卡：练过一次三指标出现', (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.addRecording('t1', 'x.m4a', 125);
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      fakeMaterials(),
+      fakeTopics(),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('连续练习'), findsOneWidget);
+    expect(find.text('1 天'), findsOneWidget);
+    expect(find.text('1 次'), findsOneWidget);
+    expect(find.text('2 分钟'), findsOneWidget); // 125/60 → 四舍五入 2
+  });
 }
+
+/// 素材/题库直接 override——asset mock 跨用例不稳（未应答的 channel
+/// 消息会让处方卡 spinner 永动，pumpAndSettle 永不收尾）；
+/// 进度卡只吃 db，素材题库内容与断言无关。
+Override fakeTopics() => topicsProvider.overrideWith((ref) async => const [
+      Topic(
+          id: 'cur-001',
+          category: '时事观点',
+          title: '你怎么看远程办公？',
+          timeLimitSec: 180),
+    ]);
+
+Override fakeMaterials() => materialsProvider.overrideWith((ref) async => [
+      Material2(
+          id: 't1',
+          title: '测试篇',
+          author: '张三',
+          body: '第一句。第二句。',
+          annotated: '第一句。第二句。',
+          sentences: const ['第一句。'],
+          category: '童话故事'),
+    ]);
