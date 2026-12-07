@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:drift/drift.dart' show Value;
@@ -37,7 +39,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
         actions: [
           // 实测入口（GLOSSARY Q17）：面试=考试，成绩不进画像
           IconButton(
-            icon: const Icon(Icons.school_outlined),
+            icon: AppIcon(AppIcons.school),
             tooltip: '实测（面试）',
             onPressed: () => context.push('/assessment'),
           ),
@@ -50,12 +52,12 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.auto_awesome_outlined),
+                : AppIcon(AppIcons.sparkle),
             tooltip: _generating ? '生成中…' : 'AI 生成新话题（按当前分类）',
             onPressed: _generating ? null : _generateTopics,
           ),
           IconButton(
-            icon: const Icon(Icons.library_music_outlined),
+            icon: AppIcon(AppIcons.note),
             tooltip: '挑战录音库',
             onPressed: () => context.push('/attempts-library'),
           ),
@@ -96,10 +98,10 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                 child: TextField(
                   onChanged: (v) => setState(() => _query = v.trim()),
                   // 边框/底色走全局 inputDecorationTheme（audit P1-2）
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     hintText: '搜话题…（重练某道题不用翻列表）',
-                    prefixIcon: Icon(Icons.search, size: 20),
+                    prefixIcon: AppIcon(AppIcons.search, size: 20),
                     contentPadding: EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
@@ -167,8 +169,8 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                                   if (isCustom)
                                     GestureDetector(
                                       onTap: () => _deleteCustom(t.id),
-                                      child: const Icon(
-                                        Icons.delete_outline,
+                                      child: AppIcon(
+                                        AppIcons.trash,
                                         size: 18,
                                         color: AppColors.hint,
                                       ),
@@ -181,7 +183,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: accent.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
                                       isCustom ? 'AI 生成' : t.category,
@@ -192,7 +194,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                                     ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.chevron_right, size: 18),
+                                  AppIcon(AppIcons.chevronRight, size: 18),
                                 ],
                               ),
                               onTap: () =>

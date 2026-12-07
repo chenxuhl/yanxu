@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/app_icons.dart';
+
 import '../widgets/app_typography.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,8 +74,8 @@ Widget recordingRow(
     child: ListTile(
       key: key,
       onTap: onTap,
-      leading: Icon(
-        playing ? Icons.graphic_eq : Icons.play_circle_outline,
+      leading: AppIcon(
+        playing ? AppIcons.waveform : AppIcons.playCircle,
         color: playing ? AppColors.danger : null,
       ),
       title: Text(
@@ -88,17 +90,17 @@ Widget recordingRow(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: Icon(playing ? Icons.stop : Icons.play_arrow),
+            icon: AppIcon(playing ? AppIcons.stop : AppIcons.play),
             onPressed: () =>
                 guarded(() => controller.togglePlay(r.id, r.filePath)),
           ),
           IconButton(
-            icon: const Icon(Icons.ios_share),
+            icon: AppIcon(AppIcons.share),
             tooltip: '导出/分享',
             onPressed: () => guarded(() => controller.share(r.filePath)),
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline),
+            icon: AppIcon(AppIcons.trash),
             onPressed: () => guarded(() => controller.delete(db, r)),
           ),
         ],

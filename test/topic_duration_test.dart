@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:yanxu/widgets/app_icons.dart';
 import 'package:drift/native.dart';
 
 import 'package:yanxu/data/db.dart';
@@ -73,16 +75,16 @@ void main() {
     await tester.pumpAndSettle();
 
     // 开始录音
-    await tester.tap(find.byIcon(Icons.mic));
+    await tester.tap(appIcon(AppIcons.mic));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byIcon(Icons.stop), findsOneWidget, reason: '进入录音态');
+    expect(appIcon(AppIcons.stop), findsOneWidget, reason: '进入录音态');
 
     // 前进 20s
     fakeNow = fakeNow.add(const Duration(seconds: 20));
     await tester.pump(const Duration(seconds: 1));
 
     // 暂停 5s（墙钟在走但不计时）——点 IconButton 的 pause 图标（文本不可点）
-    await tester.tap(find.byIcon(Icons.pause));
+    await tester.tap(appIcon(AppIcons.pause));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -93,7 +95,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // 继续录 20s（暂停态图标是 play_arrow，点 IconButton）
-    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.tap(appIcon(AppIcons.play));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -101,7 +103,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // 结束（40s ≥ 30 → 入库）
-    await tester.tap(find.byIcon(Icons.stop));
+    await tester.tap(appIcon(AppIcons.stop));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 150));
     }
@@ -166,9 +168,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.mic));
+    await tester.tap(appIcon(AppIcons.mic));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byIcon(Icons.stop), findsOneWidget);
+    expect(appIcon(AppIcons.stop), findsOneWidget);
 
     // 假钟推进到 61 秒（每次 pump 让 1s timer 走一拍）
     for (var i = 0; i < 62; i++) {
@@ -176,7 +178,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     // 到点必须触发自动停止：不再有结束按钮，且已入库
-    expect(find.byIcon(Icons.stop), findsNothing,
+    expect(appIcon(AppIcons.stop), findsNothing,
         reason: '倒计时归零必须自动停止（此前录音无限继续）');
     final rows = await db.attemptsOf('cur-001');
     expect(rows, isNotEmpty, reason: '到点自动停止后必须入库');
@@ -184,3 +186,7 @@ void main() {
         reason: '到点时长 ≈ 60s');
   });
 }
+
+/// AppIcon 无 IconData 可用 byIcon——按 IconDef 身份找。
+Finder appIcon(IconDef def) =>
+    find.byWidgetPredicate((w) => w is AppIcon && identical(w.def, def));

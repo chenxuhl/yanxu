@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/app_icons.dart';
+
 import '../services/siliconflow.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
@@ -38,8 +40,8 @@ class ReviewCard extends StatelessWidget {
             // 标题行：衬线标题独立一行，图例 caption 收到次行（窄屏不挤）
             Row(
               children: [
-                Icon(
-                  Icons.assessment_outlined,
+                AppIcon(
+                  AppIcons.bars,
                   size: 18,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -124,8 +126,8 @@ class ReviewCard extends StatelessWidget {
               if (speechRateOf(transcript!, durationSec ?? 0) != null) ...[
                 Row(
                   children: [
-                    Icon(
-                      Icons.speed,
+                    AppIcon(
+                      AppIcons.gauge,
                       size: 14,
                       color: Theme.of(context).hintColor,
                     ),

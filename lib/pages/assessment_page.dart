@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -86,7 +88,7 @@ class AssessmentPage extends ConsumerWidget {
                     subtitle: Text('${t.timeLimitSec ~/ 60} 分钟',
                         style: AppTypography.caption
                             .copyWith(color: AppColors.hint)),
-                    trailing: const Icon(Icons.chevron_right, size: 18),
+                    trailing: AppIcon(AppIcons.chevronRight, size: 18),
                     onTap: () => context.push('/topic-session/${t.id}'),
                   ),
                 ),

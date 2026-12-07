@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
@@ -327,17 +329,17 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.text_decrease),
+              icon: AppIcon(AppIcons.textDecrease),
               tooltip: '减小字号',
               onPressed: () => _bumpFontSize(-2),
             ),
             IconButton(
-              icon: const Icon(Icons.text_increase),
+              icon: AppIcon(AppIcons.textIncrease),
               tooltip: '增大字号',
               onPressed: () => _bumpFontSize(2),
             ),
             IconButton(
-              icon: const Icon(Icons.history),
+              icon: AppIcon(AppIcons.history),
               onPressed: () => context.push('/history/${widget.materialId}'),
             ),
           ],
@@ -467,14 +469,14 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                               children: [
                                 CircleButton(
-                                  icon: Icons.stop,
+                                  icon: AppIcons.stop,
                                   label: '结束',
                                   background: AppColors.danger,
                                   foreground: Colors.white,
                                   onPressed: _toggleRecord,
                                 ),
                                 CircleButton(
-                                  icon: paused ? Icons.play_arrow : Icons.pause,
+                                  icon: paused ? AppIcons.play : AppIcons.pause,
                                   label: paused ? '继续' : '暂停',
                                   background: AppColors.desk,
                                   foreground: AppColors.ink,
@@ -493,7 +495,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                                       radius: 36,
                                       backgroundColor: AppColors.primary,
                                       child: IconButton(
-                                        icon: const Icon(Icons.mic, size: 34),
+                                        icon: AppIcon(AppIcons.mic, size: 34),
                                         color: Colors.white,
                                         onPressed: _toggleRecord,
                                       ),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -90,15 +92,15 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
       appBar: AppBar(
         title: Text(_selectMode ? '已选 ${_selected.length} 项' : '挑战录音库'),
         leading: _selectMode
-            ? IconButton(icon: const Icon(Icons.close), onPressed: _exitSelect)
+            ? IconButton(icon: AppIcon(AppIcons.close), onPressed: _exitSelect)
             : null,
         actions: [
           if (_selectMode)
             IconButton(
-              icon: Icon(
+              icon: AppIcon(
                 _selected.length == (attemptsAsync.valueOrNull?.length ?? 0)
-                    ? Icons.deselect
-                    : Icons.select_all,
+                    ? AppIcons.square
+                    : AppIcons.checkSquare,
               ),
               tooltip: '全选/取消',
               onPressed: () => setState(() {
@@ -118,8 +120,8 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
         error: (e, _) => Center(child: Text('加载失败: $e')),
         data: (rows) {
           if (rows.isEmpty) {
-            return const Center(
-              child: _EmptyHint(icon: Icons.mic_external_on, text: '还没有挑战记录'),
+            return Center(
+              child: _EmptyHint(icon: AppIcons.mic, text: '还没有挑战记录'),
             );
           }
           final topics = ref.watch(allTopicsProvider).valueOrNull;
@@ -155,10 +157,10 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                               ? _selected.remove(a.id)
                               : _selected.add(a.id),
                         ),
-                        secondary: Icon(
+                        secondary: AppIcon(
                           a.id == playingId
-                              ? Icons.graphic_eq
-                              : Icons.play_circle_outline,
+                              ? AppIcons.waveform
+                              : AppIcons.playCircle,
                           color: a.id == playingId ? AppColors.danger : null,
                         ),
                         title: Text(
@@ -196,7 +198,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                           onPressed: _selected.isEmpty
                               ? null
                               : () => _batchShare(rows),
-                          icon: const Icon(Icons.ios_share),
+                          icon: AppIcon(AppIcons.share),
                           label: const Text('导出'),
                         ),
                         TextButton.icon(
@@ -206,7 +208,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                           onPressed: _selected.isEmpty
                               ? null
                               : () => _batchDelete(ref.read(dbProvider), rows),
-                          icon: const Icon(Icons.delete_outline),
+                          icon: AppIcon(AppIcons.trash),
                           label: const Text('删除'),
                         ),
                       ],
@@ -265,8 +267,8 @@ class _ProgressCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    delta >= 0 ? Icons.trending_up : Icons.trending_down,
+                  AppIcon(
+                    delta >= 0 ? AppIcons.trendingUp : AppIcons.trendingDown,
                     size: 14,
                     color: delta >= 0
                         ? AppColors.good
@@ -314,8 +316,8 @@ class _AttemptTile extends ConsumerWidget {
       margin: const EdgeInsets.only(top: 12),
       child: ListTile(
         leading: IconButton(
-          icon: Icon(
-            playing ? Icons.graphic_eq : Icons.play_circle_outline,
+          icon: AppIcon(
+            playing ? AppIcons.waveform : AppIcons.playCircle,
             color: playing ? AppColors.danger : null,
           ),
           onPressed: () async {
@@ -349,7 +351,7 @@ class _AttemptTile extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.warn.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   '待转写',
@@ -367,7 +369,7 @@ class _AttemptTile extends ConsumerWidget {
                     context,
                     score,
                   ).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   score.toStringAsFixed(1),
@@ -377,7 +379,7 @@ class _AttemptTile extends ConsumerWidget {
                   ),
                 ),
               ),
-            const Icon(Icons.chevron_right, size: 18),
+            AppIcon(AppIcons.chevronRight, size: 18),
           ],
         ),
         onTap: () => context.push('/topic-history/${a.topicId}'),
@@ -389,7 +391,7 @@ class _AttemptTile extends ConsumerWidget {
 
 /// 空态统一件（与话题历史页同款）。
 class _EmptyHint extends StatelessWidget {
-  final IconData icon;
+  final IconDef icon;
   final String text;
   const _EmptyHint({required this.icon, required this.text});
 
@@ -399,7 +401,7 @@ class _EmptyHint extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 40, color: Theme.of(context).hintColor),
+          AppIcon(icon, size: 40, color: Theme.of(context).hintColor),
           const SizedBox(height: 12),
           Text(text, style: AppTypography.serifTitle),
         ],

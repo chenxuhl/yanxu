@@ -1,6 +1,8 @@
 // ponytail: material.dart 弃用是 info 级；material_ui 在 3.50 stable 尚不可用，保持旧入口
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'pages/home_page.dart';
@@ -114,7 +116,7 @@ class YanxuApp extends StatelessWidget {
           backgroundColor: seed,
           foregroundColor: Colors.white,
           shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
+            borderRadius: BorderRadius.all(Radius.circular(12)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
         ),
@@ -204,20 +206,20 @@ class _ShellTabsState extends State<ShellTabs> {
           child: NavigationBar(
             selectedIndex: _index,
             onDestinationSelected: (i) => _page.jumpToPage(i),
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.menu_book_outlined),
-                selectedIcon: Icon(Icons.menu_book),
+                icon: AppIcon(AppIcons.bookOpen),
+                selectedIcon: AppIcon(AppIcons.bookOpen),
                 label: '跟读',
               ),
               NavigationDestination(
-                icon: Icon(Icons.forum_outlined),
-                selectedIcon: Icon(Icons.forum),
+                icon: AppIcon(AppIcons.forum),
+                selectedIcon: AppIcon(AppIcons.forum),
                 label: '即兴挑战',
               ),
               NavigationDestination(
-                icon: Icon(Icons.hexagon_outlined),
-                selectedIcon: Icon(Icons.hexagon),
+                icon: AppIcon(AppIcons.hexagon),
+                selectedIcon: AppIcon(AppIcons.hexagon),
                 label: '画像',
               ),
             ],

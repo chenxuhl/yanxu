@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:go_router/go_router.dart';
@@ -31,12 +33,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         title: const Text('言序'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.library_music_outlined),
+            icon: AppIcon(AppIcons.note),
             tooltip: '全部录音',
             onPressed: () => context.push('/recordings'),
           ),
           IconButton(
-            icon: const Icon(Icons.settings_outlined),
+            icon: AppIcon(AppIcons.sliders),
             tooltip: '设置',
             onPressed: () => context.push('/settings'),
           ),
@@ -171,8 +173,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                 children: [
                   Row(
                     children: [
-                      const Icon(
-                        Icons.task_alt,
+                      AppIcon(
+                        AppIcons.checkCircle,
                         size: 15,
                         color: AppColors.primary,
                       ),
@@ -195,7 +197,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.warn.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '到期重练',
@@ -212,7 +214,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           rx.drill432 ? '重复讲 4/3/2' : rx.dim,
@@ -239,8 +241,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(
-                        Icons.my_location,
+                      AppIcon(
+                        AppIcons.target,
                         size: 13,
                         color: AppColors.hint,
                       ),
@@ -410,7 +412,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.graphic_eq, size: 11, color: accent),
+                      AppIcon(AppIcons.waveform, size: 11, color: accent),
                       const SizedBox(width: 3),
                       Text(
                         '$recs 条录音',

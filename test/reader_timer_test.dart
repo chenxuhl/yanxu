@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:yanxu/widgets/app_icons.dart';
 import 'package:drift/native.dart';
 
 import 'package:yanxu/data/db.dart';
@@ -74,13 +76,13 @@ void main() {
     expect(find.text('准备就绪'), findsOneWidget);
 
     // 点录音钮。录音启动后 _ticker.repeat() 永不 settle，只能定长 pump
-    await tester.tap(find.byIcon(Icons.mic));
+    await tester.tap(appIcon(AppIcons.mic));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
     // 诊断断言 1：录音已启动（结束圆钮出现）
-    expect(find.byIcon(Icons.stop), findsOneWidget,
+    expect(appIcon(AppIcons.stop), findsOneWidget,
         reason: '点击录音后应出现「结束」圆钮');
 
     // 诊断断言 2：状态文本切到「录音中」（此前被「已读到底部」抢占 = 真根因）
@@ -97,3 +99,7 @@ void main() {
         reason: '假钟推进 2s 后录音时长必须 ≥2（回归锁：恒 0 不跳动）');
   });
 }
+
+/// AppIcon 无 IconData 可用 byIcon——按 IconDef 身份找。
+Finder appIcon(IconDef def) =>
+    find.byWidgetPredicate((w) => w is AppIcon && identical(w.def, def));
