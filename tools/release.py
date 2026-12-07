@@ -30,7 +30,10 @@ def main():
 
     if "--publish" in sys.argv:
         notes = input("Release notes (一行): ") or f"yanxu v{name}"
-        run(f'gh release create v{name} "{dst}" --title "言序 v{name}" --notes "{notes}"')
+        # notes 走 UTF-8 临时文件（--notes-file）：内联 --notes 经 cmd shell 会双重编码成乱码
+        notes_file = ROOT / "build" / "release_notes.txt"
+        notes_file.write_text(notes, encoding="utf-8")
+        run(f'gh release create v{name} "{dst}" --title "言序 v{name}" --notes-file "{notes_file}"')
         # 发版标记：干净树也留 chore 提交（--allow-empty），否则 publish 最后一步必炸
         run("git add -A && git commit --allow-empty -m "
             f'"chore: 发布 v{name}" && git push')
