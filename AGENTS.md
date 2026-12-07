@@ -20,6 +20,7 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - 模拟器起后**不要**跑 `adb kill-server`：emulator 与 adb 守护进程的握手会断，`wait-for-device` 永挂（boot 完也不报告）；救法 `adb start-server`
 - path_provider：MethodChannel `plugins.flutter.io/path_provider` → 返回临时目录字符串
 - widget 测试里 pump 推进的是虚拟时钟，**Duration.now 不跟 fake 钟走**；时长类测试必须 override `clockProvider`（时序类的曾因缺它白查一轮）
+- **asset mock 跨 testWidgets 会失灵**（v0.10.4 教训）：同文件前一个用例设过 `setMockMessageHandler('flutter/assets',…)` 后，后续用例里 channel 消息可能永不应答 → 依赖 asset 的 provider 永远 loading → 处方卡 spinner 永动 → `pumpAndSettle` 挂死；页级 widget 测试要素材/题库时**直接 override `materialsProvider`/`topicsProvider`**，别依赖 asset mock（home_widget_test 进度卡用例即此写法）
 
 ## 模拟器（Orca emulator 子命令）
 
