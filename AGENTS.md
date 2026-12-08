@@ -44,7 +44,8 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - `docs/design-audit-20261203.md`：全 app 设计评审报告（P1~P3 分级）——做 UI 改动前先对照，修完复检对应屏
 - `docs/adr/ADR-0001-重构触发条件.md`：任何内部质量重构提议前必读——只为搭车或阻塞开轮，不为内部质量单独开轮
 - `docs/adr/ADR-0002-跟读不做TTS范音.md`：动跟读 tab 或考虑加音频前必读——跟读定位脱敏+流利度，不引入 TTS
-- 录音会话时长唯一公式在 RecordingSession（lib/data/recording_session.dart）；会话页（即兴挑战）暂有手写副本——改时长逻辑两处都要动，迁移债记录于 2026-11-17 grilling 共识
+- 录音会话时长唯一公式在 RecordingSession（lib/data/recording_session.dart），reader 与即兴/排练会话共用（2026-12-08 架构巡检轮收编了会话页手写副本；振幅采样也内化在该 module，测试环境经 ampSamplingProvider 关）
+- 派生缓存唯二失效点 = dbAttemptsProvider / dbRecordingsProvider（providers.dart）：画像/短板/进度/计数/各列表全部 watch 派生，新增落库点只 invalidate 这两个，不得单独失效派生 provider（2026-12-08 架构巡检轮定案）
 - LLM 评审 schema：非整数分一律拒收（`parseReview` FormatException→重试），评审 JSON 用 jsonEncode 存库
 - key 从不硬编码：SharedPreferences `siliconflow_api_key`，设置页自填
 

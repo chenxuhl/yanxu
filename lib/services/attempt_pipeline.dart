@@ -15,12 +15,16 @@ class AttemptOutcome {
   final AttemptStage? failedAt; // 失败发生在哪个阶段
   final ReviewResult? review; // 成功时携带
   final ReviewResult? previous; // 本次评审所对比的上次（A2 展示用）
+  final String? transcript; // 本次入库的转写稿（追问轮返回；常规路调用方自取）
+  final int? attemptId; // 追问轮新建行的 id（调用方补写 metrics 用）
   const AttemptOutcome({
     required this.ok,
     this.missingKey = false,
     this.failedAt,
     this.review,
     this.previous,
+    this.transcript,
+    this.attemptId,
   });
 }
 
@@ -114,5 +118,45 @@ class AttemptPipeline {
       }
     }
     return null;
+  }
+
+  /// 追问轮管线（GLOSSARY「追问」，候选3自页面收编）：转写追问回答 →
+  /// 单角评审 → 入库。与 run 共用 key 检查/转写/回填骨架；
+  /// metrics 仍由调用方即测即存（attemptId 随 outcome 返回）。
+  Future<AttemptOutcome> runFollowup({
+    required String topicId,
+    required String filePath, // 已是文件名（resolveAudioPath 拼回）
+    required String category,
+    required String question,
+    required String originalTranscript,
+    required int durationSec,
+    void Function(AttemptStage stage)? onStage,
+  }) async {
+    final key = apiKey();
+    if (key.isEmpty) {
+      return const AttemptOutcome(ok: false, missingKey: true);
+    }
+    try {
+      _stage = AttemptStage.transcribing;
+      onStage?.call(_stage!);
+      final answer = await SiliconFlowTranscript(key)
+          .transcribe(await resolveAudioPath(filePath));
+      _stage = AttemptStage.reviewing;
+      onStage?.call(_stage!);
+      final r = await SiliconFlowFollowup(key).review(
+        category: category,
+        originalTranscript: originalTranscript,
+        question: question,
+        answer: answer,
+      );
+      final id = await db.addAttempt(topicId, filePath, durationSec);
+      await db.updateAttemptTranscript(id, answer);
+      await db.updateAttemptReview(id, encodeReview(r));
+      _stage = null;
+      return AttemptOutcome(
+          ok: true, review: r, transcript: answer, attemptId: id);
+    } catch (_) {
+      return AttemptOutcome(ok: false, failedAt: _stage);
+    }
   }
 }

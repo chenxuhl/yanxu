@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../widgets/app_icons.dart';
@@ -11,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
 
 import '../data/db.dart';
 import '../data/materials.dart' show materialById, materialsProvider;
@@ -22,7 +19,8 @@ import '../data/topics.dart';
 import '../services/attempt_pipeline.dart';
 import '../services/fluency_meter.dart';
 import '../services/siliconflow.dart';
-import '../data/recording_session.dart' show recordingFileName;
+import '../data/recording_session.dart'
+    show recordingFileName, RecordingSession, StopFailPolicy;
 import '../widgets/circle_button.dart'
     show confirmDiscardRecording, CircleButton;
 import '../widgets/review_card.dart';
@@ -61,12 +59,11 @@ enum _Stage {
 
 class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     with SingleTickerProviderStateMixin {
-  final _recorder = AudioRecorder();
   final _player = AudioPlayer();
   _Stage _stage = _Stage.idle;
   String? _failStage; // failed 时标注断在哪步
-  Duration _accumulated = Duration.zero;
-  DateTime? _segStart;
+  RecordingSession? _session; // 录音状态全权归 RecordingSession（候选1：时长公式唯一）
+  List<double?>? _lastAmp; // 停止后待写的振幅样本（追问轮 metrics 延后落库用）
   String? _path;
   Timer? _ticker;
   int? _attemptId;
@@ -79,10 +76,6 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   // 4/3/2 重复讲（Q19）：轮次与每轮限时
   int _round = 0; // 0-based
   static const _drillSecs = [240, 180, 120];
-
-  // 流畅度采样（v0.12）：录音期间 100ms 粒度振幅
-  List<double?> _ampSamples = [];
-  StreamSubscription<Amplitude>? _ampSub;
 
   int get _limitSec => widget.drill432
       ? _drillSecs[_round]
@@ -108,65 +101,42 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   void dispose() {
     _ticker?.cancel();
     _uiTicker?.cancel();
-    _ampSub?.cancel();
-    _recorder.dispose();
+    _session?.dispose();
     _player.dispose();
     super.dispose();
   }
 
-  Duration get _elapsed =>
-      _accumulated +
-      ((_segStart != null && _stage == _Stage.recording)
-          ? _now().difference(_segStart!)
-          : Duration.zero);
-
-  /// 注入时钟：生产=墙钟，测试=假钟（时长核算可测的前提，同 reader 的 clockProvider）。
-  DateTime _now() => ref.read(clockProvider)();
+  Duration get _elapsed => _session?.elapsed() ?? Duration.zero;
 
   String _fmt(Duration d) =>
       '${(d.inMinutes % 60).toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
-  Topic? _topicOf(List<Topic> all) {
-    for (final t in all) {
-      if (t.id == widget.topicId) return t;
-    }
-    return null;
-  }
+  Topic? _topicOf(List<Topic> all) => findTopic(all, widget.topicId);
 
   Timer? _uiTicker;
 
   Future<void> _startRecording() async {
     final dir = await getApplicationDocumentsDirectory();
-    _path = p.join(
-      dir.path,
-      recordingFileName('topic_${widget.topicId}', DateTime.now()),
+    final session = RecordingSession(
+      clock: ref.read(clockProvider),
+      path: p.join(
+        dir.path,
+        recordingFileName('topic_${widget.topicId}', DateTime.now()),
+      ),
     );
-    if (!await _recorder.hasPermission()) {
+    // 采样开关留在调用点（测试环境关——Timer.periodic 挂死 pumpAndSettle）
+    final ok = await session
+        .start(collectAmplitude: ref.read(ampSamplingProvider));
+    if (!ok) {
+      await session.dispose();
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('未授予录音权限，请在系统设置中开启')));
       }
       return;
     }
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.aacLc,
-        sampleRate: 44100,
-        numChannels: 1,
-        bitRate: 64000,
-      ),
-      path: _path!,
-    );
-    // 流畅度采样：100ms 粒度振幅（v0.12；测试环境关闭——Timer 挂死 pumpAndSettle）
-    _ampSamples = [];
-    _ampSub?.cancel();
-    if (ref.read(ampSamplingProvider)) {
-      _ampSub = _recorder
-          .onAmplitudeChanged(const Duration(milliseconds: 100))
-          .listen((a) => _ampSamples.add(a.current));
-    }
-    _accumulated = Duration.zero;
-    _segStart = _now();
+    _session = session;
+    _path = session.path;
     setState(() {
       _stage = _Stage.recording;
     });
@@ -183,42 +153,34 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   Future<void> _togglePause() async {
     if (_stage == _Stage.recording) {
-      _accumulated += _now().difference(_segStart!);
-      _segStart = null;
-      await _recorder.pause();
+      await _session?.pause();
       setState(() => _stage = _Stage.paused);
     } else if (_stage == _Stage.paused) {
-      await _recorder.resume();
-      _segStart = _now();
+      await _session?.resume();
       setState(() => _stage = _Stage.recording);
     }
   }
 
   /// 停止（手动或倒计时归零），进入保存与评审管线。
   Future<void> _stop() async {
+    final session = _session;
+    if (session == null) return;
     if (_stage != _Stage.recording && _stage != _Stage.paused) return;
-    if (_segStart != null) {
-      _accumulated += _now().difference(_segStart!);
-      _segStart = null;
-    }
     _uiTicker?.cancel();
-    try {
-      await _recorder.stop();
-    } catch (e) {
-      // stop 失败：录音器异常，但已计时长与半成品文件仍在——
-      // 继续走保存（宁可入库后补跑，不让用户白录）
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('录音器异常：$e'.replaceFirst('Exception: ', ''))),
-        );
-      }
+    // keep 策略（GLOSSARY 资产优先）：stop 失败文件仍保留，入库后可补跑
+    final (dur, ok) = await session.stop(onFail: StopFailPolicy.keep);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('录音器异常，已尽量保留录音')),
+      );
     }
-    final sec = _accumulated.inSeconds;
+    _lastAmp = session.drainAmplitudeSamples();
+    final sec = dur.inSeconds;
     final minSec = _inFollowup ? 20 : 30;
     if (sec < minSec) {
       // 不足最短时长：删半成品，不入库
-      final f = File(_path!);
-      if (await f.exists()) await f.delete();
+      await session.discard();
+      _session = null;
       setState(() => _stage = _Stage.idle);
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -233,15 +195,12 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     _attemptId = await db.addAttempt(widget.topicId, p.basename(_path!), sec);
     // 流畅度即测即存（v0.12 Q20）：录音停止就算，不等评审
     try {
-      await _ampSub?.cancel();
-      final stats = fluencyFromAmplitude(_ampSamples);
+      final stats = fluencyFromAmplitude(_lastAmp ?? const []);
       await db.updateAttemptMetrics(_attemptId!, jsonEncode(stats.toJson()));
     } catch (_) {
       // 测量失败不阻塞评审管线
     }
-    ref.invalidate(practiceProgressProvider);
-    ref.invalidate(attemptCountsProvider);
-    ref.invalidate(abilityProfileProvider); // metrics 变了，画像重算
+    ref.invalidate(dbAttemptsProvider); // metrics 变了：画像/进度/计数随失效点级联重算
     // 4/3/2 重复讲（Q19）：非末轮 → 3 秒缓冲自动开下一轮；只评审最后一轮
     if (widget.drill432 && _round < 2) {
       final finished = _round + 1;
@@ -270,27 +229,23 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   /// 转写 → 评审管线；重试时跳过已完成的阶段。
   /// 管线委托 AttemptPipeline（转写→评审→回填唯一实现）。
   Future<void> _runPipeline() async {
-    final key = await siliconflowKey();
     final attempt = await _currentAttempt();
     if (attempt == null) return; // 页面已不留状态，无从续跑
-    final db = ref.read(dbProvider);
-    final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
+    final topics = await ref.read(allTopicsProvider.future);
     final topic = _topicOf(topics);
-    final outcome =
-        await AttemptPipeline(
-          db: db,
-          apiKey: () => key ?? '',
-          resolveAudioPath: (f) async =>
-              p.join((await getApplicationDocumentsDirectory()).path, f),
-        ).run(
-          attempt,
-          title: topic?.title ?? widget.topicId,
-          category: topic?.category ?? '',
-          weaknesses: ref.read(weaknessProfileProvider).valueOrNull ?? const [],
-          // 练前目标（GLOSSARY Q4-B）：选了结构模板即为目标，喂进评审做目标-反馈对齐
-          goal: _template == null
-              ? null
-              : '$_template（${_templates[_template]!.join('→')}）',
+    // 管线构造（key/路径）集中 providers 层（候选5）；缺 key 走 outcome.missingKey
+    final outcome = await ref.read(attemptPipelineProvider.future).then(
+          (p) => p.run(
+            attempt,
+            title: topic?.title ?? widget.topicId,
+            category: topic?.category ?? '',
+            weaknesses:
+                ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+            // 练前目标（GLOSSARY Q4-B）：选了结构模板即为目标，喂进评审做目标-反馈对齐
+            goal: _template == null
+                ? null
+                : '$_template（${_templates[_template]!.join('→')}）',
+          ),
         );
     if (!mounted) return;
     if (outcome.missingKey) {
@@ -307,10 +262,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       _transcript ??= attempt.transcript;
       // 新评审入库 → 画像缓存戳失效（下次打开画像页重算）；
       // 总览/历史 provider 在栈下页面仍存活，必须手动失效（v0.7.1 病修）
-      ref.invalidate(weaknessProfileProvider);
-      ref.invalidate(abilityProfileProvider);
-      ref.invalidate(attemptsProvider(widget.topicId));
-      ref.invalidate(allAttemptsProvider);
+      // 新评审入库：派生缓存（画像/短板/历史/总览）随 dbAttempts 级联刷新（候选2）
+      ref.invalidate(dbAttemptsProvider);
       HapticFeedback.mediumImpact(); // 评审出炉的完成反馈
       setState(() => _stage = _Stage.done);
     } else {
@@ -342,12 +295,34 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     return null;
   }
 
-  /// 追问轮管线（v0.14 应变力真测量）：转写追问回答 → 单角评审 → 入库。
-  /// ponytail: 手写小管线不走 AttemptPipeline（常规评审对比逻辑不适用）；
-  /// ADR-0001 收口时并入。
+  /// 追问轮管线（GLOSSARY「追问」）：骨架已收进 AttemptPipeline.runFollowup
+  /// （候选3）；页面只剩状态映射与 metrics 补写。
   Future<void> _runFollowupPipeline() async {
-    final key = await siliconflowKey();
-    if (key == null || key.isEmpty) {
+    final topics = await ref.read(allTopicsProvider.future);
+    final topic = _topicOf(topics);
+    setState(() => _stage = _Stage.transcribing);
+    final fileName = p.basename(_path!);
+    final outcome = await ref.read(attemptPipelineProvider.future).then(
+          (pipeline) => pipeline.runFollowup(
+            topicId: widget.topicId,
+            filePath: fileName,
+            category: topic?.category ?? '',
+            question: _followupQ ?? '',
+            originalTranscript: _origTranscript ?? '',
+            durationSec: _durationSec ?? 0, // 追问轮时长即上一段陈述时长（与旧口径一致）
+            onStage: (stage) {
+              if (mounted) {
+                setState(() {
+                  _stage = stage == AttemptStage.transcribing
+                      ? _Stage.transcribing
+                      : _Stage.reviewing;
+                });
+              }
+            },
+          ),
+        );
+    if (!mounted) return;
+    if (outcome.missingKey) {
       _noKey = true;
       setState(() {
         _stage = _Stage.failed;
@@ -355,64 +330,28 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       });
       return;
     }
-    final db = ref.read(dbProvider);
-    final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
-    final topic = _topicOf(topics);
-    setState(() => _stage = _Stage.transcribing);
-    String transcript;
-    try {
-      transcript = await SiliconFlowTranscript(key).transcribe(
-        p.join(
-          (await getApplicationDocumentsDirectory()).path,
-          p.basename(_path!),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _stage = _Stage.failed;
-        _failStage = 'transcribe';
-      });
-      return;
-    }
-    setState(() => _stage = _Stage.reviewing);
-    try {
-      final r = await SiliconFlowFollowup(key).review(
-        category: topic?.category ?? '',
-        originalTranscript: _origTranscript ?? '',
-        question: _followupQ ?? '',
-        answer: transcript,
-      );
-      final sec = _accumulated.inSeconds;
-      final attemptId = await db.addAttempt(
-        widget.topicId,
-        p.basename(_path!),
-        sec,
-      );
+    if (outcome.ok) {
       // 流畅度也记（追问回答同是即兴口语，喂表达流畅角）
       try {
-        await _ampSub?.cancel();
-        final stats = fluencyFromAmplitude(_ampSamples);
-        await db.updateAttemptMetrics(attemptId, jsonEncode(stats.toJson()));
+        final stats = fluencyFromAmplitude(_lastAmp ?? const []);
+        await ref
+            .read(dbProvider)
+            .updateAttemptMetrics(outcome.attemptId!, jsonEncode(stats.toJson()));
       } catch (_) {}
-      await db.updateAttemptTranscript(attemptId, transcript);
-      await db.updateAttemptReview(attemptId, encodeReview(r));
-      if (!mounted) return;
+      ref.invalidate(dbAttemptsProvider); // 派生缓存级联（候选2）
       setState(() {
-        _review = r;
-        _transcript = transcript;
+        _review = outcome.review;
+        _transcript = outcome.transcript;
         _stage = _Stage.done;
       });
-      ref.invalidate(weaknessProfileProvider);
-      ref.invalidate(abilityProfileProvider);
-      ref.invalidate(attemptsProvider(widget.topicId));
-      ref.invalidate(allAttemptsProvider);
       HapticFeedback.mediumImpact();
-    } catch (e) {
-      if (!mounted) return;
+    } else {
+      _noKey = false;
       setState(() {
         _stage = _Stage.failed;
-        _failStage = 'review';
+        _failStage = outcome.failedAt == AttemptStage.transcribing
+            ? 'transcribe'
+            : 'review';
       });
       showErr(context, Exception('追问评审失败，可稍后重试'));
     }
@@ -427,7 +366,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     }
     setState(() => _stage = _Stage.reviewing); // 生成中复用 spinner 态
     try {
-      final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
+      final topics = await ref.read(allTopicsProvider.future);
       final topic = _topicOf(topics);
       final q = await SiliconFlowFollowup(key).generate(
         title: topic?.title ?? widget.topicId,
@@ -443,8 +382,6 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         _review = null;
         _previous = null;
         _transcript = null;
-        _accumulated = Duration.zero;
-        _segStart = null;
         _attemptId = null;
         _path = null;
         _durationSec = null;
@@ -458,7 +395,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   @override
   Widget build(BuildContext context) {
-    final topicAsync = ref.watch(allTopicsProvider);
+    final topicAsync = ref.watch(topicByIdProvider(widget.topicId));
     // 评审等待保护（IDEAS ①轮方案 A）：保存/转写/评审中拦住返回，
     // 中途退出丢了报告且用户不知可去历史补看；录音/暂停仍走丢弃确认。
     final busy =
@@ -478,31 +415,25 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         final discard = await confirmDiscardRecording(context);
         if (discard && mounted) {
           _uiTicker?.cancel();
-          try {
-            await _recorder.stop();
-          } catch (_) {}
-          final f = File(_path!);
-          if (await f.exists()) await f.delete();
+          await _session?.discard();
+          _session = null;
           if (context.mounted) Navigator.pop(context);
         }
       },
       child: Scaffold(
         appBar: AppBar(
-        title: Text(
-          widget.drill432
-              ? '重复讲 4/3/2'
-              : topicAsync.valueOrNull != null &&
-                      _topicOf(topicAsync.valueOrNull!)?.category ==
-                          kRehearsalCategory
-                  ? '真实排练'
-                  : '即兴挑战',
+          title: Text(
+            widget.drill432
+                ? '重复讲 4/3/2'
+                : topicAsync.valueOrNull?.category == kRehearsalCategory
+                    ? '真实排练'
+                    : '即兴挑战',
+          ),
         ),
-      ),
         body: topicAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('题库加载失败: $e')),
-          data: (all) {
-            final topic = _topicOf(all);
+          data: (topic) {
             if (topic == null) {
               return const Center(child: Text('话题不存在'));
             }

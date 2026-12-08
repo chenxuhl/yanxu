@@ -176,8 +176,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
         final recId = await ref
             .read(dbProvider)
             .addRecording(widget.materialId, p.basename(s.path), sec);
-        ref.invalidate(practiceProgressProvider);
-        ref.invalidate(recordingCountsProvider);
+        ref.invalidate(dbRecordingsProvider); // 派生缓存（进度/计数/画像）级联（候选2）
         // v0.13 吐字近似：后台转写 vs 原文比对（无 key 静默跳过，跟读保持离线习惯）
         unawaited(_articulate(recId, p.basename(s.path)));
         if (mounted) {
@@ -281,8 +280,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
           .read(dbProvider)
           .updateRecordingArticulation(recId, transcript, stats.accuracy);
       if (!mounted) return;
-      ref.invalidate(abilityProfileProvider);
-      ref.invalidate(allRecordingsProvider);
+      ref.invalidate(dbRecordingsProvider); // 画像/总览随失效点级联（候选2）
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

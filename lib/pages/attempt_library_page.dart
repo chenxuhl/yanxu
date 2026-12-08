@@ -8,7 +8,7 @@ import '../data/challenge_stats.dart';
 import '../data/db.dart';
 import '../data/providers.dart';
 import '../data/recording_list.dart';
-import '../data/topics.dart' show Topic;
+import '../data/topics.dart';
 import '../widgets/show_err.dart';
 import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
@@ -146,9 +146,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                   itemCount: rows.length,
                   itemBuilder: (_, i) {
                     final a = rows[i];
-                    final topic = topics
-                        ?.where((t) => t.id == a.topicId)
-                        .firstOrNull;
+                    final topic = findTopic(topics ?? const <Topic>[], a.topicId);
                     if (_selectMode) {
                       return CheckboxListTile(
                         value: _selected.contains(a.id),

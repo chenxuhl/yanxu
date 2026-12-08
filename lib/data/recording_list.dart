@@ -123,11 +123,7 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
       } catch (_) {} // 文件删不掉不阻塞删库记录
     }
     await db.deleteRecording(r.id);
-    ref.invalidate(practiceProgressProvider);
-    ref.invalidate(recordingCountsProvider);
-    // 列表刷新：两个列表页 watch 这两个 provider，删除后自动重建
-    ref.invalidate(allRecordingsProvider);
-    ref.invalidate(familyHistoryProvider(r.materialId));
+    ref.invalidate(dbRecordingsProvider); // 进度/计数/素材历史随失效点级联（候选2）
   }
 
   /// 批量删除：返回（成功数, 失败数）。逐条容错，一条失败不阻塞其余。
@@ -160,13 +156,7 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
       }
     }
     if (ok > 0) {
-      ref.invalidate(practiceProgressProvider);
-      ref.invalidate(recordingCountsProvider);
-      ref.invalidate(allRecordingsProvider);
-      // family 逐素材失效
-      for (final id in list.map((r) => r.materialId).toSet()) {
-        ref.invalidate(familyHistoryProvider(id));
-      }
+      ref.invalidate(dbRecordingsProvider); // 派生缓存级联（候选2）
     }
     return (ok, fail);
   }
@@ -215,12 +205,7 @@ class RecordingListController extends AutoDisposeNotifier<int?> {
       }
     }
     if (ok > 0) {
-      ref.invalidate(practiceProgressProvider);
-      ref.invalidate(allAttemptsProvider);
-      ref.invalidate(attemptCountsProvider);
-      for (final id in list.map((a) => a.topicId).toSet()) {
-        ref.invalidate(attemptsProvider(id));
-      }
+      ref.invalidate(dbAttemptsProvider); // 派生缓存级联（候选2）
     }
     return (ok, fail);
   }

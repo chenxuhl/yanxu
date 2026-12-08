@@ -68,6 +68,14 @@ Topic dailyTopicPick(List<Topic> all, DateTime now) {
   return all[day % all.length];
 }
 
+/// 按 id 找话题（唯一实现）：此前 4 页各手写一份 where/firstOrNull。
+Topic? findTopic(List<Topic> all, String id) {
+  for (final t in all) {
+    if (t.id == id) return t;
+  }
+  return null;
+}
+
 /// 真实排练（GLOSSARY）：用户有真实要讲的场合（汇报/发言/难开口的话），
 /// 录入场合一句话后限时排练，听众三问反馈。不走处方、不进画像。
 const kRehearsalCategory = '真实排练';
