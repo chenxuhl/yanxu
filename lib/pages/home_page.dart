@@ -63,6 +63,9 @@ class _HomePageState extends ConsumerState<HomePage> {
               // 处方卡（GLOSSARY Q9/Q11）：第一张卡，按画像选「今天练什么」；
               // 吐字角最弱时它就是跟读素材卡，跟读日常入口走瀑布流素材
               _prescriptionCard(context, rx, all),
+              const SizedBox(height: 12),
+              // 真实排练入口（GLOSSARY「真实排练」）：用户有真事要讲时优先于处方
+              _rehearsalCard(context),
               const SizedBox(height: 20),
               // 进度卡（GLOSSARY）：处方下方回顾「练得怎样」——
               // 连续天数/本周次数/累计开口；从未练过不亮卡（零态不灭火）
@@ -84,6 +87,49 @@ class _HomePageState extends ConsumerState<HomePage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// 真实排练入口卡：紧凑一行式，与处方卡（大卡）视觉分层。
+  Widget _rehearsalCard(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => context.push('/rehearsal'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              AppIcon(
+                AppIcons.forum,
+                size: 20,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '我有事要讲',
+                      style: AppTypography.body
+                          .copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '排练明天的汇报、发言、难开口的话',
+                      style: AppTypography.caption
+                          .copyWith(color: AppColors.hint),
+                    ),
+                  ],
+                ),
+              ),
+              AppIcon(AppIcons.chevronRight, size: 18),
+            ],
+          ),
+        ),
       ),
     );
   }

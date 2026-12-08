@@ -7,7 +7,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../data/db.dart';
 import '../data/providers.dart';
-import '../data/topics.dart' show Topic;
+import '../data/topics.dart' show Topic, kRehearsalCategory;
 import '../services/siliconflow.dart';
 import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
@@ -67,7 +67,11 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('题库加载失败: $e')),
         data: (all) {
-          final customs = customAsync.valueOrNull ?? const <CustomTopic>[];
+          // 真实排练题（GLOSSARY）不进练习列表：入口在首页「我有事要讲」，
+          // 这里是训练题库；排练历史走录音库/会话历史
+          final customs = (customAsync.valueOrNull ?? const <CustomTopic>[])
+              .where((c) => c.category != kRehearsalCategory)
+              .toList();
           // 合并：生成题转 Topic 视图（isGenerated 按 id 前缀识别），生成在前新鲜优先
           final customsAsTopic = customs
               .map(
