@@ -295,12 +295,34 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     return null;
   }
 
-  /// 追问轮管线（v0.14 应变力真测量）：转写追问回答 → 单角评审 → 入库。
-  /// ponytail: 手写小管线不走 AttemptPipeline（常规评审对比逻辑不适用）；
-  /// ADR-0001 收口时并入。
+  /// 追问轮管线（GLOSSARY「追问」）：骨架已收进 AttemptPipeline.runFollowup
+  /// （候选3）；页面只剩状态映射与 metrics 补写。
   Future<void> _runFollowupPipeline() async {
-    final key = await siliconflowKey();
-    if (key == null || key.isEmpty) {
+    final topics = await ref.read(allTopicsProvider.future);
+    final topic = _topicOf(topics);
+    setState(() => _stage = _Stage.transcribing);
+    final fileName = p.basename(_path!);
+    final outcome = await ref.read(attemptPipelineProvider.future).then(
+          (pipeline) => pipeline.runFollowup(
+            topicId: widget.topicId,
+            filePath: fileName,
+            category: topic?.category ?? '',
+            question: _followupQ ?? '',
+            originalTranscript: _origTranscript ?? '',
+            durationSec: _durationSec ?? 0, // 追问轮时长即上一段陈述时长（与旧口径一致）
+            onStage: (stage) {
+              if (mounted) {
+                setState(() {
+                  _stage = stage == AttemptStage.transcribing
+                      ? _Stage.transcribing
+                      : _Stage.reviewing;
+                });
+              }
+            },
+          ),
+        );
+    if (!mounted) return;
+    if (outcome.missingKey) {
       _noKey = true;
       setState(() {
         _stage = _Stage.failed;
@@ -308,60 +330,28 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       });
       return;
     }
-    final db = ref.read(dbProvider);
-    final topics = await ref.read(allTopicsProvider.future);
-    final topic = _topicOf(topics);
-    setState(() => _stage = _Stage.transcribing);
-    String transcript;
-    try {
-      transcript = await SiliconFlowTranscript(key).transcribe(
-        p.join(
-          (await getApplicationDocumentsDirectory()).path,
-          p.basename(_path!),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _stage = _Stage.failed;
-        _failStage = 'transcribe';
-      });
-      return;
-    }
-    setState(() => _stage = _Stage.reviewing);
-    try {
-      final r = await SiliconFlowFollowup(key).review(
-        category: topic?.category ?? '',
-        originalTranscript: _origTranscript ?? '',
-        question: _followupQ ?? '',
-        answer: transcript,
-      );
-      final sec = _durationSec ?? 0; // 追问轮时长即上一段陈述时长（与旧口径一致）
-      final attemptId = await db.addAttempt(
-        widget.topicId,
-        p.basename(_path!),
-        sec,
-      );
+    if (outcome.ok) {
       // 流畅度也记（追问回答同是即兴口语，喂表达流畅角）
       try {
         final stats = fluencyFromAmplitude(_lastAmp ?? const []);
-        await db.updateAttemptMetrics(attemptId, jsonEncode(stats.toJson()));
+        await ref
+            .read(dbProvider)
+            .updateAttemptMetrics(outcome.attemptId!, jsonEncode(stats.toJson()));
       } catch (_) {}
-      await db.updateAttemptTranscript(attemptId, transcript);
-      await db.updateAttemptReview(attemptId, encodeReview(r));
-      if (!mounted) return;
+      ref.invalidate(dbAttemptsProvider); // 派生缓存级联（候选2）
       setState(() {
-        _review = r;
-        _transcript = transcript;
+        _review = outcome.review;
+        _transcript = outcome.transcript;
         _stage = _Stage.done;
       });
-      ref.invalidate(dbAttemptsProvider); // 派生缓存级联（候选2）
       HapticFeedback.mediumImpact();
-    } catch (e) {
-      if (!mounted) return;
+    } else {
+      _noKey = false;
       setState(() {
         _stage = _Stage.failed;
-        _failStage = 'review';
+        _failStage = outcome.failedAt == AttemptStage.transcribing
+            ? 'transcribe'
+            : 'review';
       });
       showErr(context, Exception('追问评审失败，可稍后重试'));
     }

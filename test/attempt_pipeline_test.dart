@@ -57,6 +57,29 @@ void main() {
     expect(attempt.transcript, '已有转写');
   });
 
+  test('runFollowup 缺 key：missingKey 且不建新行（候选3 收编自页面手搓管线）',
+      () async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    final out = await AttemptPipeline(
+      db: db,
+      apiKey: () => '',
+      resolveAudioPath: (f) async => '/tmp/$f',
+    ).runFollowup(
+      topicId: 't1',
+      filePath: 'f.m4a',
+      category: '',
+      question: '追问？',
+      originalTranscript: '原陈述',
+      durationSec: 30,
+    );
+
+    expect(out.ok, isFalse);
+    expect(out.missingKey, isTrue);
+    expect(await db.allAttempts(), isEmpty);
+  });
+
   test('A2 prompt 注入：带上次分数与建议形成对比评审', () {
     final prev = ReviewResult(
       scores: const {'内容深度': 5, '结构清晰': 6},
