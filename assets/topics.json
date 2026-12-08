@@ -845,6 +845,51 @@
    "hint": "亮点、可验证细节",
    "primaryDim": "内容深度",
    "subDims": "感染力"
+  },
+  {
+   "id": "hot-20261208-01",
+   "category": "时事观点",
+   "title": "你怎么看AI会像2000年的互联网一样改变普通人的生活？",
+   "timeLimitSec": 180,
+   "hint": "生活改变、就业冲击",
+   "primaryDim": "内容深度",
+   "subDims": "结构清晰"
+  },
+  {
+   "id": "hot-20261208-02",
+   "category": "时事观点",
+   "title": "你怎么看冬季取暖的电费越来越贵？",
+   "timeLimitSec": 180,
+   "hint": "取暖成本、家庭开支",
+   "primaryDim": "内容深度",
+   "subDims": "结构清晰"
+  },
+  {
+   "id": "hot-20261208-03",
+   "category": "时事观点",
+   "title": "你怎么看智能驾驶功能开始按月订阅或一次性买断收费？",
+   "timeLimitSec": 180,
+   "hint": "软件付费、消费选择",
+   "primaryDim": "内容深度",
+   "subDims": "结构清晰"
+  },
+  {
+   "id": "hot-20261208-04",
+   "category": "时事观点",
+   "title": "你怎么看辞职后发现怀孕、想回原公司上班被拒？",
+   "timeLimitSec": 180,
+   "hint": "女性就业、劳动权益",
+   "primaryDim": "内容深度",
+   "subDims": "结构清晰"
+  },
+  {
+   "id": "hot-20261208-05",
+   "category": "时事观点",
+   "title": "你怎么看副业收入超过主业？",
+   "timeLimitSec": 180,
+   "hint": "收入结构、职业选择",
+   "primaryDim": "内容深度",
+   "subDims": "结构清晰"
   }
  ]
 }
