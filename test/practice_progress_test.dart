@@ -84,4 +84,22 @@ void main() {
     expect(pp.totalSec, 210);
     expect(pp.minutes, 4); // 210/60 = 3.5 → 四舍五入 4
   });
+
+  test('dailySec 逐日秒表：同日累加、跨日分键、分钟取值四舍五入', () {
+    final pp = practiceProgress(
+        recordings: [_rec(0, 90, today), _rec(0, 30, today)],
+        attempts: [_att(1, 60, today), _att(2, 45, today)],
+        now: today);
+    final todayKey = practiceDayKey(today);
+    expect(pp.dailySec[todayKey], 120); // 同日 90+30 累加
+    expect(pp.minutesOf(todayKey), 2); // 120/60 = 2
+    expect(pp.practicedOn(todayKey), isTrue);
+    expect(pp.practicedOn(practiceDayKey(today.subtract(const Duration(days: 1)))),
+        isTrue); // 昨天有 60s 记录
+    expect(pp.practicedOn(practiceDayKey(today.subtract(const Duration(days: 3)))),
+        isFalse);
+    expect(pp.minutesOf(practiceDayKey(today.subtract(const Duration(days: 2)))),
+        1); // 45/60 = 0.75 → 1
+    expect(pp.minutesOf(99999999), 0); // 无记录日
+  });
 }

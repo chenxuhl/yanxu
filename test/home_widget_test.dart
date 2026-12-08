@@ -84,8 +84,8 @@ void main() {
 
     expect(find.text('连续练习'), findsOneWidget);
     expect(find.text('1 天'), findsOneWidget);
-    expect(find.text('1 次'), findsOneWidget);
-    expect(find.text('2 分钟'), findsOneWidget); // 125/60 → 四舍五入 2
+    expect(find.text('累计 2 分钟'), findsOneWidget); // 125/60 → 四舍五入 2
+    expect(find.text('本周'), findsNothing); // 旧三指标文案已被周历圆点替代
   });
 
   testWidgets('排版轮回归：素材卡题两行放下、元信息行含作者', (tester) async {
