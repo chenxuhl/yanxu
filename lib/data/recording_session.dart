@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:record/record.dart';
@@ -30,6 +31,12 @@ class RecordingSession {
   DateTime? _segStart; // 当前未入账片段的起点
   Duration _accumulated = Duration.zero;
 
+  // 振幅采样（v0.12 流畅度测量的原料）：采集收在本 module 内，
+  // record 插件的订阅细节不过 seam；start(collectAmplitude:) 显式开启
+  //（widget 测试关——Timer.periodic 会挂死 pumpAndSettle）。
+  StreamSubscription<Amplitude>? _ampSub;
+  final List<double?> _ampSamples = [];
+
   bool get isActive => _active;
   bool get isPaused => _paused;
 
@@ -42,7 +49,7 @@ class RecordingSession {
           : Duration.zero;
 
   /// 开始录音。false = 权限被拒（调用方提示）；异常向上抛（调用方 catch 提示）。
-  Future<bool> start() async {
+  Future<bool> start({bool collectAmplitude = false}) async {
     if (!await _recorder.hasPermission()) return false;
     await _recorder.start(
         const RecordConfig(
@@ -55,7 +62,21 @@ class RecordingSession {
     _paused = false;
     _segStart = _now();
     _accumulated = Duration.zero;
+    if (collectAmplitude) {
+      _ampSub = _recorder
+          .onAmplitudeChanged(const Duration(milliseconds: 100))
+          .listen((a) => _ampSamples.add(a.current));
+    }
     return true;
+  }
+
+  /// 取走振幅样本（取后清空）并停采样。 fluencyFromAmplitude 的原料。
+  List<double?> drainAmplitudeSamples() {
+    _ampSub?.cancel();
+    _ampSub = null;
+    final out = List<double?>.of(_ampSamples);
+    _ampSamples.clear();
+    return out;
   }
 
   Future<void> pause() async {
@@ -81,6 +102,8 @@ class RecordingSession {
     }
     _segStart = null;
     _active = false;
+    await _ampSub?.cancel();
+    _ampSub = null;
     try {
       await _recorder.stop();
       return (_accumulated, true);
@@ -99,6 +122,8 @@ class RecordingSession {
 
   /// 丢弃会话并删除半成品文件（PopScope 离开路径）。
   Future<void> discard() async {
+    await _ampSub?.cancel();
+    _ampSub = null;
     if (_active) {
       try {
         await _recorder.stop();
@@ -113,7 +138,10 @@ class RecordingSession {
     }
   }
 
-  Future<void> dispose() => _recorder.dispose();
+  Future<void> dispose() async {
+    await _ampSub?.cancel();
+    await _recorder.dispose();
+  }
 }
 
 /// 录音文件名：素材标题 + 时间戳（如 滕王阁序_20261117_153012.m4a）。

@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../widgets/app_icons.dart';
@@ -11,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
 
 import '../data/db.dart';
 import '../data/materials.dart' show materialById, materialsProvider;
@@ -22,7 +19,8 @@ import '../data/topics.dart';
 import '../services/attempt_pipeline.dart';
 import '../services/fluency_meter.dart';
 import '../services/siliconflow.dart';
-import '../data/recording_session.dart' show recordingFileName;
+import '../data/recording_session.dart'
+    show recordingFileName, RecordingSession, StopFailPolicy;
 import '../widgets/circle_button.dart'
     show confirmDiscardRecording, CircleButton;
 import '../widgets/review_card.dart';
@@ -61,12 +59,11 @@ enum _Stage {
 
 class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     with SingleTickerProviderStateMixin {
-  final _recorder = AudioRecorder();
   final _player = AudioPlayer();
   _Stage _stage = _Stage.idle;
   String? _failStage; // failed 时标注断在哪步
-  Duration _accumulated = Duration.zero;
-  DateTime? _segStart;
+  RecordingSession? _session; // 录音状态全权归 RecordingSession（候选1：时长公式唯一）
+  List<double?>? _lastAmp; // 停止后待写的振幅样本（追问轮 metrics 延后落库用）
   String? _path;
   Timer? _ticker;
   int? _attemptId;
@@ -79,10 +76,6 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   // 4/3/2 重复讲（Q19）：轮次与每轮限时
   int _round = 0; // 0-based
   static const _drillSecs = [240, 180, 120];
-
-  // 流畅度采样（v0.12）：录音期间 100ms 粒度振幅
-  List<double?> _ampSamples = [];
-  StreamSubscription<Amplitude>? _ampSub;
 
   int get _limitSec => widget.drill432
       ? _drillSecs[_round]
@@ -108,20 +101,12 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   void dispose() {
     _ticker?.cancel();
     _uiTicker?.cancel();
-    _ampSub?.cancel();
-    _recorder.dispose();
+    _session?.dispose();
     _player.dispose();
     super.dispose();
   }
 
-  Duration get _elapsed =>
-      _accumulated +
-      ((_segStart != null && _stage == _Stage.recording)
-          ? _now().difference(_segStart!)
-          : Duration.zero);
-
-  /// 注入时钟：生产=墙钟，测试=假钟（时长核算可测的前提，同 reader 的 clockProvider）。
-  DateTime _now() => ref.read(clockProvider)();
+  Duration get _elapsed => _session?.elapsed() ?? Duration.zero;
 
   String _fmt(Duration d) =>
       '${(d.inMinutes % 60).toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -132,36 +117,26 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   Future<void> _startRecording() async {
     final dir = await getApplicationDocumentsDirectory();
-    _path = p.join(
-      dir.path,
-      recordingFileName('topic_${widget.topicId}', DateTime.now()),
+    final session = RecordingSession(
+      clock: ref.read(clockProvider),
+      path: p.join(
+        dir.path,
+        recordingFileName('topic_${widget.topicId}', DateTime.now()),
+      ),
     );
-    if (!await _recorder.hasPermission()) {
+    // 采样开关留在调用点（测试环境关——Timer.periodic 挂死 pumpAndSettle）
+    final ok = await session
+        .start(collectAmplitude: ref.read(ampSamplingProvider));
+    if (!ok) {
+      await session.dispose();
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('未授予录音权限，请在系统设置中开启')));
       }
       return;
     }
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.aacLc,
-        sampleRate: 44100,
-        numChannels: 1,
-        bitRate: 64000,
-      ),
-      path: _path!,
-    );
-    // 流畅度采样：100ms 粒度振幅（v0.12；测试环境关闭——Timer 挂死 pumpAndSettle）
-    _ampSamples = [];
-    _ampSub?.cancel();
-    if (ref.read(ampSamplingProvider)) {
-      _ampSub = _recorder
-          .onAmplitudeChanged(const Duration(milliseconds: 100))
-          .listen((a) => _ampSamples.add(a.current));
-    }
-    _accumulated = Duration.zero;
-    _segStart = _now();
+    _session = session;
+    _path = session.path;
     setState(() {
       _stage = _Stage.recording;
     });
@@ -178,42 +153,34 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   Future<void> _togglePause() async {
     if (_stage == _Stage.recording) {
-      _accumulated += _now().difference(_segStart!);
-      _segStart = null;
-      await _recorder.pause();
+      await _session?.pause();
       setState(() => _stage = _Stage.paused);
     } else if (_stage == _Stage.paused) {
-      await _recorder.resume();
-      _segStart = _now();
+      await _session?.resume();
       setState(() => _stage = _Stage.recording);
     }
   }
 
   /// 停止（手动或倒计时归零），进入保存与评审管线。
   Future<void> _stop() async {
+    final session = _session;
+    if (session == null) return;
     if (_stage != _Stage.recording && _stage != _Stage.paused) return;
-    if (_segStart != null) {
-      _accumulated += _now().difference(_segStart!);
-      _segStart = null;
-    }
     _uiTicker?.cancel();
-    try {
-      await _recorder.stop();
-    } catch (e) {
-      // stop 失败：录音器异常，但已计时长与半成品文件仍在——
-      // 继续走保存（宁可入库后补跑，不让用户白录）
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('录音器异常：$e'.replaceFirst('Exception: ', ''))),
-        );
-      }
+    // keep 策略（GLOSSARY 资产优先）：stop 失败文件仍保留，入库后可补跑
+    final (dur, ok) = await session.stop(onFail: StopFailPolicy.keep);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('录音器异常，已尽量保留录音')),
+      );
     }
-    final sec = _accumulated.inSeconds;
+    _lastAmp = session.drainAmplitudeSamples();
+    final sec = dur.inSeconds;
     final minSec = _inFollowup ? 20 : 30;
     if (sec < minSec) {
       // 不足最短时长：删半成品，不入库
-      final f = File(_path!);
-      if (await f.exists()) await f.delete();
+      await session.discard();
+      _session = null;
       setState(() => _stage = _Stage.idle);
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -228,8 +195,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     _attemptId = await db.addAttempt(widget.topicId, p.basename(_path!), sec);
     // 流畅度即测即存（v0.12 Q20）：录音停止就算，不等评审
     try {
-      await _ampSub?.cancel();
-      final stats = fluencyFromAmplitude(_ampSamples);
+      final stats = fluencyFromAmplitude(_lastAmp ?? const []);
       await db.updateAttemptMetrics(_attemptId!, jsonEncode(stats.toJson()));
     } catch (_) {
       // 测量失败不阻塞评审管线
@@ -370,7 +336,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         question: _followupQ ?? '',
         answer: transcript,
       );
-      final sec = _accumulated.inSeconds;
+      final sec = _durationSec ?? 0; // 追问轮时长即上一段陈述时长（与旧口径一致）
       final attemptId = await db.addAttempt(
         widget.topicId,
         p.basename(_path!),
@@ -378,8 +344,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       );
       // 流畅度也记（追问回答同是即兴口语，喂表达流畅角）
       try {
-        await _ampSub?.cancel();
-        final stats = fluencyFromAmplitude(_ampSamples);
+        final stats = fluencyFromAmplitude(_lastAmp ?? const []);
         await db.updateAttemptMetrics(attemptId, jsonEncode(stats.toJson()));
       } catch (_) {}
       await db.updateAttemptTranscript(attemptId, transcript);
@@ -427,8 +392,6 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         _review = null;
         _previous = null;
         _transcript = null;
-        _accumulated = Duration.zero;
-        _segStart = null;
         _attemptId = null;
         _path = null;
         _durationSec = null;
@@ -462,11 +425,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         final discard = await confirmDiscardRecording(context);
         if (discard && mounted) {
           _uiTicker?.cancel();
-          try {
-            await _recorder.stop();
-          } catch (_) {}
-          final f = File(_path!);
-          if (await f.exists()) await f.delete();
+          await _session?.discard();
+          _session = null;
           if (context.mounted) Navigator.pop(context);
         }
       },
