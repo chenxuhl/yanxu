@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +26,25 @@ final dbProvider = Provider<AppDb>((ref) {
   ref.onDispose(db.close);
   return db;
 });
+
+/// 主题模式（深色模式轮延伸）：设置页三选一（跟随系统/浅色/深色），
+/// main() 预载 SharedPreferences 后 overrideWithInitialValue，切换即生效并持久化。
+const kThemeModePref = 'theme_mode';
+final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
+
+ThemeMode themeModeOf(String? raw) {
+  switch (raw) {
+    case 'light':
+      return ThemeMode.light;
+    case 'dark':
+      return ThemeMode.dark;
+    default:
+      return ThemeMode.system;
+  }
+}
+
+String themeModeRaw(ThemeMode m) =>
+    m == ThemeMode.light ? 'light' : (m == ThemeMode.dark ? 'dark' : 'system');
 
 /// 时钟注入点：生产=系统墙钟；测试=可控假钟（验证录音秒数前进）。
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

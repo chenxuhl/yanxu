@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/providers.dart';
 import '../services/siliconflow.dart' show kKeyPref, testApiKey;
 
-/// 设置页：硅基流动 API key 自填（自用阶段，key 不进 APK）。
-class SettingsPage extends StatefulWidget {
+/// 设置页：外观（主题三选一）+ 硅基流动 API key 自填（自用阶段，key 不进 APK）。
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  State<SettingsPage> createState() => _SettingsPageState();
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends ConsumerState<SettingsPage> {
   final _controller = TextEditingController();
   bool _loaded = false;
   bool _testing = false;
@@ -35,6 +37,13 @@ class _SettingsPageState extends State<SettingsPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('已保存')));
     }
+  }
+
+  /// 主题切换：即时生效（provider → MaterialApp）+ 持久化（下次启动预载）。
+  Future<void> _setThemeMode(ThemeMode mode) async {
+    ref.read(themeModeProvider.notifier).state = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kThemeModePref, themeModeRaw(mode));
   }
 
   /// 一键测试 key：不用跑完整流程才知道填没填对。
@@ -69,6 +78,27 @@ class _SettingsPageState extends State<SettingsPage> {
           ? ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Text('外观', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text('深色跟随系统，也可手动锁定。',
+                    style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (mode, label) in const [
+                      (ThemeMode.system, '跟随系统'),
+                      (ThemeMode.light, '浅色'),
+                      (ThemeMode.dark, '深色'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: ref.watch(themeModeProvider) == mode,
+                        onSelected: (_) => _setThemeMode(mode),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 24),
                 Text('硅基流动 API Key',
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 4),

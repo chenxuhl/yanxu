@@ -4,31 +4,43 @@ import 'package:flutter/material.dart';
 
 import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/providers.dart';
 import 'pages/home_page.dart';
 import 'pages/profile_page.dart';
 import 'pages/topics_page.dart';
 import 'router.dart';
 import 'widgets/app_colors.dart';
 
-void main() {
-  runApp(const ProviderScope(child: YanxuApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // 主题偏好预载：避免「用户选了浅色/深色，首帧闪系统色」
+  final saved =
+      (await SharedPreferences.getInstance()).getString(kThemeModePref);
+  runApp(ProviderScope(
+    overrides: [
+      if (saved != null)
+        themeModeProvider.overrideWith((ref) => themeModeOf(saved)),
+    ],
+    child: const YanxuApp(),
+  ));
 }
 
 /// 言序 · 纸墨设计系统（v2）
 /// 三层纸色 + 墨绿主色 + 衬线标题字 + 极简控件皮肤。
 /// 颜色一律 `context.palette` 令牌（页面禁止字面色/直引静态实例）；
 /// 亮暗双套由 AppPalette.light/dark 承载，跟随系统切换（深色模式轮）。
-class YanxuApp extends StatelessWidget {
+class YanxuApp extends ConsumerWidget {
   const YanxuApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: '言序',
       theme: yanxuTheme(Brightness.light),
       darkTheme: yanxuTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
+      themeMode: ref.watch(themeModeProvider),
       routerConfig: router,
     );
   }
