@@ -155,4 +155,82 @@ void main() {
     expect(find.text('你怎么看AI替代人类工作？'), findsOneWidget);
     expect(find.text('准备好就按下录音'), findsOneWidget);
   });
+
+  testWidgets('练前准备单：模板 chips 平铺直选（④restyle，退役「点开看看」）',
+      (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'prep-1',
+              category: '时事观点',
+              title: '你怎么看远程办公？',
+              timeLimitSec: 180),
+        ];
+      }),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => const TopicSessionPage(topicId: 'prep-1')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // ④restyle 收编锁：题面/模板/动作区三层收编；chips 直选无需展开
+    expect(find.text('练前目标 · 结构模板'), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNWidgets(4));
+    expect(find.text('点开看看'), findsNothing);
+    expect(find.text('准备好就按下录音'), findsOneWidget);
+
+    // 点 STAR → 目标行展示链路（评喂 prompt 前的 UI 源头）
+    await tester.tap(find.text('STAR'));
+    await tester.pump();
+    expect(find.textContaining('STAR：'), findsOneWidget);
+  });
+
+  testWidgets('练前准备单：画像短板显示「本次重点」（④restyle 收编）',
+      (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'prep-2',
+              category: '职场表达',
+              title: '如何推动跨部门协作？',
+              timeLimitSec: 180),
+        ];
+      }),
+      weaknessProfileProvider
+          .overrideWith((ref) async => ['观点缺乏具体事例支撑']),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => const TopicSessionPage(topicId: 'prep-2')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('本次重点：观点缺乏具体事例支撑'), findsOneWidget);
+  });
 }

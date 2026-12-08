@@ -67,3 +67,10 @@ Topic dailyTopicPick(List<Topic> all, DateTime now) {
   final day = now.year * 10000 + now.month * 100 + now.day;
   return all[day % all.length];
 }
+
+/// 真实排练（GLOSSARY）：用户有真实要讲的场合（汇报/发言/难开口的话），
+/// 录入场合一句话后限时排练，听众三问反馈。不走处方、不进画像。
+const kRehearsalCategory = '真实排练';
+
+/// 排练题 id 前缀（真实排练用 custom_topics 存题，前缀用于画像/短板聚类排除）。
+const kRehearsalIdPrefix = 'real-';

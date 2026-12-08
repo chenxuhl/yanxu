@@ -11,6 +11,13 @@ import '../services/prescription.dart';
 import '../services/siliconflow.dart';
 import '../services/weakness_profile.dart';
 
+/// 真实排练题 id 集合（GLOSSARY「真实排练」）：任务特定反馈不进画像——
+/// 评分轴（主张明确/行动清晰）与六轴不同，混入会污染板块均分；
+/// 排除方式同实测题（assessmentTopicIds）。
+Future<Set<String>> rehearsalTopicIdsOf(List<Topic> all) async => {
+      for (final t in all) if (t.category == kRehearsalCategory) t.id,
+    };
+
 final dbProvider = Provider<AppDb>((ref) {
   final db = AppDb();
   ref.onDispose(db.close);
@@ -116,7 +123,10 @@ final abilityProfileProvider = FutureProvider<AbilityProfile>((ref) async {
   return abilityProfile(
     await db.allAttempts(),
     recordings: await db.allRecordings(),
-    assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
+    assessmentTopicIds: {
+      ...await ref.watch(assessmentTopicIdsProvider.future),
+      ...await rehearsalTopicIdsOf(await ref.watch(allTopicsProvider.future)),
+    },
   );
 });
 

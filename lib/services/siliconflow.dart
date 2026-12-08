@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/topics.dart' show kRehearsalCategory;
 import 'review_result.dart';
 
 export 'review_result.dart'
@@ -77,6 +78,39 @@ String buildReviewPrompt({
   int? speechRate,
   String? goal,
 }) {
+  // 真实排练（GLOSSARY）：听众视角反馈，不走六轴教练评审。评分轴为
+  // 「主张明确/行动清晰」，与六轴不同 → 不混入画像（providers 层已排除）；
+  // weaknesses/goal 不适用（画像短板与结构模板是训练语义，真实任务不听这套）。
+  if (category == kRehearsalCategory) {
+    final prevBlock = previous == null
+        ? ''
+        : '''
+
+【上次排练同一场合】分数：${previous.scores.entries.map((e) => '${e.key} ${e.value}').join('、')}。
+上次的反馈（本次重点检查这些点说清了没有）：
+${previous.suggestions.map((s) => '- $s').join('\n')}
+''';
+    final rateBlock = speechRate == null
+        ? ''
+        : '''
+
+【客观语音指标】语速 $speechRate 字/分（正常中文口语 180-240 字/分）。
+''';
+    return '''
+你是一位直接的听众（主管、客户或同事），刚听完学员为真实场合准备的一段陈述。以下是语音转写稿（注意：同音字/标点误差由转写产生，不是用户的口误）。
+$prevBlock$rateBlock【场合】$title
+【转写稿】$transcript
+
+听完后请回答听众三问：
+1. 他的核心主张是什么？
+2. 他要我做什么决定或行动？
+3. 支撑主张的关键依据是什么？
+
+请按以下要求输出：
+1. 两个维度各打 1-10 分：主张明确（听完能否一句话复述他的主张）、行动清晰（听众是否明确知道被要求做什么）
+2. 严格输出 JSON，四个键：scores（维度名→整数分值）、comments（维度名→一句话点评，先直接回答对应的听众三问，再点评）、suggestions（最多 3 条：指出没说清的关键信息，如「要延到哪天没说」，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）
+3. 全部中文，总输出不超过 300 字，除 JSON 外不要输出任何其他文字。''';
+  }
   final role = category == '面试模拟' ? '你是一位资深面试官' : '你是一位专业的表达教练';
   final dims =
       dimsFor(category).map((d) => '$d（${kDimDescriptions[d]}）').join('、');

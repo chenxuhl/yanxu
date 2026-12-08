@@ -94,9 +94,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   String? _followupQ; // 追问问题
   String? _origTranscript; // 原陈述转写（追问评审上下文）
 
-  // 构思提示卡
-  String? _template; // 选中的结构模板
-  bool _hintExpanded = false;
+  // 练前目标：选中的结构模板（④restyle 后平铺在准备单里，无收起态）
+  String? _template;
 
   static const _templates = <String, List<String>>{
     'PREP': ['观点', '理由', '例子', '重申'],
@@ -170,7 +169,6 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     _segStart = _now();
     setState(() {
       _stage = _Stage.recording;
-      _hintExpanded = false;
     });
     // 每秒驱动倒计时；归零自动停止（不再只停在 00:00——UI 承诺必须兑现）
     _uiTicker?.cancel();
@@ -489,7 +487,17 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.drill432 ? '重复讲 4/3/2' : '即兴挑战')),
+        appBar: AppBar(
+        title: Text(
+          widget.drill432
+              ? '重复讲 4/3/2'
+              : topicAsync.valueOrNull != null &&
+                      _topicOf(topicAsync.valueOrNull!)?.category ==
+                          kRehearsalCategory
+                  ? '真实排练'
+                  : '即兴挑战',
+        ),
+      ),
         body: topicAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('题库加载失败: $e')),
@@ -510,6 +518,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     final limit = _limitSec;
     final remain = limit - _elapsed.inSeconds;
     final inRecording = _stage == _Stage.recording || _stage == _Stage.paused;
+    // ④restyle：正常 idle =「练前准备单」构图；追问 idle 走原构图（追问卡置顶）
+    if (_stage == _Stage.idle && !_inFollowup) {
+      return _buildIdleBody(context, topic);
+    }
     return Column(
       children: [
         // 题面
@@ -524,23 +536,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               ),
               if (widget.drill432) ...[
                 const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '重复讲 4/3/2 · 第 ${_round + 1}/3 轮 · ${_drillSecs[_round] ~/ 60} 分钟',
-                    style: AppTypography.meta.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
+                _drillBadge(),
               ],
               const SizedBox(height: 4),
               Text(topic.title, style: AppTypography.serifLead),
@@ -590,15 +586,6 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           ),
         ),
         const SizedBox(height: 8),
-        if (!inRecording &&
-            _stage != _Stage.done &&
-            _stage != _Stage.failed &&
-            !_inFollowup)
-          _buildHintCard(context, topic),
-        // idle 且练过：给历史录音入口（否则退出重进后录音「消失」）
-        if (_stage == _Stage.idle) _buildHistoryEntry(context, topic),
-        // Q2：画像存在时 idle 显示本次重点
-        if (_stage == _Stage.idle) _buildWeaknessHint(context),
         // 录音中：构思卡缩为当前模板一行提示
         if (inRecording && _template != null)
           Padding(
@@ -750,28 +737,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             ),
           )
         else if (_stage == _Stage.idle)
+          // 只剩追问 idle 会走到这（正常 idle 已整体交给准备单构图）
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircleAvatar(
-                  radius: 36,
-                  backgroundColor: AppColors.primary,
-                  child: IconButton(
-                    icon: AppIcon(AppIcons.mic, size: 34),
-                    color: Colors.white,
-                    onPressed: _startRecording,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // audit P1-3：与跟读页 mic 同款带 label（同类控件行为一致）
-                Text(
-                  '开始录音 · 到点自动停',
-                  style: AppTypography.caption.copyWith(color: AppColors.hint),
-                ),
-              ],
-            ),
+            child: _micButton(),
           ),
       ],
     );
@@ -815,81 +784,65 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     );
   }
 
-  /// Q2 弱点画像触点：idle 态显示「本次重点」，来自画像第一条。
-  Widget _buildWeaknessHint(BuildContext context) {
-    final w = ref.watch(weaknessProfileProvider).valueOrNull;
-    if (w == null || w.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-      child: Row(
-        children: [
-          AppIcon(
-            AppIcons.target,
-            size: 15,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: 6),
-          Expanded(child: Text('本次重点：${w.first}', style: AppTypography.meta)),
-        ],
-      ),
-    );
-  }
-
-  /// 练前目标卡（GLOSSARY Q4-B）：结构模板即练习意图，评审对照检查执行情况。
-  Widget _buildHintCard(BuildContext context, Topic topic) {
-    Widget card = Card(
-      margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: !_hintExpanded
-            ? Row(
-                children: [
-                  AppIcon(
-                    AppIcons.lightbulb,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
+  /// ④restyle（IDEAS ④ audit 拍板）：idle = 一张「练前准备单」——
+  /// 练什么（题目/切入角度）、怎么练（结构模板 chips 平铺，退役「点开看看」）、
+  /// 检查什么（画像本次重点）；动作区（预告计时器 + mic）贴底不变。
+  /// 真实排练（GLOSSARY）：模板/画像重点不适用，中段换听众三问。
+  Widget _buildIdleBody(BuildContext context, Topic topic) {
+    final weaknesses = ref.watch(weaknessProfileProvider).valueOrNull;
+    final rehearsal = topic.category == kRehearsalCategory;
+    return Column(
+      children: [
+        Card(
+          margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  topic.category,
+                  style:
+                      AppTypography.meta.copyWith(color: AppColors.hint),
+                ),
+                const SizedBox(height: 4),
+                Text(topic.title, style: AppTypography.serifLead),
+                if (topic.hint != null && topic.hint!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      '练前目标：选个结构模板，评审会检查你用得怎么样（点开看看）',
-                      style: AppTypography.meta.copyWith(
-                        color: Theme.of(context).hintColor,
-                      ),
+                      '切入角度：${topic.hint}',
+                      style:
+                          AppTypography.meta.copyWith(color: AppColors.hint),
                     ),
                   ),
-                  if (_template != null)
-                    Text(
-                      _template!,
-                      style: AppTypography.meta.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                if (widget.drill432) ...[
+                  const SizedBox(height: 8),
+                  _drillBadge(),
                 ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        '练前目标 · 结构模板',
-                        style: AppTypography.body.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '选好开始，评审对照检查执行情况',
-                        style: AppTypography.caption.copyWith(
-                          color: Theme.of(context).hintColor,
-                        ),
-                      ),
-                    ],
+                const Divider(height: 24),
+                if (rehearsal) ...[
+                  Text(
+                    '听众最想听到',
+                    style: AppTypography.body
+                        .copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('① 你的主张，一句话能复述', style: AppTypography.meta),
+                  const SizedBox(height: 4),
+                  Text('② 要听众做什么决定或行动', style: AppTypography.meta),
+                  const SizedBox(height: 4),
+                  Text('③ 支撑主张的关键依据', style: AppTypography.meta),
+                ] else ...[
+                  Text(
+                    '练前目标 · 结构模板',
+                    style: AppTypography.body
+                        .copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 8,
                     children: [
                       for (final name in _templates.keys)
                         ChoiceChip(
@@ -899,27 +852,121 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                         ),
                     ],
                   ),
-                  if (_template != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _templates[_template]!.join(' → '),
-                      style: AppTypography.meta,
-                    ),
-                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    _template == null
+                        ? '选一个结构，评审会对照检查你用得怎么样'
+                        : '$_template：${_templates[_template]!.join(' → ')}',
+                    style:
+                        AppTypography.meta.copyWith(color: AppColors.hint),
+                  ),
+                ],
+                if (!rehearsal &&
+                    weaknesses != null &&
+                    weaknesses.isNotEmpty) ...[
+                  const Divider(height: 24),
+                  Row(
+                    children: [
+                      AppIcon(
+                        AppIcons.target,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '本次重点：${weaknesses.first}',
+                          style: AppTypography.meta,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        // idle 且练过：给历史录音入口（否则退出重进后录音「消失」）
+        _buildHistoryEntry(context, topic),
+        Expanded(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // audit P1-1/R2：灰化衬线预告计时器，正式录音时同位变墨绿倒计时
+                  Text(
+                    _fmt(Duration(seconds: _limitSec)),
+                    style: AppTypography.timer.copyWith(color: AppColors.hint),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '准备好就按下录音',
+                    style: AppTypography.body
+                        .copyWith(color: Theme.of(context).hintColor),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '限时 ${_limitSec ~/ 60} 分钟 · 到点自动保存评审',
+                    style:
+                        AppTypography.caption.copyWith(color: AppColors.hint),
+                  ),
+                  const SizedBox(height: 20),
+                  _micButton(),
                 ],
               ),
-      ),
-    );
-    return GestureDetector(
-      onTap: () => setState(() => _hintExpanded = !_hintExpanded),
-      child: card,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
+  /// 重复讲轮次徽标（准备单与题面两处共用）。
+  Widget _drillBadge() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          '重复讲 4/3/2 · 第 ${_round + 1}/3 轮 · ${_drillSecs[_round] ~/ 60} 分钟',
+          style: AppTypography.meta.copyWith(
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+          ),
+        ),
+      );
+
+  /// idle mic 钮（正常 idle 与追问 idle 两处共用）；
+  /// audit P1-3：与跟读页 mic 同款带 label（同类控件行为一致）。
+  Widget _micButton() => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 36,
+            backgroundColor: AppColors.primary,
+            child: IconButton(
+              icon: AppIcon(AppIcons.mic, size: 34),
+              color: Colors.white,
+              onPressed: _startRecording,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '开始录音 · 到点自动停',
+            style: AppTypography.caption.copyWith(color: AppColors.hint),
+          ),
+        ],
+      );
+
+
+
   String _stageSubtitle() {
     switch (_stage) {
-      case _Stage.idle:
-        return '准备好就按下录音';
+      // idle 不可达：正常 idle 走准备单构图，追问 idle 走预告计时器分支
       case _Stage.recording:
         return '倒计时结束自动保存并评审';
       case _Stage.paused:
