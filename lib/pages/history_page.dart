@@ -76,7 +76,7 @@ Widget recordingRow(
       onTap: onTap,
       leading: AppIcon(
         playing ? AppIcons.waveform : AppIcons.playCircle,
-        color: playing ? AppColors.danger : null,
+        color: playing ? context.palette.danger : null,
       ),
       title: Text(
         title ?? fmtDateTime(r.createdAt),

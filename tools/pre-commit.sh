@@ -14,4 +14,12 @@ if command -v flutter >/dev/null 2>&1; then
     exit 1
   }
 fi
+
+# 深色模式纪律：AppColors 静态实例直引只允许 app_colors.dart 与 main.dart（主题构建），
+# 页面/组件一律 context.palette（随主题切换；静态直引会亮色钉死暗屏）
+if grep -rn "AppColors\." lib --include="*.dart" | grep -v "app_colors.dart\|main.dart" | grep -q .; then
+  echo "[REJECT] 页面直引 AppColors 静态实例，改用 context.palette（深色模式轮纪律）"
+  grep -rn "AppColors\." lib --include="*.dart" | grep -v "app_colors.dart\|main.dart"
+  exit 1
+fi
 exit 0

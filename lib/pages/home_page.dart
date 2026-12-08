@@ -23,7 +23,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   String? _filter; // null = 全部
-  // 分类色统一走 AppColors.categoryOf（此前本页复制了一份色表且默认绿与主色不同）
+  // 分类色统一走 context.palette.categoryOf（此前本页复制了一份色表且默认绿与主色不同）
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +105,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               AppIcon(
                 AppIcons.forum,
                 size: 20,
-                color: AppColors.primary,
+                color: context.palette.primary,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -121,7 +121,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     Text(
                       '排练明天的汇报、发言、难开口的话',
                       style: AppTypography.caption
-                          .copyWith(color: AppColors.hint),
+                          .copyWith(color: context.palette.hint),
                     ),
                   ],
                 ),
@@ -208,9 +208,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: InkWell(
             onTap: go,
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: AppColors.primary, width: 3),
+                  top: BorderSide(color: context.palette.primary, width: 3),
                 ),
               ),
               padding: const EdgeInsets.all(16),
@@ -222,14 +222,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                       AppIcon(
                         AppIcons.checkCircle,
                         size: 15,
-                        color: AppColors.primary,
+                        color: context.palette.primary,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '今日处方',
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
-                              color: AppColors.primary,
+                              color: context.palette.primary,
                               fontWeight: FontWeight.w600,
                             ),
                       ),
@@ -242,14 +242,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.warn.withValues(alpha: 0.15),
+                            color: context.palette.warn.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '到期重练',
                             style: AppTypography.caption.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: AppColors.warnText,
+                              color: context.palette.warnText,
                             ),
                           ),
                         ),
@@ -259,14 +259,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.12),
+                          color: context.palette.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           rx.drill432 ? '重复讲 4/3/2' : rx.dim,
                           style: AppTypography.caption.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
+                            color: context.palette.primary,
                           ),
                         ),
                       ),
@@ -279,7 +279,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       child: Text(
                         '先完成一次即兴挑战，建立能力画像',
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.hint,
+                          color: context.palette.hint,
                         ),
                       ),
                     ),
@@ -290,14 +290,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                       AppIcon(
                         AppIcons.target,
                         size: 13,
-                        color: AppColors.hint,
+                        color: context.palette.hint,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           '练前重点：${rx.focus}',
                           style: AppTypography.caption.copyWith(
-                            color: AppColors.hint,
+                            color: context.palette.hint,
                           ),
                         ),
                       ),
@@ -346,7 +346,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Widget _chip(String label, String? value) {
     final selected = _filter == value;
-    final color = AppColors.categoryOf(value);
+    final color = context.palette.categoryOf(value);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: AnimatedScale(
@@ -392,7 +392,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget _card(BuildContext context, Material2 m, int recs) {
     final preview = m.body.replaceAll('\n', ' ');
     final clip = preview.length > 42 ? '${preview.substring(0, 42)}…' : preview;
-    final accent = AppColors.categoryOf(m.category);
+    final accent = context.palette.categoryOf(m.category);
     return _PressableCard(
       onTap: () => context.push('/read/${m.id}'),
       child: Card(

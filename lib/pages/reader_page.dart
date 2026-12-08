@@ -419,7 +419,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                             : '准备就绪',
                         style: AppTypography.body.copyWith(
                           color: recording && !paused
-                              ? AppColors.dangerText
+                              ? context.palette.dangerText
                               : Theme.of(context).hintColor,
                         ),
                       ),
@@ -469,15 +469,15 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                                 CircleButton(
                                   icon: AppIcons.stop,
                                   label: '结束',
-                                  background: AppColors.danger,
+                                  background: context.palette.danger,
                                   foreground: Colors.white,
                                   onPressed: _toggleRecord,
                                 ),
                                 CircleButton(
                                   icon: paused ? AppIcons.play : AppIcons.pause,
                                   label: paused ? '继续' : '暂停',
-                                  background: AppColors.desk,
-                                  foreground: AppColors.ink,
+                                  background: context.palette.desk,
+                                  foreground: context.palette.ink,
                                   onPressed: _togglePause,
                                 ),
                               ],
@@ -491,7 +491,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage>
                                   children: [
                                     CircleAvatar(
                                       radius: 36,
-                                      backgroundColor: AppColors.primary,
+                                      backgroundColor: context.palette.primary,
                                       child: IconButton(
                                         icon: AppIcon(AppIcons.mic, size: 34),
                                         color: Colors.white,

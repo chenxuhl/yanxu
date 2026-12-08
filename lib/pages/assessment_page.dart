@@ -52,21 +52,21 @@ class AssessmentPage extends ConsumerWidget {
                       children: [
                         Text('实测成绩（不进能力画像）',
                             style: AppTypography.caption
-                                .copyWith(color: AppColors.hint)),
+                                .copyWith(color: context.palette.hint)),
                         const SizedBox(height: 6),
                         // audit P1-4：空态文案式（原「—」孤行像未设计占位符）
                         avg == null
                             ? Text('完成第一次实测后，这里显示四角均分',
                                 style: AppTypography.body
-                                    .copyWith(color: AppColors.hint))
+                                    .copyWith(color: context.palette.hint))
                             : Row(children: [
                                 Text(avg.toStringAsFixed(1),
                                     style: AppTypography.serifDisplay
-                                        .copyWith(color: AppColors.inkDeep)),
+                                        .copyWith(color: context.palette.inkDeep)),
                                 const SizedBox(width: 6),
                                 Text('四角均分 · ${scores.length} 次',
                                     style: AppTypography.caption
-                                        .copyWith(color: AppColors.hint)),
+                                        .copyWith(color: context.palette.hint)),
                               ]),
                       ]),
                 ),
@@ -75,7 +75,7 @@ class AssessmentPage extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                 child: Text('以下是面试题库，想检验水平时来做一套',
-                    style: AppTypography.caption.copyWith(color: AppColors.hint)),
+                    style: AppTypography.caption.copyWith(color: context.palette.hint)),
               ),
               for (final t in papers)
                 Card(
@@ -87,7 +87,7 @@ class AssessmentPage extends ConsumerWidget {
                         style: AppTypography.listTitle),
                     subtitle: Text('${t.timeLimitSec ~/ 60} 分钟',
                         style: AppTypography.caption
-                            .copyWith(color: AppColors.hint)),
+                            .copyWith(color: context.palette.hint)),
                     trailing: AppIcon(AppIcons.chevronRight, size: 18),
                     onTap: () => context.push('/topic-session/${t.id}'),
                   ),

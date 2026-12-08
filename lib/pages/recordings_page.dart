@@ -46,7 +46,7 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
             child: const Text('取消'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.danger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('删除'),
           ),
@@ -161,7 +161,7 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                     }),
                     secondary: AppIcon(
                       playing ? AppIcons.waveform : AppIcons.playCircle,
-                      color: playing ? AppColors.danger : null,
+                      color: playing ? context.palette.danger : null,
                     ),
                     title: Text(title, style: AppTypography.listTitle),
                     subtitle: Text(
@@ -189,7 +189,7 @@ class _RecordingsPageState extends ConsumerState<RecordingsPage> {
                     ),
                     TextButton.icon(
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.danger,
+                        foregroundColor: context.palette.danger,
                       ),
                       onPressed: _selected.isEmpty
                           ? null

@@ -35,14 +35,14 @@ class ProfilePage extends ConsumerWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 // 空态即预告：虚线六角 + 六个角的名称——「将来长这样」
                 CustomPaint(
-                  painter: _EmptyRadarPainter(),
+                  painter: _EmptyRadarPainter(context.palette),
                   size: const Size(230, 230),
                 ),
                 const SizedBox(height: 20),
                 Text('先完成一次即兴挑战，\n六边形会随练习慢慢长出来',
                     textAlign: TextAlign.center,
                     style: AppTypography.body
-                        .copyWith(color: AppColors.hint, height: 1.8)),
+                        .copyWith(color: context.palette.hint, height: 1.8)),
                 const SizedBox(height: 16),
                 // 短板闭环：把空态文案变成可点的第一步
                 FilledButton.icon(
@@ -66,7 +66,7 @@ class ProfilePage extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
                 child: Text('表达流畅由录音自动测量；吐字清晰为近似值（跟读转写比对）',
-                    style: AppTypography.caption.copyWith(color: AppColors.hint)),
+                    style: AppTypography.caption.copyWith(color: context.palette.hint)),
               ),
               const SizedBox(height: 8),
               // 六角全渲染：客观两角（吐字/流畅）已测量的也显示分数行
@@ -76,7 +76,9 @@ class ProfilePage extends ConsumerWidget {
                 loading: () => const SizedBox.shrink(),
                 error: (_, __) => const SizedBox.shrink(),
                 data: (w) =>
-                    (w == null || w.isEmpty) ? const SizedBox.shrink() : _weakCard(w),
+                    (w == null || w.isEmpty)
+                        ? const SizedBox.shrink()
+                        : _weakCard(w, context),
               ),
             ],
           );
@@ -140,7 +142,7 @@ class ProfilePage extends ConsumerWidget {
               Container(
                 height: 6,
                 decoration: BoxDecoration(
-                  color: AppColors.cardBorder,
+                  color: context.palette.cardBorder,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
@@ -149,7 +151,7 @@ class ProfilePage extends ConsumerWidget {
                 child: Container(
                   height: 6,
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: context.palette.primary,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -164,7 +166,7 @@ class ProfilePage extends ConsumerWidget {
                   ? '暂无评分'
                   : '${avg.toStringAsFixed(1)} 分 · ${d.samples} 次',
               textAlign: TextAlign.right,
-              style: AppTypography.caption.copyWith(color: AppColors.hint),
+              style: AppTypography.caption.copyWith(color: context.palette.hint),
             ),
           ),
           // 短板闭环：短板从只读变可操作——仍由处方可题，只是指定了板块
@@ -184,18 +186,18 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _weakCard(List<String> w) {
+  Widget _weakCard(List<String> w, BuildContext context) {
     return Card(
       margin: const EdgeInsets.only(top: 8),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            AppIcon(AppIcons.target, size: 14, color: AppColors.primary),
+            AppIcon(AppIcons.target, size: 14, color: context.palette.primary),
             const SizedBox(width: 6),
             Text('你的短板（AI 从历次建议中归纳）',
                 style: AppTypography.caption
-                    .copyWith(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                    .copyWith(fontWeight: FontWeight.w600, color: context.palette.primary)),
           ]),
           const SizedBox(height: 8),
           Wrap(
@@ -207,7 +209,7 @@ class ProfilePage extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
+                    color: context.palette.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(item, style: AppTypography.body),
@@ -222,13 +224,15 @@ class ProfilePage extends ConsumerWidget {
 
 /// 空态雷达占位：虚线六角 + 六个角的灰字名称——「这就是将来的形状」。
 class _EmptyRadarPainter extends CustomPainter {
+  final AppPalette palette;
+  _EmptyRadarPainter(this.palette);
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2 + 2);
     final radius = size.width / 2 - 44;
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..color = AppColors.cardBorder
+      ..color = palette.cardBorder
       ..strokeWidth = 1.5;
 
     Offset v(int i) {
@@ -254,7 +258,7 @@ class _EmptyRadarPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
             text: kRadarDims[i],
-            style: AppTypography.caption.copyWith(color: AppColors.hint)),
+            style: AppTypography.caption.copyWith(color: palette.hint)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));

@@ -60,8 +60,7 @@ class ReviewCard extends StatelessWidget {
                   Text(
                     '${review.scores[dim]}/10',
                     style: AppTypography.listTitle.copyWith(
-                      color: AppColors.scoreOf(
-                        context,
+                      color: context.palette.scoreOf(
                         review.scores[dim]!.toDouble(),
                       ),
                     ),
@@ -158,14 +157,14 @@ class ReviewCard extends StatelessWidget {
                                 ? null
                                 : TextStyle(
                                     backgroundColor: h.type == 'good'
-                                        ? AppColors.good.withValues(alpha: 0.2)
-                                        : AppColors.danger.withValues(
+                                        ? context.palette.good.withValues(alpha: 0.2)
+                                        : context.palette.danger.withValues(
                                             alpha: 0.2,
                                           ),
                                     decoration: h.type == 'fix'
                                         ? TextDecoration.underline
                                         : null,
-                                    decorationColor: AppColors.danger,
+                                    decorationColor: context.palette.danger,
                                   ),
                           ),
                       ],
@@ -184,8 +183,8 @@ class ReviewCard extends StatelessWidget {
                       style: AppTypography.meta.copyWith(
                         fontWeight: FontWeight.w600,
                         color: h.type == 'good'
-                            ? AppColors.good
-                            : AppColors.danger,
+                            ? context.palette.good
+                            : context.palette.danger,
                       ),
                     ),
                     Expanded(
@@ -250,7 +249,7 @@ String _deltaLabel(double delta) => delta > 0
     : (delta < 0 ? delta.toStringAsFixed(1) : '持平');
 
 Color _deltaColor(BuildContext context, double delta) {
-  if (delta > 0) return AppColors.goodText;
-  if (delta < 0) return AppColors.dangerText;
-  return AppColors.hint;
+  if (delta > 0) return context.palette.goodText;
+  if (delta < 0) return context.palette.dangerText;
+  return context.palette.hint;
 }
