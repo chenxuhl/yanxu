@@ -219,15 +219,6 @@ class AppDb extends _$AppDb {
         .get();
   }
 
-  /// 各素材的录音条数，首页卡片角标用。
-  Future<Map<String, int>> recordingCounts() async {
-    final rows = await customSelect(
-      'SELECT material_id, COUNT(*) AS c FROM recordings GROUP BY material_id',
-      readsFrom: {recordings},
-    ).get();
-    return {for (final r in rows) r.read<String>('material_id'): r.read<int>('c')};
-  }
-
   Future<Recording?> lastRecording() {
     return (select(recordings)
           ..orderBy([(r) => OrderingTerm.desc(r.id)])
@@ -283,16 +274,6 @@ class AppDb extends _$AppDb {
           ..where((s) => s.topicId.equals(topicId))
           ..orderBy([(s) => OrderingTerm.desc(s.id)]))
         .get();
-  }
-
-  /// 各话题尝试次数聚合（列表页「已练 N 次」角标）。
-  Future<Map<String, int>> attemptCounts() async {
-    final rows = await select(speechAttempts).get();
-    final counts = <String, int>{};
-    for (final r in rows) {
-      counts[r.topicId] = (counts[r.topicId] ?? 0) + 1;
-    }
-    return counts;
   }
 
   /// 全部即兴尝试（挑战录音库总览），最新在前。

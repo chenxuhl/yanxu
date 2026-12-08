@@ -221,13 +221,4 @@ void main() {
     expect(after.transcript, '大家好');
     expect(after.review, '{"scores":{}}');
   });
-
-  test('attemptCounts 按题聚合次数', () async {
-    await db.addAttempt('cur-001', 'a.m4a', 90);
-    await db.addAttempt('cur-002', 'b.m4a', 90);
-    await db.addAttempt('cur-002', 'c.m4a', 90);
-    final counts = await db.attemptCounts();
-    expect(counts['cur-001'], 1);
-    expect(counts['cur-002'], 2);
-  });
 }

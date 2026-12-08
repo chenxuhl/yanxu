@@ -4,7 +4,6 @@ import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db.dart';
-import '../data/paths.dart';
 import '../data/providers.dart';
 import '../widgets/app_colors.dart';
 import '../data/recording_list.dart';
@@ -131,12 +130,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
           ),
         );
       }
-      ref.invalidate(attemptsProvider(widget.topicId));
-      ref.invalidate(allAttemptsProvider);
-      if (outcome.ok) {
-        ref.invalidate(weaknessProfileProvider);
-        ref.invalidate(abilityProfileProvider);
-      }
+      ref.invalidate(dbAttemptsProvider); // 派生缓存级联（候选2）
     } finally {
       if (mounted) setState(() => _busyStage = null);
     }

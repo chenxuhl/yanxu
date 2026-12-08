@@ -234,9 +234,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     } catch (_) {
       // 测量失败不阻塞评审管线
     }
-    ref.invalidate(practiceProgressProvider);
-    ref.invalidate(attemptCountsProvider);
-    ref.invalidate(abilityProfileProvider); // metrics 变了，画像重算
+    ref.invalidate(dbAttemptsProvider); // metrics 变了：画像/进度/计数随失效点级联重算
     // 4/3/2 重复讲（Q19）：非末轮 → 3 秒缓冲自动开下一轮；只评审最后一轮
     if (widget.drill432 && _round < 2) {
       final finished = _round + 1;
@@ -298,10 +296,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       _transcript ??= attempt.transcript;
       // 新评审入库 → 画像缓存戳失效（下次打开画像页重算）；
       // 总览/历史 provider 在栈下页面仍存活，必须手动失效（v0.7.1 病修）
-      ref.invalidate(weaknessProfileProvider);
-      ref.invalidate(abilityProfileProvider);
-      ref.invalidate(attemptsProvider(widget.topicId));
-      ref.invalidate(allAttemptsProvider);
+      // 新评审入库：派生缓存（画像/短板/历史/总览）随 dbAttempts 级联刷新（候选2）
+      ref.invalidate(dbAttemptsProvider);
       HapticFeedback.mediumImpact(); // 评审出炉的完成反馈
       setState(() => _stage = _Stage.done);
     } else {
@@ -394,10 +390,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         _transcript = transcript;
         _stage = _Stage.done;
       });
-      ref.invalidate(weaknessProfileProvider);
-      ref.invalidate(abilityProfileProvider);
-      ref.invalidate(attemptsProvider(widget.topicId));
-      ref.invalidate(allAttemptsProvider);
+      ref.invalidate(dbAttemptsProvider); // 派生缓存级联（候选2）
       HapticFeedback.mediumImpact();
     } catch (e) {
       if (!mounted) return;

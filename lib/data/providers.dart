@@ -76,17 +76,29 @@ final attemptPipelineProvider = FutureProvider<AttemptPipeline>((ref) async {
 });
 
 /// 各话题尝试次数（topicId → 次数），列表页「已练 N 次」角标。
+/// 从 dbAttemptsProvider 派生（候选2：随失效点级联，不再单独失效）。
 final attemptCountsProvider = FutureProvider<Map<String, int>>((ref) async {
-  return ref.watch(dbProvider).attemptCounts();
+  final counts = <String, int>{};
+  for (final a in await ref.watch(dbAttemptsProvider.future)) {
+    counts[a.topicId] = (counts[a.topicId] ?? 0) + 1;
+  }
+  return counts;
 });
 
+/// ══ 落库事实的两个唯一失效点（候选2，ADR-0001 搭车轮）══
+/// 派生 provider（画像/短板/进度/计数/各列表）全部 watch 它们；
+/// 回填/删除后调用点只 invalidate 这两个，契约进依赖链而非注释+人工巡检。
+final dbAttemptsProvider =
+    FutureProvider<List<SpeechAttempt>>((ref) => ref.watch(dbProvider).allAttempts());
+final dbRecordingsProvider =
+    FutureProvider<List<Recording>>((ref) => ref.watch(dbProvider).allRecordings());
+
 /// 进度卡三指标（GLOSSARY 进度卡）：首页/挑战录音库共用。
-/// 每次练习、删除录音或挑战记录后必须 invalidate（同 homeStats 旧惯例）。
+/// 每次练习、删除录音或挑战记录后只 invalidate 两个 db provider（级联到这）。
 final practiceProgressProvider = FutureProvider<PracticeProgress>((ref) async {
-  final db = ref.watch(dbProvider);
   return practiceProgress(
-    recordings: await db.allRecordings(),
-    attempts: await db.allAttempts(),
+    recordings: await ref.watch(dbRecordingsProvider.future),
+    attempts: await ref.watch(dbAttemptsProvider.future),
   );
 });
 
@@ -97,34 +109,45 @@ final materialStatsProvider =
 });
 
 /// 各素材录音条数（materialId → 条数），首页卡片角标用。
+/// 各素材录音条数（materialId → 条数），首页卡片角标用。
+/// 从 dbRecordingsProvider 派生（候选2：随失效点级联）。
 final recordingCountsProvider =
     FutureProvider<Map<String, int>>((ref) async {
-  return ref.watch(dbProvider).recordingCounts();
+  final counts = <String, int>{};
+  for (final r in await ref.watch(dbRecordingsProvider.future)) {
+    counts[r.materialId] = (counts[r.materialId] ?? 0) + 1;
+  }
+  return counts;
 });
 
-/// 单素材录音列表（历史页 watch；控制器删除后 invalidate 它刷新）。
+/// 单素材录音列表（历史页 watch；随 dbRecordingsProvider 级联刷新）。
 final familyHistoryProvider =
-    FutureProvider.family.autoDispose<List<Recording>, String>((ref, id) {
-  return ref.watch(dbProvider).recordingsOf(id);
+    FutureProvider.family.autoDispose<List<Recording>, String>((ref, id) async {
+  return [
+    for (final r in await ref.watch(dbRecordingsProvider.future))
+      if (r.materialId == id) r,
+  ];
 });
 
-/// 单话题即兴尝试列表（挑战历史页 watch；管线回填后 invalidate 刷新）。
-/// 此前历史页在 build 里直查 db——播放开关都会重拉。
+/// 单话题即兴尝试列表（挑战历史页 watch；随 dbAttemptsProvider 级联刷新）。
 final attemptsProvider =
-    FutureProvider.family.autoDispose<List<SpeechAttempt>, String>((ref, id) {
-  return ref.watch(dbProvider).attemptsOf(id);
+    FutureProvider.family.autoDispose<List<SpeechAttempt>, String>((ref, id) async {
+  return [
+    for (final a in await ref.watch(dbAttemptsProvider.future))
+      if (a.topicId == id) a,
+  ];
 });
 
 /// 全部录音列表（全部录音页 watch）。
 final allRecordingsProvider =
     FutureProvider.autoDispose<List<Recording>>((ref) {
-  return ref.watch(dbProvider).allRecordings();
+  return ref.watch(dbRecordingsProvider.future);
 });
 
 /// 全部即兴尝试（挑战录音库总览 watch）。
 final allAttemptsProvider =
     FutureProvider.autoDispose<List<SpeechAttempt>>((ref) {
-  return ref.watch(dbProvider).allAttempts();
+  return ref.watch(dbAttemptsProvider.future);
 });
 
 /// 实测题 id 集合（GLOSSARY「实测」Q17：面试模拟是实测，成绩不进画像/处方）。
@@ -135,12 +158,11 @@ final assessmentTopicIdsProvider = FutureProvider<Set<String>>((ref) async {
 });
 
 /// 能力画像（GLOSSARY）：六角雷达数据源。本地聚合历次评审，零 API 成本；
-/// 每次评审成功后 invalidate（同 weaknessProfileProvider 的刷新时机）。
+/// 随 dbAttempts/dbRecordings 级联刷新（候选2），每次评审成功后无需单独失效。
 final abilityProfileProvider = FutureProvider<AbilityProfile>((ref) async {
-  final db = ref.watch(dbProvider);
   return abilityProfile(
-    await db.allAttempts(),
-    recordings: await db.allRecordings(),
+    await ref.watch(dbAttemptsProvider.future),
+    recordings: await ref.watch(dbRecordingsProvider.future),
     assessmentTopicIds: {
       ...await ref.watch(assessmentTopicIdsProvider.future),
       ...await rehearsalTopicIdsOf(await ref.watch(allTopicsProvider.future)),
@@ -205,9 +227,9 @@ final weaknessGenProvider =
 });
 
 /// 弱点画像（GLOSSARY）：评审数达标后 LLM 聚类共性短板，按评审数戳缓存。
-/// 返回 null = 无画像（数据不足且无旧缓存）；每次评审成功后 invalidate。
+/// 返回 null = 无画像（数据不足且无旧缓存）；随 dbAttemptsProvider 级联刷新。
 final weaknessProfileProvider = FutureProvider<List<String>?>((ref) async {
-  final attempts = await ref.watch(dbProvider).allAttempts();
+  final attempts = await ref.watch(dbAttemptsProvider.future);
   final reviewed = attempts.where((a) => a.review != null).length;
   final prefs = await SharedPreferences.getInstance();
   final cached = prefs.getStringList(kWeaknessKey) ?? const [];
