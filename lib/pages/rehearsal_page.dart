@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../data/db.dart';
 import '../data/providers.dart';
 import '../data/topics.dart';
-import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
 import '../widgets/show_err.dart';
 
