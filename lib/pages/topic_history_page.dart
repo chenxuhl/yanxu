@@ -147,7 +147,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
         ListTile(
           leading: AppIcon(
             widget.playing ? AppIcons.waveform : AppIcons.playCircle,
-            color: widget.playing ? AppColors.danger : null,
+            color: widget.playing ? context.palette.danger : null,
           ),
           title: Text(
             '${a.createdAt.month}月${a.createdAt.day}日 · ${a.durationSec} 秒',
@@ -166,14 +166,14 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
+                      color: context.palette.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       '${speed.toStringAsFixed(1)}x',
                       style: AppTypography.caption.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: context.palette.primary,
                       ),
                     ),
                   ),

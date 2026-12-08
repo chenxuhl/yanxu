@@ -483,7 +483,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                         AppIcon(
                           AppIcons.quiz,
                           size: 18,
-                          color: AppColors.primary,
+                          color: context.palette.primary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -501,7 +501,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                 const SizedBox(height: 4),
                 Text(
                   '接住它 · 60 秒 · 只评应变力',
-                  style: AppTypography.caption.copyWith(color: AppColors.hint),
+                  style: AppTypography.caption.copyWith(color: context.palette.hint),
                 ),
               ],
               if (topic.hint != null && topic.hint!.isNotEmpty) ...[
@@ -547,7 +547,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                             _fmt(Duration(seconds: _limitSec)),
                             style: AppTypography.timer.copyWith(
                               // audit R2：idle 唯一主体用 cardBorder 画 1.2:1 隐身，换 hint 可读但不抢
-                              color: AppColors.hint,
+                              color: context.palette.hint,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -563,7 +563,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                                 ? '限时 60 秒 · 只评应变力 · 到点自动保存'
                                 : '限时 ${_limitSec ~/ 60} 分钟 · 到点自动保存评审',
                             style: AppTypography.caption.copyWith(
-                              color: AppColors.hint,
+                              color: context.palette.hint,
                             ),
                           ),
                         ] else ...[
@@ -588,7 +588,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                                     FontFeature.tabularFigures(),
                                   ],
                                   color: remain <= 10
-                                      ? AppColors.danger
+                                      ? context.palette.danger
                                       : Theme.of(context).colorScheme.primary,
                                 ),
                                 child: Text(
@@ -651,7 +651,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                 CircleButton(
                   icon: AppIcons.stop,
                   label: '结束',
-                  background: AppColors.danger,
+                  background: context.palette.danger,
                   foreground: Colors.white,
                   onPressed: _stop,
                 ),
@@ -660,8 +660,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                       ? AppIcons.play
                       : AppIcons.pause,
                   label: _stage == _Stage.paused ? '继续' : '暂停',
-                  background: AppColors.desk,
-                  foreground: AppColors.ink,
+                  background: context.palette.desk,
+                  foreground: context.palette.ink,
                   onPressed: _togglePause,
                 ),
               ],
@@ -734,7 +734,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                 Text(
                   topic.category,
                   style:
-                      AppTypography.meta.copyWith(color: AppColors.hint),
+                      AppTypography.meta.copyWith(color: context.palette.hint),
                 ),
                 const SizedBox(height: 4),
                 Text(topic.title, style: AppTypography.serifLead),
@@ -744,7 +744,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                     child: Text(
                       '切入角度：${topic.hint}',
                       style:
-                          AppTypography.meta.copyWith(color: AppColors.hint),
+                          AppTypography.meta.copyWith(color: context.palette.hint),
                     ),
                   ),
                 if (widget.drill432) ...[
@@ -789,7 +789,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                         ? '选一个结构，评审会对照检查你用得怎么样'
                         : '$_template：${_templates[_template]!.join(' → ')}',
                     style:
-                        AppTypography.meta.copyWith(color: AppColors.hint),
+                        AppTypography.meta.copyWith(color: context.palette.hint),
                   ),
                 ],
                 if (!rehearsal &&
@@ -801,7 +801,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                       AppIcon(
                         AppIcons.target,
                         size: 15,
-                        color: AppColors.primary,
+                        color: context.palette.primary,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -830,7 +830,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                   // audit P1-1/R2：灰化衬线预告计时器，正式录音时同位变墨绿倒计时
                   Text(
                     _fmt(Duration(seconds: _limitSec)),
-                    style: AppTypography.timer.copyWith(color: AppColors.hint),
+                    style: AppTypography.timer.copyWith(color: context.palette.hint),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -842,7 +842,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                   Text(
                     '限时 ${_limitSec ~/ 60} 分钟 · 到点自动保存评审',
                     style:
-                        AppTypography.caption.copyWith(color: AppColors.hint),
+                        AppTypography.caption.copyWith(color: context.palette.hint),
                   ),
                   const SizedBox(height: 20),
                   _micButton(),
@@ -859,14 +859,14 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   Widget _drillBadge() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.12),
+          color: context.palette.primary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           '重复讲 4/3/2 · 第 ${_round + 1}/3 轮 · ${_drillSecs[_round] ~/ 60} 分钟',
           style: AppTypography.meta.copyWith(
             fontWeight: FontWeight.w600,
-            color: AppColors.primary,
+            color: context.palette.primary,
           ),
         ),
       );
@@ -878,7 +878,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         children: [
           CircleAvatar(
             radius: 36,
-            backgroundColor: AppColors.primary,
+            backgroundColor: context.palette.primary,
             child: IconButton(
               icon: AppIcon(AppIcons.mic, size: 34),
               color: Colors.white,
@@ -888,7 +888,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
           const SizedBox(height: 8),
           Text(
             '开始录音 · 到点自动停',
-            style: AppTypography.caption.copyWith(color: AppColors.hint),
+            style: AppTypography.caption.copyWith(color: context.palette.hint),
           ),
         ],
       );
@@ -964,7 +964,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 '追问回答 · 只评应变力',
-                style: AppTypography.caption.copyWith(color: AppColors.hint),
+                style: AppTypography.caption.copyWith(color: context.palette.hint),
               ),
             ),
           _review == null
@@ -1055,13 +1055,13 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                   AppIcon(
                     AppIcons.checkCircle,
                     size: 14,
-                    color: AppColors.primary,
+                    color: context.palette.primary,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     '接下来 · 按你的画像',
                     style: AppTypography.caption.copyWith(
-                      color: AppColors.primary,
+                      color: context.palette.primary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1074,14 +1074,14 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.warn.withValues(alpha: 0.15),
+                        color: context.palette.warn.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '到期重练',
                         style: AppTypography.caption.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: AppColors.warnText,
+                          color: context.palette.warnText,
                         ),
                       ),
                     ),
@@ -1091,14 +1091,14 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
+                      color: context.palette.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       rx.drill432 ? '重复讲 4/3/2' : rx.dim,
                       style: AppTypography.caption.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: context.palette.primary,
                       ),
                     ),
                   ),
@@ -1115,7 +1115,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               const SizedBox(height: 4),
               Text(
                 '练前重点：${rx.focus}',
-                style: AppTypography.caption.copyWith(color: AppColors.hint),
+                style: AppTypography.caption.copyWith(color: context.palette.hint),
               ),
               const SizedBox(height: 10),
               SizedBox(

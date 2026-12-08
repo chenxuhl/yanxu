@@ -47,6 +47,7 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - `docs/adr/ADR-0001-重构触发条件.md`：任何内部质量重构提议前必读——只为搭车或阻塞开轮，不为内部质量单独开轮
 - `docs/adr/ADR-0002-跟读不做TTS范音.md`：动跟读 tab 或考虑加音频前必读——跟读定位脱敏+流利度，不引入 TTS
 - 录音会话时长唯一公式在 RecordingSession（lib/data/recording_session.dart），reader 与即兴/排练会话共用（2026-12-08 架构巡检轮收编了会话页手写副本；振幅采样也内化在该 module，测试环境经 ampSamplingProvider 关）
+- 深色模式（2026-12-08 轮）：颜色令牌唯一来源 AppPalette（ThemeExtension，亮/暗双实例），页面一律 `context.palette.x`，禁止直引 AppPalette 静态实例（pre-commit 有守卫）；主题构造集中在 main.dart `yanxuTheme(Brightness)`，跟随系统（ThemeMode.system，无设置项）
 - 派生缓存唯二失效点 = dbAttemptsProvider / dbRecordingsProvider（providers.dart）：画像/短板/进度/计数/各列表全部 watch 派生，新增落库点只 invalidate 这两个，不得单独失效派生 provider（2026-12-08 架构巡检轮定案）
 - LLM 评审 schema：非整数分一律拒收（`parseReview` FormatException→重试），评审 JSON 用 jsonEncode 存库
 - key 从不硬编码：SharedPreferences `siliconflow_api_key`，设置页自填

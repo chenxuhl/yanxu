@@ -147,7 +147,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                           final t = shown[i];
                           final isCustom = generatedIds.contains(t.id);
                           final n = counts[t.id] ?? 0;
-                          final accent = AppColors.categoryOf(t.category);
+                          final accent = context.palette.categoryOf(t.category);
                           return Card(
                             margin: const EdgeInsets.only(bottom: 12),
                             child: ListTile(
@@ -164,7 +164,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                                 '${t.timeLimitSec ~/ 60} 分钟'
                                 '${n > 0 ? ' · 已练 $n 次' : ''}',
                                 style: AppTypography.meta.copyWith(
-                                  color: AppColors.hint,
+                                  color: context.palette.hint,
                                 ),
                               ),
                               // 生成题徽标 + 长按删除（静态题无此交互）
@@ -177,7 +177,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
                                       child: AppIcon(
                                         AppIcons.trash,
                                         size: 18,
-                                        color: AppColors.hint,
+                                        color: context.palette.hint,
                                       ),
                                     ),
                                   if (isCustom) const SizedBox(width: 4),
@@ -286,7 +286,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
 
   Widget _chip(String label, String? value) {
     final selected = _filter == value;
-    final color = AppColors.categoryOf(value);
+    final color = context.palette.categoryOf(value);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilterChip(

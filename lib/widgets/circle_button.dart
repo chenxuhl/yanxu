@@ -41,8 +41,8 @@ class CircleButton extends StatelessWidget {
         Text(
           label,
           style: AppTypography.meta.copyWith(
-            color: background == AppColors.danger
-                ? AppColors.dangerText
+            color: background == context.palette.danger
+                ? context.palette.dangerText
                 : Theme.of(context).hintColor,
           ),
         ),
@@ -67,7 +67,7 @@ Future<bool> confirmDiscardRecording(BuildContext context) async {
         TextButton(
           onPressed: () => Navigator.pop(ctx, true),
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.danger,
+            foregroundColor: context.palette.danger,
             textStyle: const TextStyle(fontWeight: FontWeight.w600),
           ),
           child: const Text('丢弃并离开'),

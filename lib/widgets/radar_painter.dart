@@ -14,14 +14,15 @@ class RadarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        painter: _RadarPainter(values),
+        painter: _RadarPainter(values, context.palette),
         size: Size.square(size),
       );
 }
 
 class _RadarPainter extends CustomPainter {
   final Map<String, double?> values;
-  _RadarPainter(this.values);
+  final AppPalette palette;
+  _RadarPainter(this.values, this.palette);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -32,7 +33,7 @@ class _RadarPainter extends CustomPainter {
 
     final grid = Paint()
       ..style = PaintingStyle.stroke
-      ..color = AppColors.cardBorder
+      ..color = palette.cardBorder
       ..strokeWidth = 1;
 
     // 网格环（六边形，4 环）
@@ -68,13 +69,13 @@ class _RadarPainter extends CustomPainter {
     canvas.drawPath(
         data,
         Paint()
-          ..color = AppColors.primary.withValues(alpha: 0.18)
+          ..color = palette.primary.withValues(alpha: 0.18)
           ..style = PaintingStyle.fill);
     canvas.drawPath(
         data,
         Paint()
           ..style = PaintingStyle.stroke
-          ..color = AppColors.primary
+          ..color = palette.primary
           ..strokeWidth = 2);
 
     // 轴标签 + 缺测标注
@@ -87,7 +88,7 @@ class _RadarPainter extends CustomPainter {
             text: dim,
             // 12px（audit P2 #8：11px 中档屏可读性临界），ink + w600 已有
             style: AppTypography.caption.copyWith(
-                color: AppColors.ink,
+                color: palette.ink,
                 fontWeight: FontWeight.w600,
                 fontSize: 12)),
         textDirection: TextDirection.ltr,
@@ -98,7 +99,7 @@ class _RadarPainter extends CustomPainter {
           text: TextSpan(
               text: '暂未测量',
               style:
-                  AppTypography.caption.copyWith(color: AppColors.hint, fontSize: 9)),
+                  AppTypography.caption.copyWith(color: palette.hint, fontSize: 9)),
           textDirection: TextDirection.ltr,
         )..layout();
         sub.paint(canvas, at - Offset(sub.width / 2, tp.height / 2 + sub.height + 2));
@@ -113,5 +114,6 @@ class _RadarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _RadarPainter old) => old.values != values;
+  bool shouldRepaint(covariant _RadarPainter old) =>
+      old.values != values || old.palette != palette;
 }

@@ -17,27 +17,52 @@ void main() {
 
 /// 言序 · 纸墨设计系统（v2）
 /// 三层纸色 + 墨绿主色 + 衬线标题字 + 极简控件皮肤。
-/// 颜色一律走 AppColors 令牌（页面禁止字面色）。
+/// 颜色一律 `context.palette` 令牌（页面禁止字面色/直引静态实例）；
+/// 亮暗双套由 AppPalette.light/dark 承载，跟随系统切换（深色模式轮）。
 class YanxuApp extends StatelessWidget {
   const YanxuApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const seed = AppColors.primary;
-    const paper = AppColors.paper;
-    final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
-      surface: paper,
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: paper,
+    return MaterialApp.router(
+      title: '言序',
+      theme: yanxuTheme(Brightness.light),
+      darkTheme: yanxuTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
+      routerConfig: router,
     );
+  }
+}
 
-    final textTheme = ThemeData(brightness: Brightness.light).textTheme;
-    const serifFamily = 'serif'; // 系统衬线栈：安卓映射思源宋/丝黑宋，iOS 映射宋体
-    final theme = ThemeData(
-      colorScheme: scheme,
-      useMaterial3: true,
-      textTheme: textTheme
-          .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink)
+ThemeData yanxuTheme(Brightness brightness) {
+  final palette = brightness == Brightness.dark
+      ? AppPalette.dark
+      : AppPalette.light;
+  final seed = palette.primary;
+  final paper = palette.paper;
+  final scheme = brightness == Brightness.dark
+      ? ColorScheme.fromSeed(
+            seedColor: seed,
+            brightness: Brightness.dark,
+          ).copyWith(
+            surface: paper,
+            surfaceContainerLowest: paper,
+            surfaceContainerLow: paper,
+          )
+      : ColorScheme.fromSeed(seedColor: seed).copyWith(
+          surface: paper,
+          surfaceContainerLowest: Colors.white,
+          surfaceContainerLow: paper,
+        );
+
+  final textTheme = ThemeData(brightness: brightness).textTheme;
+  const serifFamily = 'serif'; // 系统衬线栈：安卓映射思源宋/丝黑宋，iOS 映射宋体
+  final theme = ThemeData(
+    colorScheme: scheme,
+    useMaterial3: true,
+    extensions: [palette],
+    textTheme: textTheme
+          .apply(bodyColor: palette.ink, displayColor: palette.ink)
           .copyWith(
             // 标题级全衬线化——「言之有序」的书卷气从 typography 开始
             displayLarge: textTheme.displayLarge?.copyWith(
@@ -63,42 +88,42 @@ class YanxuApp extends StatelessWidget {
               fontFamily: serifFamily,
             ),
           ),
-      scaffoldBackgroundColor: AppColors.desk, // 桌面底衬
-      appBarTheme: const AppBarTheme(
+      scaffoldBackgroundColor: palette.desk, // 桌面底衬
+      appBarTheme: AppBarTheme(
         centerTitle: false,
         toolbarHeight: 48, // 密度优先：顶栏从默认 56 压到 48
         titleTextStyle: TextStyle(
           fontFamily: serifFamily,
           fontSize: 17,
           fontWeight: FontWeight.w600,
-          color: AppColors.inkDeep,
+          color: palette.inkDeep,
         ),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        foregroundColor: AppColors.inkDeep,
+        foregroundColor: palette.inkDeep,
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         color: paper,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          side: BorderSide(color: AppColors.cardBorder, width: 1),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(color: palette.cardBorder, width: 1),
         ),
       ),
-      // 输入框全局皮肤（audit P1-2）：白底细线 + 墨绿聚焦，一处收敛
+      // 输入框全局皮肤（audit P1-2）：纸底细线 + 主色聚焦，一处收敛
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: paper,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.cardBorder, width: 1),
+          borderSide: BorderSide(color: palette.cardBorder, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.2),
+          borderSide: BorderSide(color: palette.primary, width: 1.2),
         ),
       ),
       // 卡内 ListTile：呼吸感全局节奏——水平 16、垂直 6（此前 12/2 太挤）
@@ -134,7 +159,7 @@ class YanxuApp extends StatelessWidget {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 22,
-            color: selected ? seed : AppColors.navIdle,
+            color: selected ? seed : palette.navIdle,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -142,16 +167,16 @@ class YanxuApp extends StatelessWidget {
           return TextStyle(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? seed : AppColors.navIdle,
+            color: selected ? seed : palette.navIdle,
           );
         }),
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.inkDeep,
-        contentTextStyle: TextStyle(color: Colors.white, fontSize: 14),
+        backgroundColor: palette.ink,
+        contentTextStyle: TextStyle(color: palette.paper, fontSize: 14),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.cardBorder),
+      dividerTheme: DividerThemeData(color: palette.cardBorder),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
@@ -159,9 +184,7 @@ class YanxuApp extends StatelessWidget {
         },
       ),
     );
-
-    return MaterialApp.router(title: '言序', theme: theme, routerConfig: router);
-  }
+    return theme;
 }
 
 /// 底部导航壳：跟读 / 即兴挑战 两个主 tab（('/')路由挂载，深链/二级页仍走 go_router）。

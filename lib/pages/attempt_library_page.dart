@@ -46,7 +46,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
             child: const Text('取消'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.danger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('删除'),
           ),
@@ -159,7 +159,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                           a.id == playingId
                               ? AppIcons.waveform
                               : AppIcons.playCircle,
-                          color: a.id == playingId ? AppColors.danger : null,
+                          color: a.id == playingId ? context.palette.danger : null,
                         ),
                         title: Text(
                           topic?.title ?? a.topicId,
@@ -201,7 +201,7 @@ class _AttemptLibraryPageState extends ConsumerState<AttemptLibraryPage> {
                         ),
                         TextButton.icon(
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.danger,
+                            foregroundColor: context.palette.danger,
                           ),
                           onPressed: _selected.isEmpty
                               ? null
@@ -269,7 +269,7 @@ class _ProgressCard extends StatelessWidget {
                     delta >= 0 ? AppIcons.trendingUp : AppIcons.trendingDown,
                     size: 14,
                     color: delta >= 0
-                        ? AppColors.good
+                        ? context.palette.good
                         : Theme.of(context).colorScheme.error,
                   ),
                   const SizedBox(width: 4),
@@ -279,7 +279,7 @@ class _ProgressCard extends StatelessWidget {
                         : '最近 5 次比之前低 ${delta.abs().toStringAsFixed(1)} 分，稳住',
                     style: AppTypography.meta.copyWith(
                       color: delta >= 0
-                          ? AppColors.goodText
+                          ? context.palette.goodText
                           : Theme.of(context).colorScheme.error,
                     ),
                   ),
@@ -316,7 +316,7 @@ class _AttemptTile extends ConsumerWidget {
         leading: IconButton(
           icon: AppIcon(
             playing ? AppIcons.waveform : AppIcons.playCircle,
-            color: playing ? AppColors.danger : null,
+            color: playing ? context.palette.danger : null,
           ),
           onPressed: () async {
             try {
@@ -348,14 +348,14 @@ class _AttemptTile extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.warn.withValues(alpha: 0.12),
+                  color: context.palette.warn.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   '待转写',
                   style: AppTypography.caption.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.warnText,
+                    color: context.palette.warnText,
                   ),
                 ),
               ),
@@ -363,8 +363,7 @@ class _AttemptTile extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.scoreOf(
-                    context,
+                  color: context.palette.scoreOf(
                     score,
                   ).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
@@ -373,7 +372,7 @@ class _AttemptTile extends ConsumerWidget {
                   score.toStringAsFixed(1),
                   style: AppTypography.meta.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.scoreOf(context, score),
+                    color: context.palette.scoreOf( score),
                   ),
                 ),
               ),
