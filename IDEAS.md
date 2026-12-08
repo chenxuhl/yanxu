@@ -2,6 +2,22 @@
 
 > 只记录，不实施。想法按时间倒序追加。
 
+## ⑥架构巡检轮——六项深化全带走（2026-12-08 实施收官）
+
+**来由**：架构巡检（Explore 代理走热点）产出 6 候选，用户拍板全部带走。**ADR-0001 例外说明**：本次是独立重构轮（不为内部质量单独开轮的规约被用户显式豁免一次）；候选与既定车的关联仍成立——Q6/热榜轮上车时已无债阻。
+
+**已落（feat/deepen-session 5 commits，162 测试全绿）**：
+1. 会话页归还录音状态给 RecordingSession（迁移债清偿；振幅采样内化 module，StopFailPolicy.keep 表达资产优先）
+2. provider 失效契约进依赖链：dbAttempts/dbRecordings 唯二失效点，5 处×4 行失效簇收敛单行
+3. 追问轮收进 AttemptPipeline.runFollowup（AttemptOutcome 增 transcript/attemptId）
+4. 处方读题库源统一 allTopics（修 bug：用户生成题此前进不了处方；生成面试题同样排除出画像）
+5. findTopic 纯函数 + topicByIdProvider + attemptPipelineProvider（4 页手写查找/装配收编）
+6. buildReviewPrompt 内部按角色拆分（公开入口不变，Q6 只动 _coachPrompt）
+
+**规约沉淀（AGENTS.md）**：派生缓存唯二失效点不得绕过；时长公式/振幅采样内化 RecordingSession。
+
+**会话页 1210→约 1080 行**（准备单/会话态 UI 为主，录音与管线细节已过 seam）。
+
 ## ⑤真实排练轮——首页双入口「我有事要讲」（2026-12-07 拍板并当日实施）
 
 **来由**：立项初衷是「把眼前的事讲清楚」；现有路径先问「哪项分低」再选题，用户明天要汇报时最该练的是那场汇报本身。拍板：不改题库/评分/画像架构，新增排练入口作为即兴的姊妹路径，不动首页处方（验证后再定主次）。
