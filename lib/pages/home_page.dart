@@ -9,7 +9,6 @@ import '../data/db.dart';
 import '../data/materials.dart';
 
 import '../data/providers.dart';
-import '../data/topics.dart' show kRehearsalCategory;
 import '../services/prescription.dart';
 import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
