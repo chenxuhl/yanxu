@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -10,7 +12,7 @@ import 'app_typography.dart';
 class RadarChart extends StatelessWidget {
   final Map<String, double?> values; // 0-10，null=暂未测量
   final double size;
-  const RadarChart({super.key, required this.values, this.size = 260});
+  const RadarChart({super.key, required this.values, this.size = 300});
 
   @override
   Widget build(BuildContext context) => CustomPaint(
@@ -27,7 +29,8 @@ class _RadarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 46; // 留轴标签空间
+    // 留轴标签空间：标签画在 radius+30，12px 字宽约 48，不越画布（重绘轮修复溢出）
+    final radius = size.width / 2 - 58;
     final dims = values.keys.toList();
     final n = dims.length;
 
@@ -54,35 +57,45 @@ class _RadarPainter extends CustomPainter {
       canvas.drawLine(center, _vertex(center, radius, i, n), grid);
     }
 
-    // 数据多边形：缺失角收在近圆心（视觉留空而非估分）
-    final data = Path();
-    for (var i = 0; i <= n; i++) {
-      final v = values[dims[i % n]];
-      final r = v == null ? radius * 0.06 : radius * (v.clamp(0, 10) / 10);
-      final at = _vertex(center, r, i, n);
-      if (i == 0) {
-        data.moveTo(at.dx, at.dy);
-      } else {
-        data.lineTo(at.dx, at.dy);
-      }
-    }
-    canvas.drawPath(
-        data,
-        Paint()
-          ..color = palette.primary.withValues(alpha: 0.18)
-          ..style = PaintingStyle.fill);
+    // 数据多边形：圆角（顶点→边中点二次贝塞尔）+ 径向渐变填充 + 顶点圆点
+    //（2026-12-08 重绘：直角多边形生硬，渐变+圆角更接近成品雷达）
+    final verts = <Offset>[
+      for (var i = 0; i < n; i++)
+        () {
+          final v = values[dims[i]];
+          final r = v == null ? radius * 0.06 : radius * (v.clamp(0, 10) / 10);
+          return _vertex(center, r, i, n);
+        }(),
+    ];
+    final data = _roundedPolygon(verts);
+    final fill = Paint()
+      ..shader = ui.Gradient.radial(
+        center,
+        radius,
+        [
+          palette.primary.withValues(alpha: 0.30),
+          palette.primary.withValues(alpha: 0.05),
+        ],
+      )
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(data, fill);
     canvas.drawPath(
         data,
         Paint()
           ..style = PaintingStyle.stroke
           ..color = palette.primary
-          ..strokeWidth = 2);
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round);
+    final dot = Paint()..color = palette.primary;
+    for (final v in verts) {
+      canvas.drawCircle(v, 3, dot);
+    }
 
     // 轴标签 + 缺测标注
     for (var i = 0; i < n; i++) {
       final dim = dims[i];
       final v = values[dim];
-      final at = _vertex(center, radius + 26, i, n);
+      final at = _vertex(center, radius + 30, i, n);
       final tp = TextPainter(
         text: TextSpan(
             text: dim,
@@ -102,9 +115,30 @@ class _RadarPainter extends CustomPainter {
                   AppTypography.caption.copyWith(color: palette.hint, fontSize: 9)),
           textDirection: TextDirection.ltr,
         )..layout();
-        sub.paint(canvas, at - Offset(sub.width / 2, tp.height / 2 + sub.height + 2));
+        sub.paint(
+            canvas,
+            at -
+                Offset(sub.width / 2,
+                    -(tp.height / 2 + sub.height / 2 + 2))); // 副标签在主标签下方
       }
     }
+  }
+
+  /// 圆角多边形：顶点作锚、边中点作切点，二次贝塞尔串接
+  Path _roundedPolygon(List<Offset> pts) {
+    final path = Path();
+    if (pts.length < 3) return path;
+    final mid = (Offset a, Offset b) =>
+        Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+    final last = mid(pts[pts.length - 1], pts[0]);
+    path.moveTo(last.dx, last.dy);
+    for (var i = 0; i < pts.length; i++) {
+      final next = pts[(i + 1) % pts.length];
+      final m = mid(pts[i], next);
+      path.quadraticBezierTo(pts[i].dx, pts[i].dy, m.dx, m.dy);
+    }
+    path.close();
+    return path;
   }
 
   Offset _vertex(Offset c, double r, int i, int n) {

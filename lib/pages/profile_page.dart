@@ -187,37 +187,51 @@ class ProfilePage extends ConsumerWidget {
   }
 
   Widget _weakCard(List<String> w, BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            AppIcon(AppIcons.target, size: 14, color: context.palette.primary),
+    // 卡片化（用户定案 2026-12-08）：每条短板独立一张警示色卡，
+    // 左侧 warn 色条 + 淡底，从同色系卡片中跳出来。
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
+          child: Row(children: [
+            AppIcon(AppIcons.target, size: 15, color: context.palette.warnText),
             const SizedBox(width: 6),
-            Text('你的短板（AI 从历次建议中归纳）',
-                style: AppTypography.caption
-                    .copyWith(fontWeight: FontWeight.w600, color: context.palette.primary)),
+            Text('你的短板',
+                style: AppTypography.body
+                    .copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('AI 从历次建议中归纳',
+                  style: AppTypography.caption
+                      .copyWith(color: context.palette.hint)),
+            ),
           ]),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final item in w)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: context.palette.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
+        ),
+        for (final item in w)
+          Card(
+            margin: const EdgeInsets.only(top: 8),
+            clipBehavior: Clip.antiAlias,
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: context.palette.warn,
+                    width: 3,
                   ),
-                  child: Text(item, style: AppTypography.body),
                 ),
-            ],
+                color: context.palette.warn.withValues(alpha: 0.10),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(children: [
+                Expanded(
+                  child: Text(item,
+                      style: AppTypography.body.copyWith(height: 1.45)),
+                ),
+              ]),
+            ),
           ),
-        ]),
-      ),
+      ],
     );
   }
 }
