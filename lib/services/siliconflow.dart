@@ -64,11 +64,9 @@ Future<String?> testApiKey(String key, {http.Client? client}) async {
   }
 }
 
-/// 组装评审 prompt：面试类用面试官四维，其余用表达教练四维。
+/// 组装评审 prompt（公开入口，按类别分发，候选6）：面试类用面试官四维，
+/// 其余用表达教练四维，真实排练走听众三问两轴。
 /// 必须注明「转写稿」——同音字误差（如「账目/帐目」）不应被当成用户口误。
-/// [previous]：同话题上一次评审（A2 历史对比）——带上次分数+建议让 AI 跟踪进步。
-/// [weaknesses]：弱点画像（Q2）——让 AI 本次重点检查用户共性短板。
-/// [speechRate]：本地算的语速（字/分），给流畅类维度客观锚；null 不注入。
 String buildReviewPrompt({
   required String title,
   required String category,
@@ -78,39 +76,33 @@ String buildReviewPrompt({
   int? speechRate,
   String? goal,
 }) {
-  // 真实排练（GLOSSARY）：听众视角反馈，不走六轴教练评审。评分轴为
-  // 「主张明确/行动清晰」，与六轴不同 → 不混入画像（providers 层已排除）；
-  // weaknesses/goal 不适用（画像短板与结构模板是训练语义，真实任务不听这套）。
   if (category == kRehearsalCategory) {
-    final prevBlock = previous == null
-        ? ''
-        : '''
-
-【上次排练同一场合】分数：${previous.scores.entries.map((e) => '${e.key} ${e.value}').join('、')}。
-上次的反馈（本次重点检查这些点说清了没有）：
-${previous.suggestions.map((s) => '- $s').join('\n')}
-''';
-    final rateBlock = speechRate == null
-        ? ''
-        : '''
-
-【客观语音指标】语速 $speechRate 字/分（正常中文口语 180-240 字/分）。
-''';
-    return '''
-你是一位直接的听众（主管、客户或同事），刚听完学员为真实场合准备的一段陈述。以下是语音转写稿（注意：同音字/标点误差由转写产生，不是用户的口误）。
-$prevBlock$rateBlock【场合】$title
-【转写稿】$transcript
-
-听完后请回答听众三问：
-1. 他的核心主张是什么？
-2. 他要我做什么决定或行动？
-3. 支撑主张的关键依据是什么？
-
-请按以下要求输出：
-1. 两个维度各打 1-10 分：主张明确（听完能否一句话复述他的主张）、行动清晰（听众是否明确知道被要求做什么）
-2. 严格输出 JSON，四个键：scores（维度名→整数分值）、comments（维度名→一句话点评，先直接回答对应的听众三问，再点评）、suggestions（最多 3 条：指出没说清的关键信息，如「要延到哪天没说」，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）
-3. 全部中文，总输出不超过 300 字，除 JSON 外不要输出任何其他文字。''';
+    return _rehearsalPrompt(
+        title: title, transcript: transcript, previous: previous, speechRate: speechRate);
   }
+  return _coachPrompt(
+      title: title,
+      category: category,
+      transcript: transcript,
+      previous: previous,
+      weaknesses: weaknesses,
+      speechRate: speechRate,
+      goal: goal);
+}
+
+/// 教练/面试官评审（六轴）：训练语义块（画像短板/练前目标）只在此路注入。
+/// [previous]：同话题上一次评审（A2 历史对比）——带上次分数+建议让 AI 跟踪进步。
+/// [weaknesses]：弱点画像（Q2）——让 AI 本次重点检查用户共性短板。
+/// [speechRate]：本地算的语速（字/分），给流畅类维度客观锚；null 不注入。
+String _coachPrompt({
+  required String title,
+  required String category,
+  required String transcript,
+  ReviewResult? previous,
+  List<String> weaknesses = const [],
+  int? speechRate,
+  String? goal,
+}) {
   final role = category == '面试模拟' ? '你是一位资深面试官' : '你是一位专业的表达教练';
   final dims =
       dimsFor(category).map((d) => '$d（${kDimDescriptions[d]}）').join('、');
@@ -151,6 +143,46 @@ $prevBlock$weaknessBlock$rateBlock$goalBlock【题目】$title（类别：$categ
 2. 严格输出 JSON，四个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）
 3. 全部中文，总输出不超过 300 字，除 JSON 外不要输出任何其他文字。
 4. 顺手清点口头禅：统计转写稿里的填充词（然后、就是、那个、这个、呃、嗯、其实、对吧、也就是说等），若某词出现 3 次以上，在 suggestions 中具体指出（如「口头禅：『然后』出现了 5 次，试着停顿代替」）；没有则不提。${previous != null ? '5. 点评中适当指出与上次评审相比的进退（如「比上次进步：举了实例」）。' : ''}''';
+}
+
+/// 真实排练（GLOSSARY）：听众视角反馈，不走六轴教练评审。评分轴为
+/// 「主张明确/行动清晰」，与六轴不同 → 不混入画像（providers 层已排除）；
+/// weaknesses/goal 不适用（画像短板与结构模板是训练语义，真实任务不听这套），
+/// 故接口不收这两个参。
+String _rehearsalPrompt({
+  required String title,
+  required String transcript,
+  ReviewResult? previous,
+  int? speechRate,
+}) {
+  final prevBlock = previous == null
+      ? ''
+      : '''
+
+【上次排练同一场合】分数：${previous.scores.entries.map((e) => '${e.key} ${e.value}').join('、')}。
+上次的反馈（本次重点检查这些点说清了没有）：
+${previous.suggestions.map((s) => '- $s').join('\n')}
+''';
+  final rateBlock = speechRate == null
+      ? ''
+      : '''
+
+【客观语音指标】语速 $speechRate 字/分（正常中文口语 180-240 字/分）。
+''';
+  return '''
+你是一位直接的听众（主管、客户或同事），刚听完学员为真实场合准备的一段陈述。以下是语音转写稿（注意：同音字/标点误差由转写产生，不是用户的口误）。
+$prevBlock$rateBlock【场合】$title
+【转写稿】$transcript
+
+听完后请回答听众三问：
+1. 他的核心主张是什么？
+2. 他要我做什么决定或行动？
+3. 支撑主张的关键依据是什么？
+
+请按以下要求输出：
+1. 两个维度各打 1-10 分：主张明确（听完能否一句话复述他的主张）、行动清晰（听众是否明确知道被要求做什么）
+2. 严格输出 JSON，四个键：scores（维度名→整数分值）、comments（维度名→一句话点评，先直接回答对应的听众三问，再点评）、suggestions（最多 3 条：指出没说清的关键信息，如「要延到哪天没说」，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）
+3. 全部中文，总输出不超过 300 字，除 JSON 外不要输出任何其他文字。''';
 }
 
 /// 状态码映射成人话（用户可按提示自救）。
