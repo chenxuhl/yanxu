@@ -126,12 +126,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   String _fmt(Duration d) =>
       '${(d.inMinutes % 60).toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
-  Topic? _topicOf(List<Topic> all) {
-    for (final t in all) {
-      if (t.id == widget.topicId) return t;
-    }
-    return null;
-  }
+  Topic? _topicOf(List<Topic> all) => findTopic(all, widget.topicId);
 
   Timer? _uiTicker;
 
@@ -270,27 +265,23 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   /// 转写 → 评审管线；重试时跳过已完成的阶段。
   /// 管线委托 AttemptPipeline（转写→评审→回填唯一实现）。
   Future<void> _runPipeline() async {
-    final key = await siliconflowKey();
     final attempt = await _currentAttempt();
     if (attempt == null) return; // 页面已不留状态，无从续跑
-    final db = ref.read(dbProvider);
-    final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
+    final topics = await ref.read(allTopicsProvider.future);
     final topic = _topicOf(topics);
-    final outcome =
-        await AttemptPipeline(
-          db: db,
-          apiKey: () => key ?? '',
-          resolveAudioPath: (f) async =>
-              p.join((await getApplicationDocumentsDirectory()).path, f),
-        ).run(
-          attempt,
-          title: topic?.title ?? widget.topicId,
-          category: topic?.category ?? '',
-          weaknesses: ref.read(weaknessProfileProvider).valueOrNull ?? const [],
-          // 练前目标（GLOSSARY Q4-B）：选了结构模板即为目标，喂进评审做目标-反馈对齐
-          goal: _template == null
-              ? null
-              : '$_template（${_templates[_template]!.join('→')}）',
+    // 管线构造（key/路径）集中 providers 层（候选5）；缺 key 走 outcome.missingKey
+    final outcome = await ref.read(attemptPipelineProvider.future).then(
+          (p) => p.run(
+            attempt,
+            title: topic?.title ?? widget.topicId,
+            category: topic?.category ?? '',
+            weaknesses:
+                ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+            // 练前目标（GLOSSARY Q4-B）：选了结构模板即为目标，喂进评审做目标-反馈对齐
+            goal: _template == null
+                ? null
+                : '$_template（${_templates[_template]!.join('→')}）',
+          ),
         );
     if (!mounted) return;
     if (outcome.missingKey) {
@@ -356,7 +347,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       return;
     }
     final db = ref.read(dbProvider);
-    final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
+    final topics = await ref.read(allTopicsProvider.future);
     final topic = _topicOf(topics);
     setState(() => _stage = _Stage.transcribing);
     String transcript;
@@ -427,7 +418,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     }
     setState(() => _stage = _Stage.reviewing); // 生成中复用 spinner 态
     try {
-      final topics = ref.read(allTopicsProvider).valueOrNull ?? [];
+      final topics = await ref.read(allTopicsProvider.future);
       final topic = _topicOf(topics);
       final q = await SiliconFlowFollowup(key).generate(
         title: topic?.title ?? widget.topicId,
@@ -458,7 +449,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   @override
   Widget build(BuildContext context) {
-    final topicAsync = ref.watch(allTopicsProvider);
+    final topicAsync = ref.watch(topicByIdProvider(widget.topicId));
     // 评审等待保护（IDEAS ①轮方案 A）：保存/转写/评审中拦住返回，
     // 中途退出丢了报告且用户不知可去历史补看；录音/暂停仍走丢弃确认。
     final busy =
@@ -488,21 +479,18 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       },
       child: Scaffold(
         appBar: AppBar(
-        title: Text(
-          widget.drill432
-              ? '重复讲 4/3/2'
-              : topicAsync.valueOrNull != null &&
-                      _topicOf(topicAsync.valueOrNull!)?.category ==
-                          kRehearsalCategory
-                  ? '真实排练'
-                  : '即兴挑战',
+          title: Text(
+            widget.drill432
+                ? '重复讲 4/3/2'
+                : topicAsync.valueOrNull?.category == kRehearsalCategory
+                    ? '真实排练'
+                    : '即兴挑战',
+          ),
         ),
-      ),
         body: topicAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('题库加载失败: $e')),
-          data: (all) {
-            final topic = _topicOf(all);
+          data: (topic) {
             if (topic == null) {
               return const Center(child: Text('话题不存在'));
             }

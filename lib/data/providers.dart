@@ -4,8 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'db.dart';
 import 'materials.dart';
+import 'paths.dart' show resolveRecordingPath;
 import 'practice_progress.dart';
 import 'topics.dart';
+import '../services/attempt_pipeline.dart';
 import '../services/ability_profile.dart';
 import '../services/prescription.dart';
 import '../services/siliconflow.dart';
@@ -56,6 +58,21 @@ final allTopicsProvider = FutureProvider<List<Topic>>((ref) async {
       ),
     ...base,
   ];
+});
+
+/// 按 id 找话题（候选5）：UI watch 用；异步回调里用 topics.dart 的 findTopic(all, id)。
+final topicByIdProvider = FutureProvider.autoDispose.family<Topic?, String>(
+    (ref, id) async => findTopic(await ref.watch(allTopicsProvider.future), id));
+
+/// 评审管线（候选5）：构造（key 解析/路径拼回）集中一处，调用方只拿成品。
+/// key 在此异步预取进闭包——run/runFollowup 内部同步取，不再各页手搓。
+final attemptPipelineProvider = FutureProvider<AttemptPipeline>((ref) async {
+  final key = await siliconflowKey();
+  return AttemptPipeline(
+    db: ref.watch(dbProvider),
+    apiKey: () => key ?? '',
+    resolveAudioPath: resolveRecordingPath,
+  );
 });
 
 /// 各话题尝试次数（topicId → 次数），列表页「已练 N 次」角标。
@@ -111,8 +128,9 @@ final allAttemptsProvider =
 });
 
 /// 实测题 id 集合（GLOSSARY「实测」Q17：面试模拟是实测，成绩不进画像/处方）。
+/// 源 = allTopics（含用户生成）：生成的面试模拟题同样不进处方/画像（候选4）。
 final assessmentTopicIdsProvider = FutureProvider<Set<String>>((ref) async {
-  final topics = await ref.watch(topicsProvider.future);
+  final topics = await ref.watch(allTopicsProvider.future);
   return {for (final t in topics) if (t.category == '面试模拟') t.id};
 });
 
@@ -139,8 +157,10 @@ final prescriptionSkipProvider = StateProvider<int>((ref) => 0);
 final ampSamplingProvider = Provider<bool>((ref) => true);
 
 /// 处方（GLOSSARY）：首页第一张卡的数据源。画像/题库任一更新自动重算。
+/// 题库源 = allTopics（v0.8.2 定案唯一来源；候选4：此前 watch assets——
+/// 用户生成题能进「接下来」卡却进不了处方，同一概念两处行为不一致）。
 final prescriptionProvider = FutureProvider<Prescription>((ref) async {
-  final topics = await ref.watch(topicsProvider.future);
+  final topics = await ref.watch(allTopicsProvider.future);
   final materials = await ref.watch(materialsProvider.future);
   final profile = await ref.watch(abilityProfileProvider.future);
   final skip = ref.watch(prescriptionSkipProvider);

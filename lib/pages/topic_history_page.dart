@@ -4,12 +4,12 @@ import '../widgets/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db.dart';
-import '../data/paths.dart' show resolveRecordingPath;
+import '../data/paths.dart';
 import '../data/providers.dart';
 import '../widgets/app_colors.dart';
 import '../data/recording_list.dart';
-import '../data/topics.dart' show Topic;
-import '../services/attempt_pipeline.dart';
+import '../data/topics.dart';
+import '../services/attempt_pipeline.dart' show AttemptStage;
 import '../services/siliconflow.dart';
 import '../widgets/review_card.dart';
 import '../widgets/show_err.dart';
@@ -98,20 +98,15 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
   Future<void> _pipelineRun() async {
     setState(() => _busyStage = '处理中…');
     try {
-      final key = await siliconflowKey();
-      final topics = ref.read(allTopicsProvider).valueOrNull ?? const <Topic>[];
-      final topic = topics.where((t) => t.id == widget.topicId).firstOrNull;
-      final outcome =
-          await AttemptPipeline(
-            db: ref.read(dbProvider),
-            apiKey: () => key ?? '',
-            resolveAudioPath: resolveRecordingPath,
-          ).run(
-            widget.attempt,
-            title: topic?.title ?? widget.topicId,
-            category: topic?.category ?? '',
-            weaknesses:
-                ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+      final topics = await ref.read(allTopicsProvider.future);
+      final topic = findTopic(topics, widget.topicId);
+      final outcome = await ref.read(attemptPipelineProvider.future).then(
+            (p) => p.run(
+              widget.attempt,
+              title: topic?.title ?? widget.topicId,
+              category: topic?.category ?? '',
+              weaknesses:
+                  ref.read(weaknessProfileProvider).valueOrNull ?? const [],
             onStage: (stage) {
               if (mounted) {
                 setState(
@@ -121,7 +116,8 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
                 );
               }
             },
-          );
+          ),
+        );
       if (!mounted) return;
       if (outcome.missingKey) {
         showErr(context, Exception('未配置 API key，请先到设置页填写'));
