@@ -18,18 +18,47 @@ class ReviewHighlight {
   });
 }
 
-/// 评审结果：四维分数 + 点评 + 建议 + 内联标注（旧数据无 highlights → 空）。
+/// 本次最突出问题单点聚焦（Phase 1a「同题表达进化」）：
+/// AI 只选一个最值得改善的目标，必须带原文证据与下次可执行目标。
+/// 「带着目标再讲」用 nextGoal 做下一轮对照检查的靶子。
+class ReviewFocus {
+  final String problem; // 本次最突出的问题
+  final String evidence; // 逐字引用的原文证据
+  final String nextGoal; // 下次表达的一个具体可执行目标
+
+  const ReviewFocus({
+    required this.problem,
+    required this.evidence,
+    required this.nextGoal,
+  });
+}
+
+/// 评审元信息（GPT 5.2 评审规范）：模型与 prompt 版本随评审入库，
+/// 历史数据不因模型/prompt 升级而丢失语境。旧数据无 meta → null。
+class ReviewMeta {
+  final String model;
+  final String promptVersion;
+
+  const ReviewMeta({required this.model, required this.promptVersion});
+}
+
+/// 评审结果：四维分数 + 点评 + 建议 + 内联标注 + 单点聚焦 + 元信息。
+/// focus/meta 均可选（旧数据无 → null，UI 不渲染，向后兼容）。
 class ReviewResult {
   final Map<String, int> scores;
   final Map<String, String> comments;
   final List<String> suggestions;
   final List<ReviewHighlight> highlights;
+  final ReviewFocus? focus;
+  final ReviewMeta? meta;
 
   const ReviewResult({
     required this.scores,
     required this.comments,
     required this.suggestions,
     this.highlights = const [],
+    this.focus,
+    this.meta,
   });
 }
 
@@ -103,7 +132,30 @@ ReviewResult parseReview(String body) {
     comments: {for (final e in comments.entries) e.key: e.value as String},
     suggestions: [for (final s in suggestions) if (s is String) s],
     highlights: _parseHighlights(data['highlights']),
+    focus: _parseFocus(data['focus']),
+    meta: _parseMeta(data['meta']),
   );
+}
+
+/// focus 可选键：problem/evidence/nextGoal 全 String 非空才收，
+/// 缺一或类型不符 → null（宁缺不残：单点聚焦是引导功能，坏数据不渲染）。
+ReviewFocus? _parseFocus(dynamic raw) {
+  if (raw is! Map<String, dynamic>) return null;
+  final p = raw['problem'], e = raw['evidence'], g = raw['nextGoal'];
+  if (p is String && p.isNotEmpty && e is String && e.isNotEmpty && g is String && g.isNotEmpty) {
+    return ReviewFocus(problem: p, evidence: e, nextGoal: g);
+  }
+  return null;
+}
+
+/// meta 可选键：model/promptVersion 全 String 才收。
+ReviewMeta? _parseMeta(dynamic raw) {
+  if (raw is! Map<String, dynamic>) return null;
+  final m = raw['model'], v = raw['promptVersion'];
+  if (m is String && m.isNotEmpty && v is String && v.isNotEmpty) {
+    return ReviewMeta(model: m, promptVersion: v);
+  }
+  return null;
 }
 
 /// highlights 可选键：旧 JSON 没有 → 空；type 非法/quote 空的条目丢弃。

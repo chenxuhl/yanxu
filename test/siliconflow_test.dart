@@ -87,6 +87,35 @@ void main() {
     expect(noGoal.contains('【练前目标】'), isFalse);
   });
 
+  test('Phase 1a：focus 单点聚焦指令 + 上次目标对照检查行', () {
+    final p = buildReviewPrompt(
+        title: '你怎么看远程办公？', category: '时事观点', transcript: '大家好');
+    expect(p, contains('focus'));
+    expect(p, contains('本次最突出的一个问题'));
+    expect(p, contains('逐字引用转写稿中的原文证据'));
+    expect(p, contains('具体可执行目标'));
+
+    final prev = parseReview(
+        '{"scores": {"结构清晰": 5}, "comments": {}, "suggestions": ["举例子"], '
+        '"focus": {"problem": "观点缺乏事例", "evidence": "很多行业都这样", "nextGoal": "下次讲一个具体案例"}}');
+    final withFocus = buildReviewPrompt(
+        title: '你怎么看远程办公？',
+        category: '时事观点',
+        transcript: '大家好',
+        previous: prev);
+    expect(withFocus, contains('上次给定的训练目标：下次讲一个具体案例'));
+    expect(withFocus, contains('重点检查是否做到'));
+    // 无 focus 的上次评审：不含上次目标行
+    final prevNoFocus = parseReview(
+        '{"scores": {"结构清晰": 5}, "comments": {}, "suggestions": ["举例子"]}');
+    final without = buildReviewPrompt(
+        title: 't',
+        category: '时事观点',
+        transcript: 'x',
+        previous: prevNoFocus);
+    expect(without.contains('上次给定的训练目标'), isFalse);
+  });
+
   test('面试类 prompt 同轴打分（面试=实测，Q17）', () {
     final p = buildReviewPrompt(
         title: '自我介绍', category: '面试模拟', transcript: '面试官好');
