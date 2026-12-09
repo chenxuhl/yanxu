@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../widgets/app_icons.dart';
+
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
 import '../data/materials.dart' show materialById, materialsProvider;
@@ -90,6 +93,12 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   // 练前目标：选中的结构模板（④restyle 后平铺在准备单里，无收起态）
   String? _template;
 
+  // 思路卡（GLOSSARY）：脑袋空空的脚手架——按需生成，按题缓存（prefs），
+  // 只给起头方向不写成段（防照念）；缓存键 ideas_<topicId>。
+  bool _ideasExpanded = false;
+  bool _ideasLoading = false;
+  List<IdeaAngle>? _ideas;
+
   static const _templates = <String, List<String>>{
     'PREP': ['观点', '理由', '例子', '重申'],
     '正反合': ['正方', '反方', '平衡点'],
@@ -113,6 +122,56 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   Topic? _topicOf(List<Topic> all) => findTopic(all, widget.topicId);
 
+  /// 思路卡加载：先读按题缓存，无则调 LLM 生成并落缓存。
+  Future<void> _loadIdeas() async {
+    if (_ideasLoading) return;
+    setState(() => _ideasLoading = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('ideas_${widget.topicId}');
+      if (raw != null) {
+        final list = [
+          for (final e in jsonDecode(raw) as List)
+            IdeaAngle.fromJson(e as Map<String, dynamic>),
+        ];
+        if (!mounted) return;
+        setState(() {
+          _ideas = list;
+          _ideasExpanded = true;
+          _ideasLoading = false;
+        });
+        return;
+      }
+      final key = await siliconflowKey();
+      if (key == null || key.isEmpty) {
+        if (!mounted) return;
+        setState(() => _ideasLoading = false);
+        showErr(context, Exception('思路卡需要 API key，请先到设置页填写'));
+        return;
+      }
+      final topics = await ref.read(allTopicsProvider.future);
+      final topic = _topicOf(topics);
+      final ideas = await SiliconFlowIdeas(key).generate(
+        title: topic?.title ?? widget.topicId,
+        category: topic?.category ?? '',
+      );
+      await prefs.setString(
+        'ideas_${widget.topicId}',
+        jsonEncode([for (final i in ideas) i.toJson()]),
+      );
+      if (!mounted) return;
+      setState(() {
+        _ideas = ideas;
+        _ideasExpanded = true;
+        _ideasLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _ideasLoading = false);
+      showErr(context, e);
+    }
+  }
+
   Timer? _uiTicker;
 
   Future<void> _startRecording() async {
@@ -125,8 +184,9 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       ),
     );
     // 采样开关留在调用点（测试环境关——Timer.periodic 挂死 pumpAndSettle）
-    final ok = await session
-        .start(collectAmplitude: ref.read(ampSamplingProvider));
+    final ok = await session.start(
+      collectAmplitude: ref.read(ampSamplingProvider),
+    );
     if (!ok) {
       await session.dispose();
       if (mounted) {
@@ -170,9 +230,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     // keep 策略（GLOSSARY 资产优先）：stop 失败文件仍保留，入库后可补跑
     final (dur, ok) = await session.stop(onFail: StopFailPolicy.keep);
     if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('录音器异常，已尽量保留录音')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('录音器异常，已尽量保留录音')));
     }
     _lastAmp = session.drainAmplitudeSamples();
     final sec = dur.inSeconds;
@@ -234,7 +293,9 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     final topics = await ref.read(allTopicsProvider.future);
     final topic = _topicOf(topics);
     // 管线构造（key/路径）集中 providers 层（候选5）；缺 key 走 outcome.missingKey
-    final outcome = await ref.read(attemptPipelineProvider.future).then(
+    final outcome = await ref
+        .read(attemptPipelineProvider.future)
+        .then(
           (p) => p.run(
             attempt,
             title: topic?.title ?? widget.topicId,
@@ -302,7 +363,9 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     final topic = _topicOf(topics);
     setState(() => _stage = _Stage.transcribing);
     final fileName = p.basename(_path!);
-    final outcome = await ref.read(attemptPipelineProvider.future).then(
+    final outcome = await ref
+        .read(attemptPipelineProvider.future)
+        .then(
           (pipeline) => pipeline.runFollowup(
             topicId: widget.topicId,
             filePath: fileName,
@@ -336,7 +399,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         final stats = fluencyFromAmplitude(_lastAmp ?? const []);
         await ref
             .read(dbProvider)
-            .updateAttemptMetrics(outcome.attemptId!, jsonEncode(stats.toJson()));
+            .updateAttemptMetrics(
+              outcome.attemptId!,
+              jsonEncode(stats.toJson()),
+            );
       } catch (_) {}
       ref.invalidate(dbAttemptsProvider); // 派生缓存级联（候选2）
       setState(() {
@@ -426,8 +492,8 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             widget.drill432
                 ? '重复讲 4/3/2'
                 : topicAsync.valueOrNull?.category == kRehearsalCategory
-                    ? '真实排练'
-                    : '即兴挑战',
+                ? '真实排练'
+                : '即兴挑战',
           ),
         ),
         body: topicAsync.when(
@@ -501,7 +567,9 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                 const SizedBox(height: 4),
                 Text(
                   '接住它 · 60 秒 · 只评应变力',
-                  style: AppTypography.caption.copyWith(color: context.palette.hint),
+                  style: AppTypography.caption.copyWith(
+                    color: context.palette.hint,
+                  ),
                 ),
               ],
               if (topic.hint != null && topic.hint!.isNotEmpty) ...[
@@ -613,10 +681,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                             // 等待期可回放刚录的音频（音频已落盘，干等是体验空洞）
                             if (_attemptId != null)
                               TextButton.icon(
-                                icon: AppIcon(
-                                  AppIcons.playCircle,
-                                  size: 18,
-                                ),
+                                icon: AppIcon(AppIcons.playCircle, size: 18),
                                 label: const Text(
                                   '回放本段录音',
                                   style: AppTypography.body,
@@ -724,101 +789,119 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     final rehearsal = topic.category == kRehearsalCategory;
     return Column(
       children: [
-        Card(
-          margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  topic.category,
-                  style:
-                      AppTypography.meta.copyWith(color: context.palette.hint),
-                ),
-                const SizedBox(height: 4),
-                Text(topic.title, style: AppTypography.serifLead),
-                if (topic.hint != null && topic.hint!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '切入角度：${topic.hint}',
-                      style:
-                          AppTypography.meta.copyWith(color: context.palette.hint),
+                Card(
+                  margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          topic.category,
+                          style: AppTypography.meta.copyWith(
+                            color: context.palette.hint,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(topic.title, style: AppTypography.serifLead),
+                        if (topic.hint != null && topic.hint!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '切入角度：${topic.hint}',
+                              style: AppTypography.meta.copyWith(
+                                color: context.palette.hint,
+                              ),
+                            ),
+                          ),
+                        if (widget.drill432) ...[
+                          const SizedBox(height: 8),
+                          _drillBadge(),
+                        ],
+                        const Divider(height: 24),
+                        // 思路卡（GLOSSARY）：脑袋空空的脚手架——讲前只给起头方向
+                        _ideaBlock(context),
+                        const SizedBox(height: 12),
+                        if (rehearsal) ...[
+                          Text(
+                            '听众最想听到',
+                            style: AppTypography.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text('① 你的主张，一句话能复述', style: AppTypography.meta),
+                          const SizedBox(height: 4),
+                          Text('② 要听众做什么决定或行动', style: AppTypography.meta),
+                          const SizedBox(height: 4),
+                          Text('③ 支撑主张的关键依据', style: AppTypography.meta),
+                        ] else ...[
+                          Text(
+                            '练前目标 · 结构模板',
+                            style: AppTypography.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final name in _templates.keys)
+                                ChoiceChip(
+                                  label: Text(name),
+                                  selected: _template == name,
+                                  onSelected: (_) =>
+                                      setState(() => _template = name),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _template == null
+                                ? '选一个结构，评审会对照检查你用得怎么样'
+                                : '$_template：${_templates[_template]!.join(' → ')}',
+                            style: AppTypography.meta.copyWith(
+                              color: context.palette.hint,
+                            ),
+                          ),
+                        ],
+                        if (!rehearsal &&
+                            weaknesses != null &&
+                            weaknesses.isNotEmpty) ...[
+                          const Divider(height: 24),
+                          Row(
+                            children: [
+                              AppIcon(
+                                AppIcons.target,
+                                size: 15,
+                                color: context.palette.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '本次重点：${weaknesses.first}',
+                                  style: AppTypography.meta,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                if (widget.drill432) ...[
-                  const SizedBox(height: 8),
-                  _drillBadge(),
-                ],
-                const Divider(height: 24),
-                if (rehearsal) ...[
-                  Text(
-                    '听众最想听到',
-                    style: AppTypography.body
-                        .copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('① 你的主张，一句话能复述', style: AppTypography.meta),
-                  const SizedBox(height: 4),
-                  Text('② 要听众做什么决定或行动', style: AppTypography.meta),
-                  const SizedBox(height: 4),
-                  Text('③ 支撑主张的关键依据', style: AppTypography.meta),
-                ] else ...[
-                  Text(
-                    '练前目标 · 结构模板',
-                    style: AppTypography.body
-                        .copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final name in _templates.keys)
-                        ChoiceChip(
-                          label: Text(name),
-                          selected: _template == name,
-                          onSelected: (_) => setState(() => _template = name),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _template == null
-                        ? '选一个结构，评审会对照检查你用得怎么样'
-                        : '$_template：${_templates[_template]!.join(' → ')}',
-                    style:
-                        AppTypography.meta.copyWith(color: context.palette.hint),
-                  ),
-                ],
-                if (!rehearsal &&
-                    weaknesses != null &&
-                    weaknesses.isNotEmpty) ...[
-                  const Divider(height: 24),
-                  Row(
-                    children: [
-                      AppIcon(
-                        AppIcons.target,
-                        size: 15,
-                        color: context.palette.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '本次重点：${weaknesses.first}',
-                          style: AppTypography.meta,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
+                // idle 且练过：给历史录音入口（否则退出重进后录音「消失」）
+                _buildHistoryEntry(context, topic),
               ],
             ),
           ),
         ),
-        // idle 且练过：给历史录音入口（否则退出重进后录音「消失」）
-        _buildHistoryEntry(context, topic),
         Expanded(
           child: Align(
             alignment: Alignment.bottomCenter,
@@ -830,19 +913,23 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                   // audit P1-1/R2：灰化衬线预告计时器，正式录音时同位变墨绿倒计时
                   Text(
                     _fmt(Duration(seconds: _limitSec)),
-                    style: AppTypography.timer.copyWith(color: context.palette.hint),
+                    style: AppTypography.timer.copyWith(
+                      color: context.palette.hint,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     '准备好就按下录音',
-                    style: AppTypography.body
-                        .copyWith(color: Theme.of(context).hintColor),
+                    style: AppTypography.body.copyWith(
+                      color: Theme.of(context).hintColor,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '限时 ${_limitSec ~/ 60} 分钟 · 到点自动保存评审',
-                    style:
-                        AppTypography.caption.copyWith(color: context.palette.hint),
+                    style: AppTypography.caption.copyWith(
+                      color: context.palette.hint,
+                    ),
                   ),
                   const SizedBox(height: 20),
                   _micButton(),
@@ -855,45 +942,136 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
     );
   }
 
-  /// 重复讲轮次徽标（准备单与题面两处共用）。
-  Widget _drillBadge() => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: context.palette.primary.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          '重复讲 4/3/2 · 第 ${_round + 1}/3 轮 · ${_drillSecs[_round] ~/ 60} 分钟',
-          style: AppTypography.meta.copyWith(
-            fontWeight: FontWeight.w600,
-            color: context.palette.primary,
+  /// 思路卡区块：默认收起为按钮，展开后列 3 条起头角度。
+  Widget _ideaBlock(BuildContext context) {
+    if (!_ideasExpanded) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          icon: _ideasLoading
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : AppIcon(
+                  AppIcons.lightbulb,
+                  size: 15,
+                  color: context.palette.primary,
+                ),
+          label: Text(
+            _ideasLoading ? '生成思路中…' : '脑袋空空？看思路',
+            style: AppTypography.meta,
           ),
+          onPressed: _ideasLoading ? null : _loadIdeas,
         ),
       );
+    }
+    final ideas = _ideas ?? const <IdeaAngle>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              '起头思路',
+              style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '不是给你背的，帮你起头',
+              style: AppTypography.caption.copyWith(
+                color: context.palette.hint,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (final idea in ideas)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.palette.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    idea.angle,
+                    style: AppTypography.meta.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: context.palette.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        idea.thesis,
+                        style: AppTypography.meta.copyWith(height: 1.4),
+                      ),
+                      Text(
+                        '例：${idea.example}',
+                        style: AppTypography.meta.copyWith(
+                          color: context.palette.hint,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 重复讲轮次徽标（准备单与题面两处共用）。
+  Widget _drillBadge() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: context.palette.primary.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      '重复讲 4/3/2 · 第 ${_round + 1}/3 轮 · ${_drillSecs[_round] ~/ 60} 分钟',
+      style: AppTypography.meta.copyWith(
+        fontWeight: FontWeight.w600,
+        color: context.palette.primary,
+      ),
+    ),
+  );
 
   /// idle mic 钮（正常 idle 与追问 idle 两处共用）；
   /// audit P1-3：与跟读页 mic 同款带 label（同类控件行为一致）。
   Widget _micButton() => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircleAvatar(
-            radius: 36,
-            backgroundColor: context.palette.primary,
-            child: IconButton(
-              icon: AppIcon(AppIcons.mic, size: 34),
-              color: Colors.white,
-              onPressed: _startRecording,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '开始录音 · 到点自动停',
-            style: AppTypography.caption.copyWith(color: context.palette.hint),
-          ),
-        ],
-      );
-
-
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      CircleAvatar(
+        radius: 36,
+        backgroundColor: context.palette.primary,
+        child: IconButton(
+          icon: AppIcon(AppIcons.mic, size: 34),
+          color: Colors.white,
+          onPressed: _startRecording,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        '开始录音 · 到点自动停',
+        style: AppTypography.caption.copyWith(color: context.palette.hint),
+      ),
+    ],
+  );
 
   String _stageSubtitle() {
     switch (_stage) {
@@ -964,7 +1142,9 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 '追问回答 · 只评应变力',
-                style: AppTypography.caption.copyWith(color: context.palette.hint),
+                style: AppTypography.caption.copyWith(
+                  color: context.palette.hint,
+                ),
               ),
             ),
           _review == null
@@ -1131,7 +1311,9 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               const SizedBox(height: 4),
               Text(
                 '练前重点：${rx.focus}',
-                style: AppTypography.caption.copyWith(color: context.palette.hint),
+                style: AppTypography.caption.copyWith(
+                  color: context.palette.hint,
+                ),
               ),
               const SizedBox(height: 10),
               SizedBox(

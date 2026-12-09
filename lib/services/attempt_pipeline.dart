@@ -6,7 +6,7 @@ import 'siliconflow.dart';
 /// 即兴尝试管线：转写 → 评审 → 回填 的深模块。
 /// Interface：run（跑剩余阶段，跳过已回填的）。编码对称收编：
 /// encodeReview 与 parseReview 同居 service 层（此前 2 页各手搓 encode）。
-enum AttemptStage { transcribing, reviewing, }
+enum AttemptStage { transcribing, reviewing }
 
 /// 缺 key 与阶段失败分开表达，调用方按需引导/重试。
 class AttemptOutcome {
@@ -30,35 +30,35 @@ class AttemptOutcome {
 
 /// ReviewResult → 存库 JSON（与 parseReview 互逆，唯一实现）。
 String encodeReview(ReviewResult r) => jsonEncode({
-      'scores': r.scores,
-      'comments': r.comments,
-      'suggestions': r.suggestions,
-      if (r.highlights.isNotEmpty)
-        'highlights': [
-          for (final h in r.highlights)
-            {
-              'quote': h.quote,
-              'type': h.type,
-              if (h.note != null) 'note': h.note,
-              if (h.rewrite != null) 'rewrite': h.rewrite,
-            },
-        ],
-      if (r.focus != null)
-        'focus': {
-          'problem': r.focus!.problem,
-          'evidence': r.focus!.evidence,
-          'nextGoal': r.focus!.nextGoal,
+  'scores': r.scores,
+  'comments': r.comments,
+  'suggestions': r.suggestions,
+  if (r.highlights.isNotEmpty)
+    'highlights': [
+      for (final h in r.highlights)
+        {
+          'quote': h.quote,
+          'type': h.type,
+          if (h.note != null) 'note': h.note,
+          if (h.rewrite != null) 'rewrite': h.rewrite,
         },
-      if (r.meta != null)
-        'meta': {
-          'model': r.meta!.model,
-          'promptVersion': r.meta!.promptVersion,
-        },
-    });
+    ],
+  if (r.focus != null)
+    'focus': {
+      'problem': r.focus!.problem,
+      'evidence': r.focus!.evidence,
+      'nextGoal': r.focus!.nextGoal,
+    },
+  if (r.meta != null)
+    'meta': {'model': r.meta!.model, 'promptVersion': r.meta!.promptVersion},
+  if (r.modelAnswer != null)
+    'modelAnswer': {'text': r.modelAnswer!.text, 'why': r.modelAnswer!.why},
+});
 
 class AttemptPipeline {
   final AppDb db;
   final String Function() apiKey;
+
   /// 音频文件名 → 绝对路径（path_provider 依赖由构造注入，测试可替假）。
   final Future<String> Function(String filePath) resolveAudioPath;
 
@@ -71,16 +71,18 @@ class AttemptPipeline {
   AttemptStage? _stage;
   AttemptStage? get currentStage => _stage;
 
-    /// 跑管线：transcript/review 已回填的阶段直接跳过（重试只补缺的）。
-    /// A2：评 review 前查同话题上一次已评审 attempt，带上次分数+建议进 prompt。
-    /// Q2：[weaknesses] 弱点画像（可空），让 AI 重点检查共性短板。
-    /// [onStage]：阶段推进回调（转写→评审），无 UI 的调用方可不传。
-    Future<AttemptOutcome> run(SpeechAttempt attempt,
-        {required String title,
-        required String category,
-        List<String> weaknesses = const [],
-        String? goal,
-        void Function(AttemptStage stage)? onStage}) async {
+  /// 跑管线：transcript/review 已回填的阶段直接跳过（重试只补缺的）。
+  /// A2：评 review 前查同话题上一次已评审 attempt，带上次分数+建议进 prompt。
+  /// Q2：[weaknesses] 弱点画像（可空），让 AI 重点检查共性短板。
+  /// [onStage]：阶段推进回调（转写→评审），无 UI 的调用方可不传。
+  Future<AttemptOutcome> run(
+    SpeechAttempt attempt, {
+    required String title,
+    required String category,
+    List<String> weaknesses = const [],
+    String? goal,
+    void Function(AttemptStage stage)? onStage,
+  }) async {
     final key = apiKey();
     if (key.isEmpty) {
       return const AttemptOutcome(ok: false, missingKey: true);
@@ -101,13 +103,14 @@ class AttemptPipeline {
       // A 语速指标：本地算，注入 prompt 让流畅维度有客观锚
       final rate = speechRateOf(transcript, attempt.durationSec);
       final review = await SiliconFlowReview(key).review(
-          title: title,
-          category: category,
-          transcript: transcript,
-          previous: previous,
-          weaknesses: weaknesses,
-          speechRate: rate,
-          goal: goal);
+        title: title,
+        category: category,
+        transcript: transcript,
+        previous: previous,
+        weaknesses: weaknesses,
+        speechRate: rate,
+        goal: goal,
+      );
       await db.updateAttemptReview(attempt.id, encodeReview(review));
       _stage = null;
       return AttemptOutcome(ok: true, review: review, previous: previous);
@@ -165,7 +168,11 @@ class AttemptPipeline {
       await db.updateAttemptReview(id, encodeReview(r));
       _stage = null;
       return AttemptOutcome(
-          ok: true, review: r, transcript: answer, attemptId: id);
+        ok: true,
+        review: r,
+        transcript: answer,
+        attemptId: id,
+      );
     } catch (_) {
       return AttemptOutcome(ok: false, failedAt: _stage);
     }

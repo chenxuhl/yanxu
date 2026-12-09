@@ -116,6 +116,16 @@ void main() {
     expect(without.contains('上次给定的训练目标'), isFalse);
   });
 
+  test('思路卡：parseIdeaAngles 解析、坏条目丢弃、空数组报错', () {
+    final list = parseIdeaAngles(
+        '{"ideas":[{"angle":"讲数据","thesis":"用数字说话更有说服力","example":"用公司年度报表对比"},{"bad":1}]}');
+    expect(list.length, 1);
+    expect(list.first.angle, '讲数据');
+    expect(list.first.example, '用公司年度报表对比');
+    expect(() => parseIdeaAngles('[]'), throwsFormatException);
+    expect(() => parseIdeaAngles('不是JSON'), throwsFormatException);
+  });
+
   test('面试类 prompt 同轴打分（面试=实测，Q17）', () {
     final p = buildReviewPrompt(
         title: '自我介绍', category: '面试模拟', transcript: '面试官好');
