@@ -42,6 +42,16 @@ class ReviewMeta {
   const ReviewMeta({required this.model, required this.promptVersion});
 }
 
+/// 示范回答（worked example，用户痛点「不知道什么是好」）：
+/// AI 针对同一道题写一段 60 秒好回答，并刻意示范学员本次缺失的要素；
+/// why 一句话对齐 focus 说清好在哪。讲后对照建标准，不讲前给（防照念）。
+class ModelAnswer {
+  final String text; // 150-200 字示范
+  final String why; // 它好在哪（对齐 focus）
+
+  const ModelAnswer({required this.text, required this.why});
+}
+
 /// 评审结果：四维分数 + 点评 + 建议 + 内联标注 + 单点聚焦 + 元信息。
 /// focus/meta 均可选（旧数据无 → null，UI 不渲染，向后兼容）。
 class ReviewResult {
@@ -51,6 +61,7 @@ class ReviewResult {
   final List<ReviewHighlight> highlights;
   final ReviewFocus? focus;
   final ReviewMeta? meta;
+  final ModelAnswer? modelAnswer;
 
   const ReviewResult({
     required this.scores,
@@ -59,6 +70,7 @@ class ReviewResult {
     this.highlights = const [],
     this.focus,
     this.meta,
+    this.modelAnswer,
   });
 }
 
@@ -130,11 +142,25 @@ ReviewResult parseReview(String body) {
   return ReviewResult(
     scores: {for (final e in scores.entries) e.key: e.value as int},
     comments: {for (final e in comments.entries) e.key: e.value as String},
-    suggestions: [for (final s in suggestions) if (s is String) s],
+    suggestions: [
+      for (final s in suggestions)
+        if (s is String) s,
+    ],
     highlights: _parseHighlights(data['highlights']),
     focus: _parseFocus(data['focus']),
     meta: _parseMeta(data['meta']),
+    modelAnswer: _parseModelAnswer(data['modelAnswer']),
   );
+}
+
+/// modelAnswer 可选键：text/why 全 String 非空才收。
+ModelAnswer? _parseModelAnswer(dynamic raw) {
+  if (raw is! Map<String, dynamic>) return null;
+  final t = raw['text'], w = raw['why'];
+  if (t is String && t.isNotEmpty && w is String && w.isNotEmpty) {
+    return ModelAnswer(text: t, why: w);
+  }
+  return null;
 }
 
 /// focus 可选键：problem/evidence/nextGoal 全 String 非空才收，
@@ -142,7 +168,12 @@ ReviewResult parseReview(String body) {
 ReviewFocus? _parseFocus(dynamic raw) {
   if (raw is! Map<String, dynamic>) return null;
   final p = raw['problem'], e = raw['evidence'], g = raw['nextGoal'];
-  if (p is String && p.isNotEmpty && e is String && e.isNotEmpty && g is String && g.isNotEmpty) {
+  if (p is String &&
+      p.isNotEmpty &&
+      e is String &&
+      e.isNotEmpty &&
+      g is String &&
+      g.isNotEmpty) {
     return ReviewFocus(problem: p, evidence: e, nextGoal: g);
   }
   return null;
@@ -180,7 +211,13 @@ List<ReviewHighlight> _parseHighlights(dynamic raw) {
 int? speechRateOf(String transcript, int durationSec) {
   if (durationSec <= 0) return null;
   final chars = transcript
-      .replaceAll(RegExp(r'[\s，。！？；：、""''《》（）,.!?;:()<>]'), '')
+      .replaceAll(
+        RegExp(
+          r'[\s，。！？；：、""'
+          '《》（）,.!?;:()<>]',
+        ),
+        '',
+      )
       .length;
   if (chars == 0) return null;
   return (chars / durationSec * 60).round();
@@ -189,15 +226,20 @@ int? speechRateOf(String transcript, int durationSec) {
 /// 按标注 quote 切转写稿：命中的段带 type，未命中 quote 降级为普通段。
 /// UI 用：返回 (文本, 该段命中的标注) 序列；顺序按 quote 在原文首次出现位置。
 List<(String, ReviewHighlight?)> splitByHighlights(
-    String transcript, List<ReviewHighlight> highlights) {
+  String transcript,
+  List<ReviewHighlight> highlights,
+) {
   final usable = [
     for (final h in highlights)
       if (transcript.contains(h.quote)) h,
   ];
   if (usable.isEmpty) return [(transcript, null)];
   // 按首次出现位置排序，支持重叠时先到先得（简单：起点不回退）
-  final sorted = [...usable]..sort((a, b) =>
-      transcript.indexOf(a.quote).compareTo(transcript.indexOf(b.quote)));
+  final sorted = [...usable]
+    ..sort(
+      (a, b) =>
+          transcript.indexOf(a.quote).compareTo(transcript.indexOf(b.quote)),
+    );
   final out = <(String, ReviewHighlight?)>[];
   var cursor = 0;
   for (final h in sorted) {

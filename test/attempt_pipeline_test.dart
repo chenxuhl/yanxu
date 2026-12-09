@@ -47,6 +47,20 @@ void main() {
     final old = parseReview('{"scores": {"a": 1}, "comments": {}, "suggestions": []}');
     expect(old.focus, isNull);
     expect(old.meta, isNull);
+
+    // modelAnswer 往返 + 旧数据
+    final ma = ReviewResult(
+      scores: const {'内容深度': 7},
+      comments: const {},
+      suggestions: const [],
+      modelAnswer: const ModelAnswer(
+          text: '我觉得这个问题要分两面看。先说追求……',
+          why: '有具体例证且结构清晰'),
+    );
+    final maBack = parseReview(encodeReview(ma));
+    expect(maBack.modelAnswer?.text, contains('分两面看'));
+    expect(maBack.modelAnswer?.why, '有具体例证且结构清晰');
+    expect(old.modelAnswer, isNull);
   });
 
   test('encodeReview 处理引号/换行不产死数据', () {

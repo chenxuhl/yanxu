@@ -12,6 +12,7 @@ export 'review_result.dart'
         ReviewHighlight,
         ReviewFocus,
         ReviewMeta,
+        ModelAnswer,
         parseReview,
         dimsFor,
         kDimDescriptions,
@@ -31,7 +32,8 @@ const kSiliconFlowReviewModel = 'deepseek-ai/DeepSeek-V4.1-Flash';
 /// 评审 prompt 版本（GPT 5.2 评审规范）：随评审入库 meta，模型/prompt 升级不丢历史语境。
 /// v1：四维+建议+highlights；v2：+focus 单点聚焦与上次目标对照（Phase 1a）。
 const kPromptVersion = 'v2';
-const kTranscribeEndpoint = 'https://api.siliconflow.cn/v1/audio/transcriptions';
+const kTranscribeEndpoint =
+    'https://api.siliconflow.cn/v1/audio/transcriptions';
 const kChatEndpoint = 'https://api.siliconflow.cn/v1/chat/completions';
 const kKeyPref = 'siliconflow_api_key';
 
@@ -57,7 +59,7 @@ Future<String?> testApiKey(String key, {http.Client? client}) async {
           body: jsonEncode({
             'model': kSiliconFlowReviewModel,
             'messages': [
-              {'role': 'user', 'content': '回复OK'}
+              {'role': 'user', 'content': '回复OK'},
             ],
             'max_tokens': 5,
           }),
@@ -84,16 +86,21 @@ String buildReviewPrompt({
 }) {
   if (category == kRehearsalCategory) {
     return _rehearsalPrompt(
-        title: title, transcript: transcript, previous: previous, speechRate: speechRate);
-  }
-  return _coachPrompt(
       title: title,
-      category: category,
       transcript: transcript,
       previous: previous,
-      weaknesses: weaknesses,
       speechRate: speechRate,
-      goal: goal);
+    );
+  }
+  return _coachPrompt(
+    title: title,
+    category: category,
+    transcript: transcript,
+    previous: previous,
+    weaknesses: weaknesses,
+    speechRate: speechRate,
+    goal: goal,
+  );
 }
 
 /// 教练/面试官评审（六轴）：训练语义块（画像短板/练前目标）只在此路注入。
@@ -110,8 +117,9 @@ String _coachPrompt({
   String? goal,
 }) {
   final role = category == '面试模拟' ? '你是一位资深面试官' : '你是一位专业的表达教练';
-  final dims =
-      dimsFor(category).map((d) => '$d（${kDimDescriptions[d]}）').join('、');
+  final dims = dimsFor(category)
+      .map((d) => '$d（${kDimDescriptions[d]}）')
+      .join('、');
   final prevBlock = previous == null
       ? ''
       : '''
@@ -146,7 +154,7 @@ $prevBlock$weaknessBlock$rateBlock$goalBlock【题目】$title（类别：$categ
 
 请按以下要求评审：
 1. 四个维度各打 1-10 分：$dims
-2. 严格输出 JSON，五个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）、focus（{"problem":"本次最突出的一个问题","evidence":"逐字引用转写稿中的原文证据","nextGoal":"下一次表达的一个具体可执行目标"}——problem 从建议中只选一件最值得改的事，nextGoal 具体到下次能做到）
+2. 严格输出 JSON，六个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）、focus（{"problem":"本次最突出的一个问题","evidence":"逐字引用转写稿中的原文证据","nextGoal":"下一次表达的一个具体可执行目标"}——problem 从建议中只选一件最值得改的事，nextGoal 具体到下次能做到）、modelAnswer（{"text":"针对同一道题写一段 150-200 字的 60 秒示范回答：用你建议的结构、并刻意示范学员本次缺失的要素（对齐 focus.problem），口播语感不要书面腔","why":"一句话说明这段示范好在哪，对齐 focus"}）
 3. 全部中文，总输出不超过 300 字，除 JSON 外不要输出任何其他文字。
 4. 顺手清点口头禅：统计转写稿里的填充词（然后、就是、那个、这个、呃、嗯、其实、对吧、也就是说等），若某词出现 3 次以上，在 suggestions 中具体指出（如「口头禅：『然后』出现了 5 次，试着停顿代替」）；没有则不提。${previous != null ? '5. 点评中适当指出与上次评审相比的进退（如「比上次进步：举了实例」）。' : ''}''';
 }
@@ -267,13 +275,14 @@ class SiliconFlowReview {
               {
                 'role': 'user',
                 'content': buildReviewPrompt(
-                    title: title,
-                    category: category,
-                    transcript: transcript,
-                    previous: previous,
-                    weaknesses: weaknesses,
-                    speechRate: speechRate,
-                    goal: goal),
+                  title: title,
+                  category: category,
+                  transcript: transcript,
+                  previous: previous,
+                  weaknesses: weaknesses,
+                  speechRate: speechRate,
+                  goal: goal,
+                ),
               },
             ],
             'max_tokens': 800,
@@ -287,8 +296,7 @@ class SiliconFlowReview {
       throw Exception(_mapHttpError(resp.statusCode));
     }
     final data = jsonDecode(resp.body);
-    final content =
-        (data['choices']?[0]?['message']?['content']) as String?;
+    final content = (data['choices']?[0]?['message']?['content']) as String?;
     if (content == null) {
       throw const FormatException('评审响应缺 choices 内容');
     }
@@ -301,8 +309,102 @@ class SiliconFlowReview {
       highlights: parsed.highlights,
       focus: parsed.focus,
       meta: ReviewMeta(
-          model: kSiliconFlowReviewModel, promptVersion: kPromptVersion),
+        model: kSiliconFlowReviewModel,
+        promptVersion: kPromptVersion,
+      ),
+      modelAnswer: parsed.modelAnswer,
     );
+  }
+}
+
+/// 思路卡单条起头角度（GLOSSARY「思路卡」）：脑袋空空时的脚手架——
+/// 只给角度与方向，不写成段（防照念；用户用自己的话讲）。
+class IdeaAngle {
+  final String angle; // 切入角度（短语）
+  final String thesis; // 一句核心主张
+  final String example; // 一个例子方向（短语）
+
+  const IdeaAngle({
+    required this.angle,
+    required this.thesis,
+    required this.example,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'angle': angle,
+    'thesis': thesis,
+    'example': example,
+  };
+
+  factory IdeaAngle.fromJson(Map<String, dynamic> d) => IdeaAngle(
+    angle: d['angle'] as String,
+    thesis: d['thesis'] as String,
+    example: d['example'] as String,
+  );
+}
+
+/// 解析思路卡 JSON（与 SiliconFlowIdeas.generate 解耦可测）：
+/// 兼容 {"ideas":[...]} 包装与裸数组；非数组抛 FormatException，缺字段条目丢弃。
+List<IdeaAngle> parseIdeaAngles(String body) {
+  final decoded = jsonDecode(_stripFence(body));
+  final list = decoded is Map<String, dynamic> ? decoded['ideas'] : decoded;
+  if (list is! List || list.isEmpty) {
+    throw const FormatException('思路卡输出必须是数组');
+  }
+  return [
+    for (final item in list)
+      if (item is Map<String, dynamic> &&
+          item['angle'] is String &&
+          item['thesis'] is String &&
+          item['example'] is String)
+        IdeaAngle.fromJson(item),
+  ];
+}
+
+/// 思路卡生成（GLOSSARY「思路卡」）：题目 → 3 个起头角度。
+/// 按需触发（默认收起防照念），结果由调用方按题缓存。
+class SiliconFlowIdeas {
+  final String apiKey;
+  SiliconFlowIdeas(this.apiKey);
+
+  Future<List<IdeaAngle>> generate({
+    required String title,
+    required String category,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse(kChatEndpoint),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': kSiliconFlowReviewModel,
+            'messages': [
+              {
+                'role': 'user',
+                'content':
+                    '你是即兴表达教练。学员拿到下面这道题脑袋空空、没有思路，你只负责帮他「起个头」，不代写全文。\n'
+                    '【题目】$title（类别：$category）\n\n'
+                    '给出 3 个互相不同的切入角度，每个角度包含：一句可主张的核心观点、一个例子方向（点明类型即可，如"用公司跨部门协作的经历"）。角度要普通人能谈，避开套话立场。\n\n'
+                    '严格输出 JSON：{"ideas":[{"angle":"切入角度（10字内）","thesis":"一句核心主张（30字内）","example":"例子方向（20字内）"}]}（最多 3 项），全部中文，除 JSON 外不要输出任何其他文字。',
+              },
+            ],
+            'max_tokens': 500,
+            'temperature': 0.7,
+            'response_format': {'type': 'json_object'},
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (resp.statusCode != 200) {
+      throw Exception(_mapHttpError(resp.statusCode));
+    }
+    final data = jsonDecode(resp.body);
+    final content = (data['choices']?[0]?['message']?['content']) as String?;
+    if (content == null) {
+      throw const FormatException('思路卡响应缺内容');
+    }
+    return parseIdeaAngles(content);
   }
 }
 
@@ -326,7 +428,8 @@ class SiliconFlowProfileGen {
             'messages': [
               {
                 'role': 'user',
-                'content': '''
+                'content':
+                    '''
 以下是同一位用户即兴表达练习中 AI 教练给出的历次改进建议（共 ${suggestions.length} 条）：
 ${suggestions.map((s) => '- $s').join('\n')}
 
@@ -343,8 +446,7 @@ ${suggestions.map((s) => '- $s').join('\n')}
       throw Exception(_mapHttpError(resp.statusCode));
     }
     final data = jsonDecode(resp.body);
-    final content =
-        (data['choices']?[0]?['message']?['content']) as String?;
+    final content = (data['choices']?[0]?['message']?['content']) as String?;
     if (content == null) {
       throw const FormatException('画像响应缺 choices 内容');
     }
@@ -402,8 +504,7 @@ $transcript
       throw Exception(_mapHttpError(resp.statusCode));
     }
     final data = jsonDecode(resp.body);
-    final content =
-        (data['choices']?[0]?['message']?['content']) as String?;
+    final content = (data['choices']?[0]?['message']?['content']) as String?;
     if (content == null || content.trim().isEmpty) {
       throw const FormatException('追问响应缺内容');
     }
@@ -448,8 +549,7 @@ $transcript
       throw Exception(_mapHttpError(resp.statusCode));
     }
     final data = jsonDecode(resp.body);
-    final content =
-        (data['choices']?[0]?['message']?['content']) as String?;
+    final content = (data['choices']?[0]?['message']?['content']) as String?;
     if (content == null) {
       throw const FormatException('追问评审响应缺内容');
     }
@@ -479,7 +579,8 @@ class SiliconFlowTopicGen {
             'messages': [
               {
                 'role': 'user',
-                'content': '''
+                'content':
+                    '''
 为中文即兴表达训练出 $count 道「$category」类话题。要求：
 1. 贴近真实表达场景，题目一句话，避免与常见面试题雷同
 2. 每题给 timeLimitSec（120 或 180）和 2~3 个词的 hint（切入角度提示）
@@ -497,8 +598,7 @@ class SiliconFlowTopicGen {
       throw Exception(_mapHttpError(resp.statusCode));
     }
     final data = jsonDecode(resp.body);
-    final content =
-        (data['choices']?[0]?['message']?['content']) as String?;
+    final content = (data['choices']?[0]?['message']?['content']) as String?;
     if (content == null) {
       throw const FormatException('生成响应缺 choices 内容');
     }
@@ -516,9 +616,10 @@ class SiliconFlowTopicGen {
             'title': t['title'] as String,
             'timeLimitSec': (t['timeLimitSec'] as num).toInt(),
             if (t['hint'] is String) 'hint': t['hint'] as String,
-            if (t['primaryDim'] is String) 'primaryDim': t['primaryDim'] as String,
+            if (t['primaryDim'] is String)
+              'primaryDim': t['primaryDim'] as String,
             if (t['subDims'] is String) 'subDims': t['subDims'] as String,
-          }
+          },
     ];
   }
 }

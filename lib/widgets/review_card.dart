@@ -136,6 +136,50 @@ class ReviewCard extends StatelessWidget {
                   ),
                 ),
             ],
+            // 示范回答（worked example）：讲后建标准——「什么是好」长这样
+            if (review.modelAnswer != null) ...[
+              const Divider(height: 4),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  AppIcon(
+                    AppIcons.sparkle,
+                    size: 15,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text('如果这样讲', style: AppTypography.body),
+                  const SizedBox(width: 6),
+                  Text(
+                    '不是让你背，是看它做到了什么',
+                    style: AppTypography.caption.copyWith(
+                      color: Theme.of(context).hintColor,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  review.modelAnswer!.text,
+                  style: AppTypography.body.copyWith(height: 1.5),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '好在哪：${review.modelAnswer!.why}',
+                style: AppTypography.caption.copyWith(
+                  color: Theme.of(context).hintColor,
+                ),
+              ),
+            ],
             if (transcript != null && transcript!.isNotEmpty) ...[
               const SizedBox(height: 8),
               const Divider(height: 4),
@@ -181,7 +225,9 @@ class ReviewCard extends StatelessWidget {
                                 ? null
                                 : TextStyle(
                                     backgroundColor: h.type == 'good'
-                                        ? context.palette.good.withValues(alpha: 0.2)
+                                        ? context.palette.good.withValues(
+                                            alpha: 0.2,
+                                          )
                                         : context.palette.danger.withValues(
                                             alpha: 0.2,
                                           ),
