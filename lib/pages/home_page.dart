@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import '../data/db.dart';
 import '../data/materials.dart';
 
-import '../data/practice_progress.dart' show practiceDayKey;
 import '../data/providers.dart';
 import '../services/prescription.dart';
 import '../widgets/app_colors.dart';
@@ -68,10 +67,6 @@ class _HomePageState extends ConsumerState<HomePage> {
               // 真实排练入口（GLOSSARY「真实排练」）：用户有真事要讲时优先于处方
               _rehearsalCard(context),
               const SizedBox(height: 20),
-              // 进度卡（GLOSSARY）：处方下方回顾「练得怎样」——
-              // 连续天数/本周次数/累计开口；从未练过不亮卡（零态不灭火）
-              _progressCard(context),
-              const SizedBox(height: 20),
               // 分类筛选
               SizedBox(
                 height: 40,
@@ -130,130 +125,6 @@ class _HomePageState extends ConsumerState<HomePage> {
               AppIcon(AppIcons.chevronRight, size: 18),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  /// 进度卡（GLOSSARY）：连续天数 + 本周周历圆点 + 当月练习热力格
-  /// （2026-12-08 热力化：数据可视化语言，深浅 = 当日开口分钟）。
-  Widget _progressCard(BuildContext context) {
-    final pp = ref.watch(practiceProgressProvider).valueOrNull;
-    if (pp == null || pp.totalSec == 0) return const SizedBox.shrink();
-    final palette = context.palette;
-    final hint = Theme.of(context).hintColor;
-    final today = DateTime.now();
-    final todayKey = practiceDayKey(today);
-    final weekStart = DateTime(today.year, today.month, today.day)
-        .subtract(Duration(days: today.weekday - 1));
-    const weekLabels = ['一', '二', '三', '四', '五', '六', '日'];
-
-    Widget weekCircle(int i) {
-      final d = weekStart.add(Duration(days: i));
-      final key = practiceDayKey(d);
-      final practiced = pp.practicedOn(key);
-      final isFuture = d.isAfter(today);
-      final isToday = key == todayKey;
-      return Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: practiced
-              ? palette.primary
-              : (isFuture ? Colors.transparent : palette.desk),
-          shape: BoxShape.circle,
-          border: isToday && !practiced
-              ? Border.all(color: palette.primary, width: 1.5)
-              : null,
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          weekLabels[i],
-          style: AppTypography.caption.copyWith(
-            color: practiced
-                ? palette.paper
-                : (isFuture ? palette.cardBorder : hint),
-            fontWeight: practiced || isToday ? FontWeight.w600 : null,
-          ),
-        ),
-      );
-    }
-
-    Widget heatCell(int day) {
-      final key = practiceDayKey(DateTime(today.year, today.month, day));
-      final m = pp.minutesOf(key);
-      final isToday = key == todayKey;
-      final c = m <= 0
-          ? palette.cardBorder
-          : m < 10
-              ? palette.primary.withValues(alpha: 0.30)
-              : m < 20
-                  ? palette.primary.withValues(alpha: 0.60)
-                  : palette.primary;
-      return Container(
-        width: 18,
-        height: 18,
-        margin: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: c,
-          borderRadius: BorderRadius.circular(5),
-          border: isToday ? Border.all(color: palette.ink, width: 1.2) : null,
-        ),
-      );
-    }
-
-    final first = DateTime(today.year, today.month, 1);
-    final daysInMonth = DateTime(today.year, today.month + 1, 0).day;
-    final gridRows = <Widget>[];
-    var row = <Widget>[
-      for (var i = 0; i < first.weekday - 1; i++) const SizedBox(width: 22),
-    ];
-    for (var day = 1; day <= daysInMonth; day++) {
-      row.add(heatCell(day));
-      if (row.length == 7) {
-        gridRows.add(Row(children: List.of(row)));
-        row = [];
-      }
-    }
-    if (row.isNotEmpty) {
-      while (row.length < 7) {
-        row.add(const SizedBox(width: 22));
-      }
-      gridRows.add(Row(children: List.of(row)));
-    }
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              AppIcon(AppIcons.trendingUp, size: 15, color: palette.fire),
-              const SizedBox(width: 6),
-              Text('${pp.streakDays} 天',
-                  style: AppTypography.listTitle
-                      .copyWith(fontWeight: FontWeight.w600)),
-              const SizedBox(width: 6),
-              Text('连续练习',
-                  style: AppTypography.caption.copyWith(color: hint)),
-              const Spacer(),
-              Text('累计 ${pp.minutes} 分钟',
-                  style: AppTypography.caption.copyWith(color: hint)),
-            ]),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [for (var i = 0; i < 7; i++) weekCircle(i)],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '${today.month} 月练习日历 · 深浅 = 当日开口分钟',
-              style: AppTypography.caption.copyWith(color: hint),
-            ),
-            const SizedBox(height: 8),
-            Center(child: Column(children: gridRows)),
-          ],
         ),
       ),
     );
