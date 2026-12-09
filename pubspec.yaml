@@ -1,7 +1,7 @@
 name: yanxu
 description: 言序 - 每日跟读训练
 publish_to: "none"
-version: 0.13.0+54
+version: 0.14.0+55
 
 environment:
   sdk: ^3.14.0
