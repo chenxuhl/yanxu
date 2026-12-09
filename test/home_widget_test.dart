@@ -11,6 +11,7 @@ import 'package:yanxu/data/materials.dart';
 import 'package:yanxu/data/providers.dart';
 import 'package:yanxu/data/topics.dart';
 import 'package:yanxu/pages/home_page.dart';
+import 'package:yanxu/pages/profile_page.dart';
 
 /// 回归测试：首页瀑布流必须渲染出素材卡。
 /// 背景：v0.2.4 卡片 Row(stretch) 在无界高度下 crash，整页白屏（所有文章消失）。
@@ -40,7 +41,7 @@ void main() {
     expect(find.text('测试篇'), findsWidgets);
   });
 
-  testWidgets('首页进度卡零态：从未练过不亮卡', (tester) async {
+  testWidgets('画像进度卡零态：从未练过不亮卡', (tester) async {
     final db = AppDb(NativeDatabase.memory());
     addTearDown(db.close);
     final container = ProviderContainer(overrides: [
@@ -53,7 +54,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: HomePage()),
+        child: const MaterialApp(home: ProfilePage()),
       ),
     );
     await tester.pump();
@@ -62,10 +63,14 @@ void main() {
     expect(find.text('连续练习'), findsNothing);
   });
 
-  testWidgets('首页进度卡：练过一次三指标出现', (tester) async {
+  testWidgets('画像进度卡：练过一次三指标出现', (tester) async {
     final db = AppDb(NativeDatabase.memory());
     addTearDown(db.close);
     await db.addRecording('t1', 'x.m4a', 125);
+    // 进度卡在画像页 data 分支内渲染：需一条可解析评审的 attempt 让画像非空态
+    final aid = await db.addAttempt('t1', 'x.m4a', 125);
+    await db.updateAttemptReview(
+        aid, '{"scores": {"内容深度": 6}, "comments": {}, "suggestions": ["a"]}');
     final container = ProviderContainer(overrides: [
       dbProvider.overrideWithValue(db),
       fakeMaterials(),
@@ -76,15 +81,20 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: HomePage()),
+        child: const MaterialApp(home: ProfilePage()),
       ),
     );
     await tester.pump();
-    await tester.pumpAndSettle();
+    // ListView 懒构建：进度卡在列表尾，滚到才挂载（同短板卡测试）
+    await tester.scrollUntilVisible(
+      find.text('连续练习'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     expect(find.text('连续练习'), findsOneWidget);
     expect(find.text('1 天'), findsOneWidget);
-    expect(find.text('累计 2 分钟'), findsOneWidget); // 125/60 → 四舍五入 2
+    expect(find.text('累计 4 分钟'), findsOneWidget); // (125+125)/60 → 四舍五入 4
     expect(find.text('本周'), findsNothing); // 旧三指标文案已被周历圆点替代
   });
 
