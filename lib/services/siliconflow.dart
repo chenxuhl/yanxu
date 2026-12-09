@@ -10,6 +10,8 @@ export 'review_result.dart'
     show
         ReviewResult,
         ReviewHighlight,
+        ReviewFocus,
+        ReviewMeta,
         parseReview,
         dimsFor,
         kDimDescriptions,
@@ -25,6 +27,10 @@ export 'review_result.dart'
 
 const kSiliconFlowTranscribeModel = 'FunAudioLLM/SenseVoiceSmall';
 const kSiliconFlowReviewModel = 'deepseek-ai/DeepSeek-V4.1-Flash';
+
+/// 评审 prompt 版本（GPT 5.2 评审规范）：随评审入库 meta，模型/prompt 升级不丢历史语境。
+/// v1：四维+建议+highlights；v2：+focus 单点聚焦与上次目标对照（Phase 1a）。
+const kPromptVersion = 'v2';
 const kTranscribeEndpoint = 'https://api.siliconflow.cn/v1/audio/transcriptions';
 const kChatEndpoint = 'https://api.siliconflow.cn/v1/chat/completions';
 const kKeyPref = 'siliconflow_api_key';
@@ -113,7 +119,7 @@ String _coachPrompt({
 【上次评审】分数：${previous.scores.entries.map((e) => '${e.key} ${e.value}').join('、')}。
 上次的改进建议（本次请重点检查这些点有没有练到）：
 ${previous.suggestions.map((s) => '- $s').join('\n')}
-''';
+${previous.focus != null ? '\n上次给定的训练目标：${previous.focus!.nextGoal}（针对问题：${previous.focus!.problem}）——本次重点检查是否做到，并在改进建议中明确回应执行情况。\n' : ''}''';
   final weaknessBlock = weaknesses.isEmpty
       ? ''
       : '''
@@ -140,7 +146,7 @@ $prevBlock$weaknessBlock$rateBlock$goalBlock【题目】$title（类别：$categ
 
 请按以下要求评审：
 1. 四个维度各打 1-10 分：$dims
-2. 严格输出 JSON，四个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）
+2. 严格输出 JSON，五个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）、focus（{"problem":"本次最突出的一个问题","evidence":"逐字引用转写稿中的原文证据","nextGoal":"下一次表达的一个具体可执行目标"}——problem 从建议中只选一件最值得改的事，nextGoal 具体到下次能做到）
 3. 全部中文，总输出不超过 300 字，除 JSON 外不要输出任何其他文字。
 4. 顺手清点口头禅：统计转写稿里的填充词（然后、就是、那个、这个、呃、嗯、其实、对吧、也就是说等），若某词出现 3 次以上，在 suggestions 中具体指出（如「口头禅：『然后』出现了 5 次，试着停顿代替」）；没有则不提。${previous != null ? '5. 点评中适当指出与上次评审相比的进退（如「比上次进步：举了实例」）。' : ''}''';
 }
@@ -286,7 +292,17 @@ class SiliconFlowReview {
     if (content == null) {
       throw const FormatException('评审响应缺 choices 内容');
     }
-    return parseReview(content);
+    final parsed = parseReview(content);
+    // 元信息随评审入库（GPT 5.2 评审规范）：模型名 + prompt 版本，历史不丢语境
+    return ReviewResult(
+      scores: parsed.scores,
+      comments: parsed.comments,
+      suggestions: parsed.suggestions,
+      highlights: parsed.highlights,
+      focus: parsed.focus,
+      meta: ReviewMeta(
+          model: kSiliconFlowReviewModel, promptVersion: kPromptVersion),
+    );
   }
 }
 

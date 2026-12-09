@@ -983,13 +983,29 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             ),
           ),
           const SizedBox(height: 8),
+          // 同题表达进化（Phase 1a）：本次评审给定的单一目标，带着它再讲一遍
+          if (_review?.focus != null) ...[
+            Text(
+              '下次目标：${_review!.focus!.nextGoal}',
+              textAlign: TextAlign.center,
+              style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '带着它再讲一遍，评审会对照检查',
+              style: AppTypography.caption.copyWith(
+                color: Theme.of(context).hintColor,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Wrap(
             spacing: 12,
             alignment: WrapAlignment.center,
             children: [
               FilledButton.icon(
                 icon: AppIcon(AppIcons.replay),
-                label: const Text('再练一次'),
+                label: Text(_review?.focus != null ? '带着目标再讲' : '再练一次'),
                 // 直达录音态（高频路径少一次点击）
                 onPressed: () {
                   setState(() {

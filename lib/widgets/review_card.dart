@@ -82,6 +82,30 @@ class ReviewCard extends StatelessWidget {
             // vs 上次涨跌（降噪定案：均分对比一行，不逐维列差——
             // 四行 ±1 闪烁是噪声，单维波动交给分数行自己说话）
             ..._vsPrevious(context),
+            // 同题表达进化（Phase 1a）：上次给定的训练目标，本次对照检查
+            if (previous?.focus != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppIcon(
+                      AppIcons.target,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '上次目标：${previous!.focus!.nextGoal}',
+                        style: AppTypography.meta.copyWith(
+                          color: Theme.of(context).hintColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (review.suggestions.isNotEmpty) ...[
               const Divider(height: 4),
               const SizedBox(height: 8),

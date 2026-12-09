@@ -20,6 +20,35 @@ void main() {
     expect(back.suggestions, r.suggestions);
   });
 
+  test('Phase 1a：focus/meta 往返对称，坏 focus 拒收，旧数据无键不炸', () {
+    final r = ReviewResult(
+      scores: const {'内容深度': 7},
+      comments: const {},
+      suggestions: const [],
+      focus: const ReviewFocus(
+        problem: '观点缺乏具体事例支撑',
+        evidence: '很多行业很多企业都是这样',
+        nextGoal: '下次至少讲一个有时间人物细节的例子',
+      ),
+      meta: const ReviewMeta(
+          model: 'deepseek-ai/DeepSeek-V4.1-Flash', promptVersion: 'v2'),
+    );
+    final back = parseReview(encodeReview(r));
+    expect(back.focus?.problem, '观点缺乏具体事例支撑');
+    expect(back.focus?.evidence, '很多行业很多企业都是这样');
+    expect(back.focus?.nextGoal, '下次至少讲一个有时间人物细节的例子');
+    expect(back.meta?.promptVersion, 'v2');
+
+    // 坏 focus（缺 evidence）→ 宁缺不残置 null
+    final bad = parseReview(
+        '{"scores": {"a": 1}, "comments": {}, "suggestions": [], "focus": {"problem": "x", "nextGoal": "y"}}');
+    expect(bad.focus, isNull);
+    // 旧数据无两键 → null
+    final old = parseReview('{"scores": {"a": 1}, "comments": {}, "suggestions": []}');
+    expect(old.focus, isNull);
+    expect(old.meta, isNull);
+  });
+
   test('encodeReview 处理引号/换行不产死数据', () {
     final r = ReviewResult(
       scores: const {'a': 1},

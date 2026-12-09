@@ -91,4 +91,18 @@ void main() {
     expect(find.text('你的阐述（转写）'), findsOneWidget);
     expect(find.textContaining('例证具体'), findsOneWidget);
   });
+
+  testWidgets('Phase 1a：上次评审带 focus 时渲染「上次目标」行', (tester) async {
+    final prev = parseReview(
+        '{"scores": {"内容深度": 5}, "comments": {}, "suggestions": ["举例子"], '
+        '"focus": {"problem": "观点缺事例", "evidence": "很多行业都这样", "nextGoal": "下次讲一个具体案例"}}');
+    await pump(
+        tester,
+        ReviewCard(
+            review: review(),
+            previous: prev,
+            transcript: '今天' * 100,
+            durationSec: 60));
+    expect(find.textContaining('上次目标：下次讲一个具体案例'), findsOneWidget);
+  });
 }

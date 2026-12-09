@@ -2,6 +2,16 @@
 
 > 只记录，不实施。想法按时间倒序追加。
 
+## ⑧Phase 1a 同题表达进化（2026-12-08 采纳 GPT 方案实施）
+
+**来由**：docs/gpt_improve_argue.md（ChatGPT 产品升级方案）逐条压测：约六成已实现（盘点表见会话），驳回两条（密钥加密=一期自用定案、场景差异化评分=GLOSSARY 同轴定案，真实排练听众三问已是场景化实例），采纳 Phase 1a 四项。
+
+**已落**：ReviewResult 增 focus（problem/evidence/nextGoal）与 meta（model/promptVersion=v2）；教练 prompt 五键含 focus 指令（只选一个最值得改的问题，证据逐字引原文）；previous.focus 注入「上次目标对照检查」；done 态「带着目标再讲」+ 下次目标行；ReviewCard「上次目标」行。旧数据无键不渲染，向后兼容零迁移。
+
+**不做**：问题模式库结构化（等 focus 数据积累——正是「多次证据综合判断」的自然基础）、完整 AI 对话回合（追问已覆盖单轮，多轮=Phase 2）、数据导出（自用 YAGNI）。
+
+**指标挂钩（GPT 第七节）**：同题改善率 / 跨题迁移率（最重要）——待真实使用数据。
+
 ## ⑦深色模式轮（2026-12-08 拍板实施，缓立项解除）
 
 AppPalette（ThemeExtension）亮/暗双实例 + `context.palette` 纪律 + yanxuTheme(Brightness) 单构造 + ThemeMode.system（无设置项，后续有需求再加手动切换）。116 处引用机械迁移 14 文件；radar 两个 painter 走构造注入。模拟器暗色五屏验收过（首页/话题/画像暗雷达/会话准备单/跟读）。pre-commit 新增守卫：lib 页面直引 AppColors 静态实例即拒。

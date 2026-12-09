@@ -43,6 +43,17 @@ String encodeReview(ReviewResult r) => jsonEncode({
               if (h.rewrite != null) 'rewrite': h.rewrite,
             },
         ],
+      if (r.focus != null)
+        'focus': {
+          'problem': r.focus!.problem,
+          'evidence': r.focus!.evidence,
+          'nextGoal': r.focus!.nextGoal,
+        },
+      if (r.meta != null)
+        'meta': {
+          'model': r.meta!.model,
+          'promptVersion': r.meta!.promptVersion,
+        },
     });
 
 class AttemptPipeline {
