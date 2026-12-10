@@ -130,17 +130,22 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('ideas_${widget.topicId}');
       if (raw != null) {
-        final list = [
-          for (final e in jsonDecode(raw) as List)
-            IdeaAngle.fromJson(e as Map<String, dynamic>),
-        ];
-        if (!mounted) return;
-        setState(() {
-          _ideas = list;
-          _ideasExpanded = true;
-          _ideasLoading = false;
-        });
-        return;
+        try {
+          final list = [
+            for (final e in jsonDecode(raw) as List)
+              IdeaAngle.fromJson(e as Map<String, dynamic>),
+          ];
+          if (!mounted) return;
+          setState(() {
+            _ideas = list;
+            _ideasExpanded = true;
+            _ideasLoading = false;
+          });
+          return;
+        } catch (_) {
+          // 坏缓存（结构变了/损坏）：删掉重新生成，否则每次读都炸永远修不好
+          await prefs.remove('ideas_${widget.topicId}');
+        }
       }
       final key = await siliconflowKey();
       if (key == null || key.isEmpty) {
@@ -339,7 +344,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
         context,
         Exception(
           outcome.failedAt == AttemptStage.transcribing
-              ? '转写失败，可稍后重试'
+              ? '转写失败（可能没录到声音），返回重录'
               : '评审失败，可稍后重试',
         ),
       );

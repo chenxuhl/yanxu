@@ -30,8 +30,9 @@ const kSiliconFlowTranscribeModel = 'FunAudioLLM/SenseVoiceSmall';
 const kSiliconFlowReviewModel = 'deepseek-ai/DeepSeek-V4.1-Flash';
 
 /// 评审 prompt 版本（GPT 5.2 评审规范）：随评审入库 meta，模型/prompt 升级不丢历史语境。
-/// v1：四维+建议+highlights；v2：+focus 单点聚焦与上次目标对照（Phase 1a）。
-const kPromptVersion = 'v2';
+/// v1：四维+建议+highlights；v2：+focus 单点聚焦与上次目标对照（Phase 1a）；
+/// v3：+modelAnswer 示范回答与思路卡（2026-12-09 A+B 轮）。
+const kPromptVersion = 'v3';
 const kTranscribeEndpoint =
     'https://api.siliconflow.cn/v1/audio/transcriptions';
 const kChatEndpoint = 'https://api.siliconflow.cn/v1/chat/completions';
@@ -155,7 +156,7 @@ $prevBlock$weaknessBlock$rateBlock$goalBlock【题目】$title（类别：$categ
 请按以下要求评审：
 1. 四个维度各打 1-10 分：$dims
 2. 严格输出 JSON，六个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）、focus（{"problem":"本次最突出的一个问题","evidence":"逐字引用转写稿中的原文证据","nextGoal":"下一次表达的一个具体可执行目标"}——problem 从建议中只选一件最值得改的事，nextGoal 具体到下次能做到）、modelAnswer（{"text":"针对同一道题写一段 150-200 字的 60 秒示范回答：用你建议的结构、并刻意示范学员本次缺失的要素（对齐 focus.problem），口播语感不要书面腔","why":"一句话说明这段示范好在哪，对齐 focus"}）
-3. 全部中文，总输出不超过 300 字，除 JSON 外不要输出任何其他文字。
+3. 全部中文，总输出不超过 500 字，除 JSON 外不要输出任何其他文字。
 4. 顺手清点口头禅：统计转写稿里的填充词（然后、就是、那个、这个、呃、嗯、其实、对吧、也就是说等），若某词出现 3 次以上，在 suggestions 中具体指出（如「口头禅：『然后』出现了 5 次，试着停顿代替」）；没有则不提。${previous != null ? '5. 点评中适当指出与上次评审相比的进退（如「比上次进步：举了实例」）。' : ''}''';
 }
 
@@ -285,7 +286,7 @@ class SiliconFlowReview {
                 ),
               },
             ],
-            'max_tokens': 800,
+            'max_tokens': 1200,
             'temperature': 0.3,
             // 源头约束 JSON 合法性：偶发围栏/多余文字的格式异常大幅减少
             'response_format': {'type': 'json_object'},
@@ -553,7 +554,20 @@ $transcript
     if (content == null) {
       throw const FormatException('追问评审响应缺内容');
     }
-    return parseReview(content);
+    final parsed = parseReview(content);
+    // 与主链一致：元信息随评审入库
+    return ReviewResult(
+      scores: parsed.scores,
+      comments: parsed.comments,
+      suggestions: parsed.suggestions,
+      highlights: parsed.highlights,
+      focus: parsed.focus,
+      meta: ReviewMeta(
+        model: kSiliconFlowReviewModel,
+        promptVersion: kPromptVersion,
+      ),
+      modelAnswer: parsed.modelAnswer,
+    );
   }
 }
 

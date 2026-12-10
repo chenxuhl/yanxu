@@ -31,13 +31,13 @@ void main() {
         nextGoal: '下次至少讲一个有时间人物细节的例子',
       ),
       meta: const ReviewMeta(
-          model: 'deepseek-ai/DeepSeek-V4.1-Flash', promptVersion: 'v2'),
+          model: 'deepseek-ai/DeepSeek-V4.1-Flash', promptVersion: 'v3'),
     );
     final back = parseReview(encodeReview(r));
     expect(back.focus?.problem, '观点缺乏具体事例支撑');
     expect(back.focus?.evidence, '很多行业很多企业都是这样');
     expect(back.focus?.nextGoal, '下次至少讲一个有时间人物细节的例子');
-    expect(back.meta?.promptVersion, 'v2');
+    expect(back.meta?.promptVersion, 'v3');
 
     // 坏 focus（缺 evidence）→ 宁缺不残置 null
     final bad = parseReview(
