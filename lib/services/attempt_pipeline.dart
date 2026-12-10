@@ -94,6 +94,11 @@ class AttemptPipeline {
         onStage?.call(_stage!);
         final path = await resolveAudioPath(attempt.filePath);
         transcript = await SiliconFlowTranscript(key).transcribe(path);
+        // 静音/没录到人声：转写为空。瞎评一份无意义报告会误导学员，
+        // 且追问链已有同款拦截（SiliconFlowFollowup.generate）——主链对齐
+        if (transcript.trim().isEmpty) {
+          return AttemptOutcome(ok: false, failedAt: AttemptStage.transcribing);
+        }
         await db.updateAttemptTranscript(attempt.id, transcript);
       }
       _stage = AttemptStage.reviewing;

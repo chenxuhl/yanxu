@@ -33,6 +33,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(kKeyPref, _controller.text.trim());
+    // 管线构造时捕获了 key（FutureProvider 单例缓存），不失效则改 key 后
+    // 重试仍用旧 key——首次配 key 的用户会陷入重试死循环，只能重启
+    ref.invalidate(attemptPipelineProvider);
     if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('已保存')));
