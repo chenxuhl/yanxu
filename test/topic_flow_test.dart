@@ -10,6 +10,7 @@ import 'package:yanxu/data/topics.dart';
 import 'package:yanxu/pages/topic_history_page.dart';
 import 'package:yanxu/pages/topic_session_page.dart';
 import 'package:yanxu/pages/topics_page.dart';
+import 'package:yanxu/services/prescription.dart' show kDimFocus;
 
 /// 即兴挑战板块端到端冒烟：话题列表 → 会话页 → 历史页。不触录音/网络。
 void main() {
@@ -199,7 +200,8 @@ void main() {
     expect(find.textContaining('STAR：'), findsOneWidget);
   });
 
-  testWidgets('练前准备单：画像短板显示「本次重点」（④restyle 收编）',
+  // ══ T3（#30 / ADR-0003）：处方短板带进「本次重点」 ══
+  testWidgets('练前准备单：处方短板带进「本次重点」（④restyle 收编 → #30 改写）',
       (tester) async {
     final db = AppDb(NativeDatabase.memory());
     final container = ProviderContainer(overrides: [
@@ -210,11 +212,10 @@ void main() {
               id: 'prep-2',
               category: '职场表达',
               title: '如何推动跨部门协作？',
-              timeLimitSec: 180),
+              timeLimitSec: 180,
+              primaryDim: '内容深度'),
         ];
       }),
-      weaknessProfileProvider
-          .overrideWith((ref) async => ['观点缺乏具体事例支撑']),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
@@ -222,7 +223,8 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(
           path: '/',
-          builder: (_, __) => const TopicSessionPage(topicId: 'prep-2')),
+          builder: (_, __) => const TopicSessionPage(
+              topicId: 'prep-2', weaknessText: '观点缺乏具体事例支撑')),
     ]);
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -231,6 +233,78 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // 旧路径（固定取 weaknesses.first）退役：本次重点改由处方带来的短板字段渲染
     expect(find.text('本次重点：观点缺乏具体事例支撑'), findsOneWidget);
+  });
+
+  testWidgets('本次重点无短板 → 回退板块通用文案（kDimFocus 兜底）',
+      (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'prep-3',
+              category: '职场表达',
+              title: '如何向上级汇报风险？',
+              timeLimitSec: 180,
+              primaryDim: '内容深度'),
+        ];
+      }),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => const TopicSessionPage(topicId: 'prep-3')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+        find.text('本次重点：${kDimFocus['内容深度']}'), findsOneWidget);
+    expect(find.textContaining('短板'), findsNothing,
+        reason: '无短板时不再渲染任何短板文案');
+  });
+
+  testWidgets('本次重点空态：无短板入参与无标签题 → 不渲染该行（不回归）',
+      (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'prep-4',
+              category: '职场表达',
+              title: '如何推动跨部门协作？',
+              timeLimitSec: 180),
+        ];
+      }),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => const TopicSessionPage(topicId: 'prep-4')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('本次重点'), findsNothing);
+    expect(find.text('准备好就按下录音'), findsOneWidget);
   });
 }

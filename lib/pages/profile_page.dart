@@ -15,6 +15,7 @@ import '../services/review_result.dart';
 import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
 import '../widgets/radar_painter.dart';
+import 'topic_session_page.dart' show TopicSessionArgs;
 
 /// 能力画像页（GLOSSARY Q12/Q14）：六角雷达 + 打分四角明细 + 短板。
 /// 客观两角（吐字/流畅）待 v0.12/v0.13 本地测量落地后点亮。
@@ -237,6 +238,7 @@ class ProfilePage extends ConsumerWidget {
   }
 
   /// 短板行「练这个」＝ 处方(指定板块) 的参数化调用（GLOSSARY 处方），直达会话页。
+  /// #30：v2 短板清单随行传入——用户点的正是该板块短板，练前重点带回它。
   Future<void> _train(BuildContext context, WidgetRef ref, String dim) async {
     final topics = await ref.read(allTopicsProvider.future);
     final mats = await ref.read(materialsProvider.future);
@@ -250,13 +252,17 @@ class ProfilePage extends ConsumerWidget {
         dueIds: dueTopicIds(await db.allAttempts(), now),
         assessmentTopicIds: await ref.read(assessmentTopicIdsProvider.future),
         forceDim: dim,
+        weaknesses: ref.read(weaknessProfileV2Provider).valueOrNull,
         now: now);
     if (!context.mounted) return;
     if (rx.readMaterialId != null) {
       context.push('/read/${rx.readMaterialId}');
     } else if (rx.topic != null) {
       context.push('/topic-session/${rx.topic!.id}',
-          extra: rx.drill432 ? 'drill432' : null);
+          extra: TopicSessionArgs(
+            drill432: rx.drill432,
+            weaknessText: rx.weaknessText,
+          ));
     }
   }
 
