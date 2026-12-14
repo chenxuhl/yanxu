@@ -90,8 +90,8 @@ void main() {
     for (final seq in permutations3([hit, miss, miss])) {
       expect(statusOf(seq)?.trend, WeaknessTrend.improving, reason: '顺序 $seq');
     }
-    // 旧评审混合的乱序同样稳定
-    for (final seq in permutations3([miss, old, old])) {
+    // 旧评审混合的乱序同样稳定（1 命中 + 2 旧评审 → 在好转，与上方用例同构）
+    for (final seq in permutations3([hit, old, old])) {
       expect(statusOf(seq)?.trend, WeaknessTrend.improving, reason: '顺序 $seq');
     }
   });
@@ -134,13 +134,14 @@ void main() {
         attempts: [
           attempt(1, 'a', review: reviewJson(hits: [id])), // 最旧：命中
           attempt(2, 'b', review: reviewJson()), // 别的板块（旧评审无键）
-          attempt(3, 'a', review: reviewJson(hits: [])), // 最新：没出现
+          attempt(3, 'a', review: reviewJson(hits: [])), // 没出现
           attempt(4, 'a'), // 评审未回填 → 不计
+          attempt(5, 'a', review: reviewJson(hits: [])), // 最新：没出现（补足 3 评审窗口）
         ],
         topics: [topic('a', '内容深度'), topic('b', '结构清晰')],
       );
       final content = out['内容深度']!;
-      expect([for (final r in content) r.weaknessHits], [isEmpty, [id]]); // id 3 → 1
+      expect([for (final r in content) r.weaknessHits], [isEmpty, isEmpty, [id]]); // id 5 → 3 → 1
       expect(out['结构清晰']!.single.weaknessHits, isNull);
       // 贯通：序列（新→旧）喂状态判定 → 2 次没出现 = 在好转
       final status = weaknessStatus(weaknessId: id, dim: dim, reviews: content);
