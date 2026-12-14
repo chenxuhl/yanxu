@@ -23,7 +23,7 @@
    行为等价收编，两处规则不容漂移）。
 3. **注入链**：`buildReviewPrompt` / `SiliconFlowReview.review` /
    `AttemptPipeline.run` 的 `weaknesses` 参数类型 `List<String>` →
-   `List<WeaknessEntry>`；两个调用点（`topic_session_page` / 
+   `List<WeaknessEntry>`；两个调用点（`topic_session_page` /
    `topic_history_page` 的管线调用）改读 `weaknessProfileV2Provider`。
    `weaknessProfileProvider`（List<String> 旧出口）保持不动，其剩余消费者
    （画像短板卡、练前准备单「本次重点」）归 T3。`encodeReview` 对称写入
