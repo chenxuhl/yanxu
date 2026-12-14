@@ -53,6 +53,7 @@ String encodeReview(ReviewResult r) => jsonEncode({
     'meta': {'model': r.meta!.model, 'promptVersion': r.meta!.promptVersion},
   if (r.modelAnswer != null)
     'modelAnswer': {'text': r.modelAnswer!.text, 'why': r.modelAnswer!.why},
+  if (r.weaknessHits != null) 'weaknessHits': r.weaknessHits,
 });
 
 class AttemptPipeline {

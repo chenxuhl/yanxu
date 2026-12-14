@@ -46,6 +46,53 @@ void main() {
         throwsFormatException);
   });
 
+  group('T2 weaknessHits 收拒（schema v4，工票 #29）', () {
+    const base =
+        '{"scores":{"内容深度":6},"comments":{"内容深度":"尚可"},"suggestions":["举例子"]';
+
+    test('合法 id 列表 → 解析为该列表', () {
+      final r =
+          parseReview('$base,"weaknessHits":["内容深度-1","表达流畅-2"]}');
+      expect(r.weaknessHits, ['内容深度-1', '表达流畅-2']);
+    });
+
+    test('空数组 → 空列表（本次一条都没出现，非 null）', () {
+      final r = parseReview('$base,"weaknessHits":[]}');
+      expect(r.weaknessHits, isNotNull);
+      expect(r.weaknessHits, isEmpty);
+    });
+
+    test('无该键 → null（旧 JSON 兼容，显式用例）', () {
+      final r = parseReview('$base}');
+      expect(r.weaknessHits, isNull);
+    });
+
+    test('v3 旧评审（带 meta 无 weaknessHits）：解析照常、值为 null', () {
+      final r = parseReview(
+          '$base,"meta":{"model":"deepseek-ai/DeepSeek-V4.1-Flash","promptVersion":"v3"}}');
+      expect(r.meta?.promptVersion, 'v3');
+      expect(r.weaknessHits, isNull);
+    });
+
+    test('键存在但非数组 → 整体拒收（走重试）', () {
+      expect(() => parseReview('$base,"weaknessHits":"内容深度-1"}'),
+          throwsFormatException);
+    });
+
+    test('条目非字符串 → 整体拒收', () {
+      expect(() => parseReview('$base,"weaknessHits":[5]}'),
+          throwsFormatException);
+    });
+
+    test('条目 id 格式非法 → 整体拒收（板块不在六角/缺序号/序号 0/多段）', () {
+      for (final bad
+          in ['随便', '内容深度', '内容深度-0', '说服力-1', '内容深度-1-2']) {
+        expect(() => parseReview('$base,"weaknessHits":["$bad"]}'),
+            throwsFormatException, reason: '非法 id: $bad');
+      }
+    });
+  });
+
   test('话题生成响应解析：合法数组过、缺 title 项丢弃（v0.10 起带题目标签）', () {
     // generate 的解析内联在方法里（网络类不做单测）；
     // 此处锁 schema 形状：gen 流程依赖 title/timeLimitSec/hint/primaryDim/subDims
