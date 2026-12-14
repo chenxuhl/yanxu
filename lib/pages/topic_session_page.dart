@@ -21,7 +21,7 @@ import '../widgets/app_typography.dart';
 import '../data/topics.dart';
 import '../services/attempt_pipeline.dart';
 import '../services/fluency_meter.dart';
-import '../services/prescription.dart' show kDimFocus;
+import '../services/prescription.dart' show weaknessFocusText;
 import '../services/siliconflow.dart';
 import '../data/recording_session.dart'
     show recordingFileName, RecordingSession, StopFailPolicy;
@@ -38,8 +38,8 @@ import '../widgets/motion.dart';
 /// drill432（GLOSSARY「重复讲」Q19）：同题连讲三轮限时递减 4/3/2 分钟，
 /// 只评审最后一轮；每轮录音即测流畅度入库（metrics）。
 /// 会话页路由参数（router extra）：4/3/2 标记 + 处方带来的短板文字（#30）。
-/// 旧值 'drill432'（String）仍兼容（读作 drill432=true），无 extra 时全默认。
-/// 自选题入口（话题列表/实测/排练）不传 → 无短板入参，本次重点回退板块通用文案。
+/// 自选题入口（话题列表/实测/排练）不传 weaknessText → 页面按当前板块
+/// 从 v2 短板清单取第一条，仍无回退板块通用文案；无 extra 时全默认。
 class TopicSessionArgs {
   final bool drill432;
   final String? weaknessText;
@@ -50,8 +50,8 @@ class TopicSessionPage extends ConsumerStatefulWidget {
   final String topicId;
   final bool drill432;
 
-  /// 处方带来的该板块短板文字（#30 / ADR-0003）：null 时本次重点回退
-  /// [kDimFocus] 的题板块通用文案。旧路径（固定取短板清单第一条）已退役。
+  /// 处方带来的该板块短板文字（#30 / ADR-0003）：null 时页面按当前板块
+  /// 从 v2 短板清单取第一条，仍无才回退板块通用文案（#27）。
   final String? weaknessText;
   const TopicSessionPage({
     super.key,
@@ -806,10 +806,15 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
   /// 真实排练（GLOSSARY）：模板/画像重点不适用，中段换听众三问。
   Widget _buildIdleBody(BuildContext context, Topic topic) {
     final rehearsal = topic.category == kRehearsalCategory;
-    // 本次重点（#30 / ADR-0003）：处方的短板字段优先；无短板回退题板块的
-    // kDimFocus 通用文案；自选无标签题无板块可依 → 不渲染该行（空态）。
-    final focusText = widget.weaknessText ??
-        (topic.primaryDim == null ? null : kDimFocus[topic.primaryDim]);
+    // 本次重点（#27 / #30 / ADR-0003）：处方的短板字段优先；自选题/实测
+    // 入口未带 weaknessText 时按当前板块从 v2 短板清单取第一条；仍无
+    // 回退板块通用文案；无标签题且无短板 → 不渲染该行（空态）。
+    final weaknesses = ref.watch(weaknessProfileV2Provider).valueOrNull;
+    final focusText = weaknessFocusText(
+      weaknessText: widget.weaknessText,
+      weaknesses: weaknesses,
+      dim: topic.primaryDim,
+    );
     return Column(
       children: [
         Flexible(
@@ -1331,7 +1336,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               ),
               const SizedBox(height: 4),
               Text(
-                '练前重点：${rx.weaknessText ?? rx.focus}',
+                '练前重点：${rx.displayFocus}',
                 style: AppTypography.caption.copyWith(
                   color: context.palette.hint,
                 ),

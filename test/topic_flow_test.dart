@@ -11,6 +11,7 @@ import 'package:yanxu/pages/topic_history_page.dart';
 import 'package:yanxu/pages/topic_session_page.dart';
 import 'package:yanxu/pages/topics_page.dart';
 import 'package:yanxu/services/prescription.dart' show kDimFocus;
+import 'package:yanxu/services/weakness_profile.dart';
 
 /// 即兴挑战板块端到端冒烟：话题列表 → 会话页 → 历史页。不触录音/网络。
 void main() {
@@ -27,6 +28,7 @@ void main() {
               timeLimitSec: 180),
         ];
       }),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
@@ -98,6 +100,7 @@ void main() {
               timeLimitSec: 120),
         ];
       }),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
@@ -134,6 +137,7 @@ void main() {
     final container = ProviderContainer(overrides: [
       dbProvider.overrideWithValue(db),
       topicsProvider.overrideWith((ref) async => const <Topic>[]),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
@@ -171,6 +175,7 @@ void main() {
               timeLimitSec: 180),
         ];
       }),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
@@ -216,6 +221,7 @@ void main() {
               primaryDim: '内容深度'),
         ];
       }),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
@@ -237,7 +243,51 @@ void main() {
     expect(find.text('本次重点：观点缺乏具体事例支撑'), findsOneWidget);
   });
 
-  testWidgets('本次重点无短板 → 回退板块通用文案（kDimFocus 兜底）',
+  testWidgets('自选题入口：路由未带 weaknessText → 按板块取 v2 短板第一条',
+      (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async {
+        return const [
+          Topic(
+              id: 'prep-5',
+              category: '职场表达',
+              title: '如何推动跨部门协作？',
+              timeLimitSec: 180,
+              primaryDim: '内容深度'),
+        ];
+      }),
+      weaknessProfileV2Provider.overrideWith((ref) async => const [
+            WeaknessEntry(
+                id: '结构清晰-1', dim: '结构清晰', text: '别的板块短板'),
+            WeaknessEntry(
+                id: '内容深度-1', dim: '内容深度', text: '观点缺乏具体事例支撑'),
+            WeaknessEntry(
+                id: '内容深度-2', dim: '内容深度', text: '该板块第二条不采用'),
+          ]),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(db.close);
+
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => const TopicSessionPage(topicId: 'prep-5')),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('本次重点：观点缺乏具体事例支撑'), findsOneWidget);
+    expect(find.textContaining('别的板块短板'), findsNothing);
+    expect(find.textContaining('该板块第二条不采用'), findsNothing);
+  });
+
+  testWidgets('本次重点 v2 无短板（null）→ 回退板块通用文案（kDimFocus 兜底）',
       (tester) async {
     final db = AppDb(NativeDatabase.memory());
     final container = ProviderContainer(overrides: [
@@ -252,6 +302,7 @@ void main() {
               primaryDim: '内容深度'),
         ];
       }),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
@@ -288,6 +339,7 @@ void main() {
               timeLimitSec: 180),
         ];
       }),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);

@@ -262,7 +262,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       Expanded(
                         child: Text(
                           // #30：有短板时练前重点 = 短板文字，无短板回退板块通用文案
-                          '练前重点：${rx.weaknessText ?? rx.focus}',
+                          '练前重点：${rx.displayFocus}',
                           style: AppTypography.caption.copyWith(
                             color: context.palette.hint,
                           ),

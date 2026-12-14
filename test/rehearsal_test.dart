@@ -72,6 +72,7 @@ void main() {
       dbProvider.overrideWithValue(db),
       topicsProvider.overrideWith((ref) async => const <Topic>[]),
       ampSamplingProvider.overrideWithValue(false),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
