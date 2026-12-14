@@ -2,12 +2,13 @@
 
 ## 命令
 
-- 测试 `flutter test`（144 个，全绿是放行标准）；静态 `flutter analyze`
+- 测试 `flutter test`（232 个，全绿是放行标准）；静态 `flutter analyze`
 - merge PR 前先 `gh pr checks` 等 CI 绿——CI 红不合并（2026-12-03 起红着三天没人看的事故后立规）
 - 素材管线 `python tools/build_materials.py`（txt→materials.json，重跑前素材在 assets_src/texts/<分类>/）
 - 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`；`--hot` 热榜保鲜批——抓 60s API 微博/知乎热榜 + LLM 改写进时事观点，每批≤5 保 2 批，无 flag 重建不丢批，`--dry-run` 只抓榜不调 LLM，`--self-test` 纯逻辑自检）
 - 发版 `python tools/release.py`（构建+标准命名 yanxu-vX.Y.Z-release.apk）
-- 提交钩子已装：pre-commit 跑 UTF-8/BOM 检查 + 排版刻度门（tools/check_typography.py，页面/组件禁裸 fontSize 与裸 w700，刻度唯一来源 AppTypography）+ analyze error 门
+- 提交钩子：新 checkout 先 `python tools/install-hooks.py` 安装（`.git/hooks/pre-commit` 不随 clone 走）；装了才跑 UTF-8/BOM 检查 + 排版刻度门（tools/check_typography.py，页面/组件禁裸 fontSize 与裸 w700，刻度唯一来源 AppTypography）+ analyze error 门。CI 也跑 check_utf8 --all 与 check_typography（本机漏装也能拦）
+- 分支工作纪律：每完成一个红-绿循环就 `git commit` 并 `git push` 一次；上下文将尽先 commit+push 保产出（2026-12-14 implement-spec 轮 T3/T4 两次上下文耗尽险丢产出的教训）；解不动的测试问题超过 15 分钟停手报告，别空转探索
 
 ## 自绘图标族（app_icons.dart）
 
@@ -27,6 +28,8 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - path_provider：MethodChannel `plugins.flutter.io/path_provider` → 返回临时目录字符串
 - widget 测试里 pump 推进的是虚拟时钟，**Duration.now 不跟 fake 钟走**；时长类测试必须 override `clockProvider`（时序类的曾因缺它白查一轮）
 - **asset mock 跨 testWidgets 会失灵**（v0.10.4 教训）：同文件前一个用例设过 `setMockMessageHandler('flutter/assets',…)` 后，后续用例里 channel 消息可能永不应答 → 依赖 asset 的 provider 永远 loading → 处方卡 spinner 永动 → `pumpAndSettle` 挂死；页级 widget 测试要素材/题库时**直接 override `materialsProvider`/`topicsProvider`**，别依赖 asset mock（home_widget_test 进度卡用例即此写法）
+- **任何读 SharedPreferences/DB/asset 的 provider 被页面消费时，挂载该页面的 widget 测试必须 override 它**（真 provider 在虚拟时钟下不落地 → pumpAndSettle 挂死，v0.16.2 轮 weaknessProfileV2Provider 教训）；新增 provider 的 PR 顺手给现有页面测试补 override
+- **任何读 SharedPreferences/DB/asset 的 provider 被页面消费时，挂载该页面的 widget 测试必须 override 它**（真 provider 在虚拟时钟下不落地 → pumpAndSettle 挂死，v0.16.2 轮 weaknessProfileV2Provider 教训）；新增 provider 的 PR 顺手给现有页面测试补 override
 
 ## 模拟器（Orca emulator 子命令）
 

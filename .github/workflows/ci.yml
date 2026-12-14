@@ -12,6 +12,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      # 编码与排版纪律（与 pre-commit 同门；本机漏装钩子也拦得住）
+      - run: python3 tools/check_utf8.py --all
+      - run: python3 tools/check_typography.py
       - run: flutter pub get
       # 新 stable 把 material 弃用 info 变 fatal，本仓尚不迁 material_ui——降噪只留 error 门
       - run: flutter analyze --no-fatal-infos

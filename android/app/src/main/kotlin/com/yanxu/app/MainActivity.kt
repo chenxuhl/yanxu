@@ -1,4 +1,4 @@
-﻿package com.yanxu.app
+package com.yanxu.app
 
 import io.flutter.embedding.android.FlutterActivity
 

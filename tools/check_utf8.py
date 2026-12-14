@@ -6,6 +6,7 @@
 
 用法（.git/hooks/pre-commit 调用）：
   python tools/check_utf8.py          # 检查暂存文件；非法 UTF-8 退出码 1
+  python tools/check_utf8.py --all    # 检查全部跟踪文件（CI 用；无暂存区）
 """
 import subprocess
 import sys
@@ -24,9 +25,17 @@ def staged_files():
     return [f for f in out.stdout.splitlines() if f.strip()]
 
 
+def tracked_files():
+    out = subprocess.run(
+        ["git", "ls-files"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    return [f for f in out.stdout.splitlines() if f.strip()]
+
+
 def main():
+    files = tracked_files() if "--all" in sys.argv else staged_files()
     bad = []
-    for f in staged_files():
+    for f in files:
         p = Path(f)
         if p.suffix.lower() in SKIP_EXT or not p.exists():
             continue
