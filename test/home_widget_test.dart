@@ -106,6 +106,10 @@ void main() {
       dbProvider.overrideWithValue(db),
       fakeMaterials(),
       fakeTopics(),
+      // T3 起处方链消费 v2 短板清单：真 provider 读 SharedPreferences，
+      // 虚拟时钟下异步读永不落地 → pumpAndSettle 挂死（AGENTS.md 平台 mock 纪律）。
+      // 空 db 语义 = 无清单，同 prescription_provider_test 的 null 用例。
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
 
