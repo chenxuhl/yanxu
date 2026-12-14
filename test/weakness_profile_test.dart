@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:yanxu/data/db.dart';
 import 'package:yanxu/data/providers.dart';
+import 'package:yanxu/services/siliconflow.dart';
 import 'package:yanxu/services/weakness_profile.dart';
 
 /// Q2 弱点画像数据层：建议收集 + provider 缓存逻辑（注入假 gen）。
@@ -139,6 +140,43 @@ void main() {
           ]),
           isEmpty);
       expect(decodeWeaknessCache(const []), isEmpty);
+    });
+  });
+
+  group('buildWeaknessClusterPrompt：v2 上一版清单对照', () {
+    const prev = [
+      WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏事例支撑'),
+      WeaknessEntry(id: '结构清晰-2', dim: '结构清晰', text: '观点先后无条理'),
+    ];
+
+    test('有上一版：清单 id 与文字进 prompt 作对照段', () {
+      final p = buildWeaknessClusterPrompt(
+        suggestions: const ['建议A', '建议B', '建议C'],
+        previous: prev,
+      );
+      expect(p, contains('内容深度-1'));
+      expect(p, contains('观点缺乏事例支撑'));
+      expect(p, contains('结构清晰-2'));
+      expect(p, contains('观点先后无条理'));
+      expect(p, contains('【上一版短板清单】'));
+    });
+
+    test('首次（无上一版）：无对照段，建议照常进 prompt', () {
+      final p =
+          buildWeaknessClusterPrompt(suggestions: const ['建议A', '建议B', '建议C']);
+      expect(p, isNot(contains('【上一版短板清单】')));
+      expect(p, contains('建议A'));
+    });
+
+    test('六角板块与输出 schema（id/dim/text）圈定在 prompt 里', () {
+      final p =
+          buildWeaknessClusterPrompt(suggestions: const ['建议A', '建议B', '建议C']);
+      for (final d in kRadarDims) {
+        expect(p, contains(d));
+      }
+      expect(p, contains('"id"'));
+      expect(p, contains('"dim"'));
+      expect(p, contains('"text"'));
     });
   });
 

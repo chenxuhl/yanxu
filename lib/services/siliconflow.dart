@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/topics.dart' show kRehearsalCategory;
 import 'review_result.dart';
+import 'weakness_profile.dart' show WeaknessEntry, parseWeaknessEntries;
 
 export 'review_result.dart'
     show
@@ -407,6 +408,31 @@ class SiliconFlowIdeas {
     }
     return parseIdeaAngles(content);
   }
+}
+
+/// 短板聚类 prompt（公开纯函数，测试不花 API；形态对齐 buildReviewPrompt）。
+/// v2（工票 #28）：[previous] 上一版清单进 prompt 作对照——id 稳定性的来源，
+/// LLM 对照决定延续旧 id（同一条毛病）或发新 id；为空（首次）时无对照段。
+/// 输出 schema：{"weaknesses":[{"id","dim","text"}]}，dim 限六角板块
+/// （校验在 weakness_profile.dart，非法拒收）。
+String buildWeaknessClusterPrompt({
+  required List<String> suggestions,
+  List<WeaknessEntry> previous = const [],
+}) {
+  final prevBlock = previous.isEmpty
+      ? ''
+      : '''
+
+【上一版短板清单】（对照决定 id：仍被这批建议支持的老毛病延续旧 id、文字可微调；新毛病发新 id，板块内序号接着上一版编）：
+${previous.map((w) => '- ${w.id}（${w.dim}）：${w.text}').join('\n')}
+''';
+  return '''
+以下是同一位用户即兴表达练习中 AI 教练给出的历次改进建议（共 ${suggestions.length} 条）：
+${suggestions.map((s) => '- $s').join('\n')}
+$prevBlock
+请归纳出 2~3 条他的**共性短板**（跨题目反复出现的模式，如「观点缺乏事例支撑」），优先延续上一版清单中仍被这批建议支持的短板；每条短板归入一个能力板块——只能从这六个里选：${kRadarDims.join('、')}。
+
+严格输出 JSON：{"weaknesses":[{"id":"板块-序号（如「内容深度-1」；id 的板块必须与 dim 相同）","dim":"能力板块（六选一）","text":"短板描述（不超过 20 字）"}]}，全部中文，除 JSON 外不要输出任何其他文字。''';
 }
 
 /// 弱点画像生成：把历次改进建议聚成 2-3 条共性短板（GLOSSARY「弱点画像」）。
