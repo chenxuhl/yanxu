@@ -33,6 +33,7 @@ void main() {
               timeLimitSec: 300),
         ];
       }),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);
@@ -130,6 +131,7 @@ void main() {
               timeLimitSec: 60), // 1 分钟限时
         ];
       }),
+      weaknessProfileV2Provider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     addTearDown(db.close);

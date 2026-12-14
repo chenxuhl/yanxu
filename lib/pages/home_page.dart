@@ -13,6 +13,7 @@ import '../services/prescription.dart';
 import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
 import '../widgets/motion.dart';
+import 'topic_session_page.dart' show TopicSessionArgs;
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -163,7 +164,10 @@ class _HomePageState extends ConsumerState<HomePage> {
             ? null
             : () => context.push(
                 '/topic-session/${t.id}',
-                extra: rx.drill432 ? 'drill432' : null,
+                extra: TopicSessionArgs(
+                  drill432: rx.drill432,
+                  weaknessText: rx.weaknessText,
+                ),
               );
         return Card(
           clipBehavior: Clip.antiAlias,
@@ -257,7 +261,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          '练前重点：${rx.focus}',
+                          // #30：有短板时练前重点 = 短板文字，无短板回退板块通用文案
+                          '练前重点：${rx.displayFocus}',
                           style: AppTypography.caption.copyWith(
                             color: context.palette.hint,
                           ),

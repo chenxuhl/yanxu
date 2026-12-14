@@ -21,6 +21,7 @@ import '../widgets/app_typography.dart';
 import '../data/topics.dart';
 import '../services/attempt_pipeline.dart';
 import '../services/fluency_meter.dart';
+import '../services/prescription.dart' show weaknessFocusText;
 import '../services/siliconflow.dart';
 import '../data/recording_session.dart'
     show recordingFileName, RecordingSession, StopFailPolicy;
@@ -36,13 +37,27 @@ import '../widgets/motion.dart';
 ///         → done | failed(<阶段>)
 /// drill432（GLOSSARY「重复讲」Q19）：同题连讲三轮限时递减 4/3/2 分钟，
 /// 只评审最后一轮；每轮录音即测流畅度入库（metrics）。
+/// 会话页路由参数（router extra）：4/3/2 标记 + 处方带来的短板文字（#30）。
+/// 自选题入口（话题列表/实测/排练）不传 weaknessText → 页面按当前板块
+/// 从 v2 短板清单取第一条，仍无回退板块通用文案；无 extra 时全默认。
+class TopicSessionArgs {
+  final bool drill432;
+  final String? weaknessText;
+  const TopicSessionArgs({this.drill432 = false, this.weaknessText});
+}
+
 class TopicSessionPage extends ConsumerStatefulWidget {
   final String topicId;
   final bool drill432;
+
+  /// 处方带来的该板块短板文字（#30 / ADR-0003）：null 时页面按当前板块
+  /// 从 v2 短板清单取第一条，仍无才回退板块通用文案（#27）。
+  final String? weaknessText;
   const TopicSessionPage({
     super.key,
     required this.topicId,
     this.drill432 = false,
+    this.weaknessText,
   });
 
   @override
@@ -306,7 +321,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             title: topic?.title ?? widget.topicId,
             category: topic?.category ?? '',
             weaknesses:
-                ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+                ref.read(weaknessProfileV2Provider).valueOrNull ?? const [],
             // 练前目标（GLOSSARY Q4-B）：选了结构模板即为目标，喂进评审做目标-反馈对齐
             goal: _template == null
                 ? null
@@ -787,11 +802,19 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
 
   /// ④restyle（IDEAS ④ audit 拍板）：idle = 一张「练前准备单」——
   /// 练什么（题目/切入角度）、怎么练（结构模板 chips 平铺，退役「点开看看」）、
-  /// 检查什么（画像本次重点）；动作区（预告计时器 + mic）贴底不变。
+  /// 检查什么（本次重点：处方短板优先，#30）；动作区（预告计时器 + mic）贴底不变。
   /// 真实排练（GLOSSARY）：模板/画像重点不适用，中段换听众三问。
   Widget _buildIdleBody(BuildContext context, Topic topic) {
-    final weaknesses = ref.watch(weaknessProfileProvider).valueOrNull;
     final rehearsal = topic.category == kRehearsalCategory;
+    // 本次重点（#27 / #30 / ADR-0003）：处方的短板字段优先；自选题/实测
+    // 入口未带 weaknessText 时按当前板块从 v2 短板清单取第一条；仍无
+    // 回退板块通用文案；无标签题且无短板 → 不渲染该行（空态）。
+    final weaknesses = ref.watch(weaknessProfileV2Provider).valueOrNull;
+    final focusText = weaknessFocusText(
+      weaknessText: widget.weaknessText,
+      weaknesses: weaknesses,
+      dim: topic.primaryDim,
+    );
     return Column(
       children: [
         Flexible(
@@ -876,9 +899,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                             ),
                           ),
                         ],
-                        if (!rehearsal &&
-                            weaknesses != null &&
-                            weaknesses.isNotEmpty) ...[
+                        if (!rehearsal && focusText != null) ...[
                           const Divider(height: 24),
                           Row(
                             children: [
@@ -890,7 +911,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  '本次重点：${weaknesses.first}',
+                                  '本次重点：$focusText',
                                   style: AppTypography.meta,
                                 ),
                               ),
@@ -1315,7 +1336,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
               ),
               const SizedBox(height: 4),
               Text(
-                '练前重点：${rx.focus}',
+                '练前重点：${rx.displayFocus}',
                 style: AppTypography.caption.copyWith(
                   color: context.palette.hint,
                 ),
@@ -1328,7 +1349,10 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
                       ? context.push('/read/${readM.id}')
                       : context.push(
                           '/topic-session/${t!.id}',
-                          extra: rx.drill432 ? 'drill432' : null,
+                          extra: TopicSessionArgs(
+                            drill432: rx.drill432,
+                            weaknessText: rx.weaknessText,
+                          ),
                         ),
                   child: Text(
                     readM != null ? '去跟读' : (rx.drill432 ? '开始重复讲' : '开始练习'),

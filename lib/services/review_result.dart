@@ -54,6 +54,8 @@ class ModelAnswer {
 
 /// 评审结果：四维分数 + 点评 + 建议 + 内联标注 + 单点聚焦 + 元信息。
 /// focus/meta 均可选（旧数据无 → null，UI 不渲染，向后兼容）。
+/// weaknessHits（schema v4）：本次转写稿中又出现的短板 id，可选——
+/// v3 及更早的旧评审无此键 → null（零迁移，UI「不足不显示」）。
 class ReviewResult {
   final Map<String, int> scores;
   final Map<String, String> comments;
@@ -62,6 +64,7 @@ class ReviewResult {
   final ReviewFocus? focus;
   final ReviewMeta? meta;
   final ModelAnswer? modelAnswer;
+  final List<String>? weaknessHits;
 
   const ReviewResult({
     required this.scores,
@@ -71,6 +74,7 @@ class ReviewResult {
     this.focus,
     this.meta,
     this.modelAnswer,
+    this.weaknessHits,
   });
 }
 
@@ -85,6 +89,16 @@ const kObjectiveDims = ['吐字清晰', '表达流畅'];
 
 /// 雷达六角 = 打分四角 + 客观两角（画像页用）。
 const kRadarDims = [...kCapabilityDims, ...kObjectiveDims];
+
+/// 短板 id 合法格式唯一校验源（「板块-序号」：板块 ∈ kRadarDims、序号正整数）。
+/// 两处共用：聚类输出校验（weakness_profile.dart）与评审 weaknessHits
+/// 逐项校验（本文件 parseReview）——同一规则不容两份实现漂移。
+bool isValidWeaknessId(String id) {
+  final parts = id.split('-');
+  return parts.length == 2 &&
+      kRadarDims.contains(parts[0]) &&
+      (int.tryParse(parts[1]) ?? -1) >= 1;
+}
 
 /// 按类别取维度组：全部练习同轴（面试模拟只是实测场景）。
 List<String> dimsFor(String category) => kCapabilityDims;
@@ -150,7 +164,32 @@ ReviewResult parseReview(String body) {
     focus: _parseFocus(data['focus']),
     meta: _parseMeta(data['meta']),
     modelAnswer: _parseModelAnswer(data['modelAnswer']),
+    weaknessHits: data.containsKey('weaknessHits')
+        ? _parseWeaknessHits(data['weaknessHits'])
+        : null,
   );
+}
+
+/// weaknessHits 可选键（schema v4，工票 #29）：本次转写稿中又出现的短板 id。
+/// 拒收纪律（规格 #27）：键缺失 → null（v3 及更早旧 JSON 兼容，零迁移）；
+/// 键存在 → 必须是字符串列表且逐项为合法短板 id 格式（isValidWeaknessId），
+/// 任一不过整体拒收走重试——显式 null 也按非数组拒收，同「分值必须整数」；
+/// id 是否在当次注入清单内是调用方的事（幻觉 id 格式合法则收，语义归 T3 判定）。
+List<String>? _parseWeaknessHits(dynamic raw) {
+  if (raw is! List) {
+    throw const FormatException('weaknessHits 必须是数组');
+  }
+  return [for (final h in raw) _checkedHit(h)];
+}
+
+String _checkedHit(dynamic h) {
+  if (h is! String) {
+    throw const FormatException('weaknessHits 条目必须是字符串');
+  }
+  if (!isValidWeaknessId(h)) {
+    throw FormatException('weaknessHits 含非法短板 id: $h');
+  }
+  return h;
 }
 
 /// modelAnswer 可选键：text/why 全 String 非空才收。

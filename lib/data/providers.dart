@@ -11,8 +11,10 @@ import 'topics.dart';
 import '../services/attempt_pipeline.dart';
 import '../services/ability_profile.dart';
 import '../services/prescription.dart';
+import '../services/review_result.dart' show ReviewResult;
 import '../services/siliconflow.dart';
 import '../services/weakness_profile.dart';
+import 'weakness_status.dart';
 
 /// 真实排练题 id 集合（GLOSSARY「真实排练」）：任务特定反馈不进画像——
 /// 评分轴（主张明确/行动清晰）与六轴不同，混入会污染板块均分；
@@ -201,6 +203,7 @@ final ampSamplingProvider = Provider<bool>((ref) => true);
 /// 处方（GLOSSARY）：首页第一张卡的数据源。画像/题库任一更新自动重算。
 /// 题库源 = allTopics（v0.8.2 定案唯一来源；候选4：此前 watch assets——
 /// 用户生成题能进「接下来」卡却进不了处方，同一概念两处行为不一致）。
+/// #30：v2 短板清单随行传入（选中板块第一条短板带进练前重点）。
 final prescriptionProvider = FutureProvider<Prescription>((ref) async {
   final topics = await ref.watch(allTopicsProvider.future);
   final materials = await ref.watch(materialsProvider.future);
@@ -214,11 +217,13 @@ final prescriptionProvider = FutureProvider<Prescription>((ref) async {
       materials: materials,
       dueIds: dueTopicIds(await db.allAttempts(), now),
       assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
+      weaknesses: await ref.watch(weaknessProfileV2Provider.future),
       skip: skip,
       now: now);
 });
 
 /// 评审出炉后的「接下来」卡（短板闭环）：画像说了算出下一题，排除刚练的题。
+/// #30：同处方主链路，v2 短板清单随行传入（接下来卡的练前重点个性化）。
 final nextPrescriptionProvider =
     FutureProvider.family<Prescription, String>((ref, excludeId) async {
   final topics = await ref.watch(allTopicsProvider.future);
@@ -233,42 +238,66 @@ final nextPrescriptionProvider =
       dueIds: dueTopicIds(await db.allAttempts(), now),
       assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
       excludeIds: {excludeId},
+      weaknesses: await ref.watch(weaknessProfileV2Provider.future),
       now: now);
 });
 
 /// 画像聚类可注入缝：测试用假 gen 替换 LLM；生产读 key 走真聚类。
-final weaknessGenProvider =
-    Provider<Future<List<String>> Function(List<String> suggestions)>((ref) {
-  return (suggestions) async {
+/// v2：多带上一版清单入参（LLM 对照决定 id 延续），出参结构化短板条目。
+final weaknessGenProvider = Provider<
+    Future<List<WeaknessEntry>> Function(
+        List<String> suggestions,
+        List<WeaknessEntry> previous)>((ref) {
+  return (suggestions, previous) async {
     final key = await siliconflowKey();
-    if (key == null || key.isEmpty) return const <String>[];
-    return SiliconFlowProfileGen(key).generate(suggestions: suggestions);
+    if (key == null || key.isEmpty) return const <WeaknessEntry>[];
+    return SiliconFlowProfileGen(key)
+        .generate(suggestions: suggestions, previous: previous);
   };
 });
 
-/// 弱点画像（GLOSSARY）：评审数达标后 LLM 聚类共性短板，按评审数戳缓存。
-/// 返回 null = 无画像（数据不足且无旧缓存）；随 dbAttemptsProvider 级联刷新。
-final weaknessProfileProvider = FutureProvider<List<String>?>((ref) async {
+/// 短板清单 v2（GLOSSARY「短板」：板块归属 + 稳定 id）：评审数达标后 LLM
+/// 聚类共性短板，按评审数戳缓存；聚类吃上一版清单作对照（id 延续）。
+/// 缓存键 weakness_profile_v2（JSON 条目串），启动遇 v1 旧键整体丢弃不迁移。
+/// 返回 null = 无清单（数据不足且无旧缓存）；随 dbAttemptsProvider 级联刷新。
+final weaknessProfileV2Provider =
+    FutureProvider<List<WeaknessEntry>?>((ref) async {
   final attempts = await ref.watch(dbAttemptsProvider.future);
   final reviewed = attempts.where((a) => a.review != null).length;
   final prefs = await SharedPreferences.getInstance();
-  final cached = prefs.getStringList(kWeaknessKey) ?? const [];
+  // v1 → v2：旧键（清单 + 计数戳）遇之即弃，按无缓存处理，不阻塞练习
+  for (final k in kWeaknessLegacyKeys) {
+    if (prefs.containsKey(k)) await prefs.remove(k);
+  }
+  final cached =
+      decodeWeaknessCache(prefs.getStringList(kWeaknessKey) ?? const []);
   final cachedCount = prefs.getInt(kWeaknessCountKey);
   // 缓存命中：评审数没变且缓存非空
   if (cached.isNotEmpty && cachedCount == reviewed) return cached;
   if (reviewed < kWeaknessMinReviews) return cached.isEmpty ? null : cached;
   try {
-    final w = await ref
-        .read(weaknessGenProvider)
-        (collectSuggestions(attempts));
+    final w = await ref.read(weaknessGenProvider)(
+        collectSuggestions(attempts), cached);
     if (w.isEmpty) return cached.isEmpty ? null : cached;
-    await prefs.setStringList(kWeaknessKey, w);
+    await prefs.setStringList(kWeaknessKey, encodeWeaknessCache(w));
     await prefs.setInt(kWeaknessCountKey, reviewed);
     return w;
   } catch (_) {
-    // 聚类失败不阻塞练习：有旧画像用旧，没有就无
+    // 聚类失败不阻塞练习：有旧清单用旧，没有就无（回退语义不变）
     return cached.isEmpty ? null : cached;
   }
+});
+
+/// 各板块评审序列（T4，#31——短板状态判定的数据接线）：dim → 该板块评审
+/// （新→旧）。题板块按 primaryDim 归属；排练与无标签题不计入（详见
+/// dimReviewSeries）。随 dbAttemptsProvider / allTopicsProvider 级联刷新，
+/// 不另设失效点。loading 中消费方按空序列渲染（无状态行，宁缺不残）。
+final weaknessDimReviewsProvider =
+    FutureProvider<Map<String, List<ReviewResult>>>((ref) async {
+  return dimReviewSeries(
+    attempts: await ref.watch(dbAttemptsProvider.future),
+    topics: await ref.watch(allTopicsProvider.future),
+  );
 });
 
 /// 首页「全部素材」排序：点击多的在前；次数相同最近打开的在前；

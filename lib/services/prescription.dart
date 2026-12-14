@@ -3,6 +3,7 @@ import '../data/materials.dart';
 import '../data/topics.dart';
 import 'ability_profile.dart';
 import 'review_result.dart';
+import 'weakness_profile.dart' show WeaknessEntry;
 
 /// 处方（GLOSSARY Q5/Q8/Q9/Q10）：按能力画像选「今天练什么」，本地规则零 API。
 /// 纯函数，注入 profile/topics/materials 即可测。
@@ -17,8 +18,13 @@ import 'review_result.dart';
 class Prescription {
   final String dim; // 主练板块
   final Topic? topic; // 即兴题；null 仅当全库无标签题
-  final String focus; // 练前重点一句话
+  final String focus; // 练前重点兜底文案（板块通用）
   final bool coldStart; // 画像空/无题：引导先完成一次即兴
+
+  /// 该板块短板文字（#30 / ADR-0003）：选中板块在 v2 结构化清单里的
+  /// 第一条短板；null = 该板块无短板，练前重点回退 [focus] 兜底文案。
+  /// UI 渲染优先用它：「这次练你的短板 X」是跨题连续性的用户可见兑现。
+  final String? weaknessText;
 
   /// 表达流畅角 → 4/3/2 重复讲（GLOSSARY Q16/Q19：唯一有 RCT 证据的流畅训练法）。
   final bool drill432;
@@ -33,14 +39,20 @@ class Prescription {
     required this.dim,
     this.topic,
     required this.focus,
+    this.weaknessText,
     this.coldStart = false,
     this.drill432 = false,
     this.readMaterialId,
     this.due = false,
   });
+
+  /// 练前重点显示文案（#27/#30）：有短板用短板，无短板回退 [focus] 兜底文案。
+  /// 页面唯一出口，避免各处重复 `weaknessText ?? focus`。
+  String get displayFocus => weaknessText ?? focus;
 }
 
-/// 各板块练前重点（v0.11 固定文案；后续可按短板个性化）。
+/// 各板块练前重点兜底文案（#30 后退为无短板时的回退；有短板时练前重点
+/// = 该板块短板文字，见 prescribe 的 weaknesses 入参与 ADR-0003）。
 const kDimFocus = {
   '结构清晰': '开口前先定框架：观点一句、理由两点、例子一个',
   '内容深度': '至少讲一个具体事例：有时间、有人物、有细节',
@@ -54,6 +66,29 @@ int _daySeed(DateTime t) => t.year * 10000 + t.month * 100 + t.day;
 
 Topic? _pick(List<Topic> pool, int seed, int skip) =>
     pool.isEmpty ? null : pool[(seed + skip) % pool.length];
+
+/// 选中板块在 v2 短板清单里的第一条文字（#27/#30）：多条取清单序第一条
+/// （清单序稳定 → 同输入同结果，防抖动）；板块无短板 / 清单空 → null。
+/// 处方与自选题/实测会话页共用这条唯一规则（#27）。
+String? weaknessTextFor(List<WeaknessEntry>? weaknesses, String? dim) {
+  if (weaknesses == null || dim == null) return null;
+  for (final w in weaknesses) {
+    if (w.dim == dim) return w.text;
+  }
+  return null;
+}
+
+/// 练前重点显示规则唯一出口（#27/#30）：显式传入的短板文字优先（处方路由
+/// 带入），否则按板块从 v2 清单取第一条，仍无才回退板块通用文案
+/// [kDimFocus]；无板块（无标签题）且无短板 → null（页面不渲染该行）。
+String? weaknessFocusText({
+  String? weaknessText,
+  List<WeaknessEntry>? weaknesses,
+  String? dim,
+}) =>
+    weaknessText ??
+    weaknessTextFor(weaknesses, dim) ??
+    (dim == null ? null : kDimFocus[dim]);
 
 /// 间隔重练（GLOSSARY Q3，2026-12-01 定案；v0.14 落地）：
 /// 练过的题按遗忘曲线到期重现——第 1 次练后 1 天到期，再练后 3 天，之后 7 天循环。
@@ -83,6 +118,7 @@ Prescription prescribe({
   Set<String> assessmentTopicIds = const {}, // 实测题（面试）不进处方（Q17）
   Set<String> excludeIds = const {}, // 短板闭环：排除刚练的题（done 态「接下来」卡）
   String? forceDim, // 短板闭环：用户指定板块，跳过最低板块优先规则（GLOSSARY 处方）
+  List<WeaknessEntry>? weaknesses, // v2 短板清单：选中板块第一条带进练前重点（#30）
   int skip = 0,
   DateTime? now,
 }) {
@@ -138,6 +174,8 @@ Prescription prescribe({
           (hasScored ? candidates.first.dim : kCapabilityDims.first),
       topic: t,
       focus: kDimFocus[t?.primaryDim] ?? kDimFocus[candidates.first.dim]!,
+      weaknessText: weaknessTextFor(
+          weaknesses, t?.primaryDim ?? candidates.first.dim),
       coldStart: true,
     );
   }
@@ -158,6 +196,7 @@ Prescription prescribe({
       return Prescription(
         dim: d.dim,
         focus: kDimFocus[d.dim] ?? '',
+        weaknessText: weaknessTextFor(weaknesses, d.dim),
         readMaterialId: pickM.id,
       );
     }
@@ -174,6 +213,7 @@ Prescription prescribe({
         dim: d.dim,
         topic: t,
         focus: kDimFocus[d.dim] ?? '',
+        weaknessText: weaknessTextFor(weaknesses, d.dim),
         drill432: d.dim == '表达流畅',
         due: dueIds.contains(t.id),
       );
@@ -185,6 +225,7 @@ Prescription prescribe({
     dim: t?.primaryDim ?? kCapabilityDims.first,
     topic: t,
     focus: kDimFocus[t?.primaryDim] ?? '',
+    weaknessText: weaknessTextFor(weaknesses, t?.primaryDim),
     coldStart: true,
   );
 }

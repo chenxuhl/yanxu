@@ -9,12 +9,15 @@ import 'package:go_router/go_router.dart';
 import '../data/materials.dart' show materialsProvider;
 import '../data/practice_progress.dart';
 import '../data/providers.dart';
+import '../data/weakness_status.dart';
 import '../services/ability_profile.dart';
 import '../services/prescription.dart';
 import '../services/review_result.dart';
+import '../services/weakness_profile.dart' show WeaknessEntry;
 import '../widgets/app_colors.dart';
 import '../widgets/app_typography.dart';
 import '../widgets/radar_painter.dart';
+import 'topic_session_page.dart' show TopicSessionArgs;
 
 /// 能力画像页（GLOSSARY Q12/Q14）：六角雷达 + 打分四角明细 + 短板。
 /// 客观两角（吐字/流畅）待 v0.12/v0.13 本地测量落地后点亮。
@@ -24,7 +27,11 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(abilityProfileProvider);
-    final weaknesses = ref.watch(weaknessProfileProvider);
+    final weaknesses = ref.watch(weaknessProfileV2Provider);
+    // 状态判定数据源（T4，#31）：各板块评审序列——loading 中按空序列
+    // （无状态行），不阻塞短板卡本身渲染
+    final dimReviews = ref.watch(weaknessDimReviewsProvider).valueOrNull ??
+        const <String, List<ReviewResult>>{};
     return Scaffold(
       appBar: AppBar(title: const Text('能力画像')),
       body: profile.when(
@@ -79,7 +86,7 @@ class ProfilePage extends ConsumerWidget {
                 data: (w) =>
                     (w == null || w.isEmpty)
                         ? const SizedBox.shrink()
-                        : _weakCard(w, context),
+                        : _weakCard(w, dimReviews, context),
               ),
               const SizedBox(height: 20),
               // 进度卡（GLOSSARY）：练习痕迹收尾——连续天数/周历/当月热力；
@@ -237,6 +244,7 @@ class ProfilePage extends ConsumerWidget {
   }
 
   /// 短板行「练这个」＝ 处方(指定板块) 的参数化调用（GLOSSARY 处方），直达会话页。
+  /// #30：v2 短板清单随行传入——用户点的正是该板块短板，练前重点带回它。
   Future<void> _train(BuildContext context, WidgetRef ref, String dim) async {
     final topics = await ref.read(allTopicsProvider.future);
     final mats = await ref.read(materialsProvider.future);
@@ -250,13 +258,17 @@ class ProfilePage extends ConsumerWidget {
         dueIds: dueTopicIds(await db.allAttempts(), now),
         assessmentTopicIds: await ref.read(assessmentTopicIdsProvider.future),
         forceDim: dim,
+        weaknesses: ref.read(weaknessProfileV2Provider).valueOrNull,
         now: now);
     if (!context.mounted) return;
     if (rx.readMaterialId != null) {
       context.push('/read/${rx.readMaterialId}');
     } else if (rx.topic != null) {
       context.push('/topic-session/${rx.topic!.id}',
-          extra: rx.drill432 ? 'drill432' : null);
+          extra: TopicSessionArgs(
+            drill432: rx.drill432,
+            weaknessText: rx.weaknessText,
+          ));
     }
   }
 
@@ -321,9 +333,21 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _weakCard(List<String> w, BuildContext context) {
+  /// 短板卡（v2 结构化条目，T4，#31）：每条短板按 id 查状态——
+  /// null 保持警示色无状态行；在好转加事实文案；已改善卡变绿 + 打勾。
+  /// 状态每次构建时算（不持久化）：已改善保留到下次聚类重算，
+  /// 重算后不在清单就走（GLOSSARY「短板」时间维度与状态判定段）。
+  Widget _weakCard(List<WeaknessEntry> w,
+      Map<String, List<ReviewResult>> dimReviews, BuildContext context) {
     // 卡片化（用户定案 2026-12-08）：每条短板独立一张警示色卡，
-    // 左侧 warn 色条 + 淡底，从同色系卡片中跳出来。
+    // 左侧色条 + 淡底，从同色系卡片中跳出来。
+    final statuses = {
+      for (final e in w)
+        e.id: weaknessStatus(
+            weaknessId: e.id,
+            dim: e.dim,
+            reviews: dimReviews[e.dim] ?? const <ReviewResult>[]),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -343,30 +367,57 @@ class ProfilePage extends ConsumerWidget {
             ),
           ]),
         ),
-        for (final item in w)
-          Card(
-            margin: const EdgeInsets.only(top: 8),
-            clipBehavior: Clip.antiAlias,
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(
-                    color: context.palette.warn,
-                    width: 3,
-                  ),
-                ),
-                color: context.palette.warn.withValues(alpha: 0.10),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(children: [
-                Expanded(
-                  child: Text(item,
-                      style: AppTypography.body.copyWith(height: 1.45)),
-                ),
-              ]),
+        for (final e in w) _weakEntryCard(e, statuses[e.id], context),
+      ],
+    );
+  }
+
+  /// 单条短板卡：状态行渲染事实文案（在好转），已改善态整卡换
+  /// 正向色 + 打勾（good/goodText，attempt_library「在进步」同语义色）。
+  Widget _weakEntryCard(
+      WeaknessEntry e, WeaknessStatus? status, BuildContext context) {
+    final palette = context.palette;
+    final resolved = status?.trend == WeaknessTrend.resolved;
+    final accent = resolved ? palette.good : palette.warn;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: accent,
+              width: 3,
             ),
           ),
-      ],
+          color: accent.withValues(alpha: 0.10),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              if (resolved) ...[
+                AppIcon(AppIcons.checkCircle, size: 16, color: palette.good),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(e.text,
+                    style: AppTypography.body.copyWith(height: 1.45)),
+              ),
+            ]),
+            if (status != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                resolved
+                    ? '最近 ${status.window} 次都没再出现，已改善'
+                    : '最近 ${status.window} 次里 ${status.missed} 次没再出现',
+                style: AppTypography.caption.copyWith(color: palette.goodText),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
