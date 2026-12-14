@@ -201,6 +201,7 @@ final ampSamplingProvider = Provider<bool>((ref) => true);
 /// 处方（GLOSSARY）：首页第一张卡的数据源。画像/题库任一更新自动重算。
 /// 题库源 = allTopics（v0.8.2 定案唯一来源；候选4：此前 watch assets——
 /// 用户生成题能进「接下来」卡却进不了处方，同一概念两处行为不一致）。
+/// #30：v2 短板清单随行传入（选中板块第一条短板带进练前重点）。
 final prescriptionProvider = FutureProvider<Prescription>((ref) async {
   final topics = await ref.watch(allTopicsProvider.future);
   final materials = await ref.watch(materialsProvider.future);
@@ -214,11 +215,13 @@ final prescriptionProvider = FutureProvider<Prescription>((ref) async {
       materials: materials,
       dueIds: dueTopicIds(await db.allAttempts(), now),
       assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
+      weaknesses: await ref.watch(weaknessProfileV2Provider.future),
       skip: skip,
       now: now);
 });
 
 /// 评审出炉后的「接下来」卡（短板闭环）：画像说了算出下一题，排除刚练的题。
+/// #30：同处方主链路，v2 短板清单随行传入（接下来卡的练前重点个性化）。
 final nextPrescriptionProvider =
     FutureProvider.family<Prescription, String>((ref, excludeId) async {
   final topics = await ref.watch(allTopicsProvider.future);
@@ -233,6 +236,7 @@ final nextPrescriptionProvider =
       dueIds: dueTopicIds(await db.allAttempts(), now),
       assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
       excludeIds: {excludeId},
+      weaknesses: await ref.watch(weaknessProfileV2Provider.future),
       now: now);
 });
 
@@ -282,8 +286,9 @@ final weaknessProfileV2Provider =
   }
 });
 
-/// 旧出口（List<String> 文字列表）：评审 prompt 注入已切 v2（T2，工票 #29）；
-/// 剩余消费者（画像短板卡、练前准备单「本次重点」）随 T3 迁 v2，在此之前
+/// 旧出口（List<String> 文字列表）：评审 prompt 注入（T2，#29）与练前重点
+/// （T3，#30——经 prescribe 的 weaknessText 字段，非直接消费）已切 v2；
+/// 剩余消费者（画像短板卡）随 T4 短板状态行迁 v2，在此之前
 /// 本 provider 保持旧类型与旧行为——值 = v2 条目的 text 列表，消费者零改动。
 final weaknessProfileProvider = FutureProvider<List<String>?>((ref) async {
   final entries = await ref.watch(weaknessProfileV2Provider.future);

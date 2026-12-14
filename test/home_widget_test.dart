@@ -12,6 +12,7 @@ import 'package:yanxu/data/providers.dart';
 import 'package:yanxu/data/topics.dart';
 import 'package:yanxu/pages/home_page.dart';
 import 'package:yanxu/pages/profile_page.dart';
+import 'package:yanxu/services/weakness_profile.dart';
 
 /// 回归测试：首页瀑布流必须渲染出素材卡。
 /// 背景：v0.2.4 卡片 Row(stretch) 在无界高度下 crash，整页白屏（所有文章消失）。
@@ -123,6 +124,49 @@ void main() {
         .first; // 今日推荐与瀑布流各一张卡，取第一张
     expect(title.maxLines, 2);
     expect(find.text('童话故事 · 张三'), findsOneWidget);
+  });
+
+  // ══ T3（#30 / ADR-0003）：短板经处方带进练前重点 ══
+  // 链路锁：weaknessProfileV2Provider → prescribe → 处方卡「练前重点」。
+  // 种一次内容深度评审让画像非空（最弱角=内容深度），override v2 清单。
+  testWidgets('处方卡：短板带进练前重点（provider→prescribe 贯穿）',
+      (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    final aid = await db.addAttempt('a1', 'x.m4a', 125);
+    await db.updateAttemptReview(
+        aid, '{"scores": {"内容深度": 5}, "comments": {}, "suggestions": ["a"]}');
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      fakeMaterials(),
+      topicsProvider.overrideWith((ref) async => const [
+            Topic(
+                id: 'a1',
+                category: '时事观点',
+                title: '你怎么看远程办公？',
+                timeLimitSec: 180,
+                primaryDim: '内容深度'),
+          ]),
+      weaknessProfileV2Provider.overrideWith((ref) async => const [
+            WeaknessEntry(
+                id: '内容深度-1',
+                dim: '内容深度',
+                text: '观点缺乏具体事例支撑，说了半天感受没有例子'),
+          ]),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text('练前重点：观点缺乏具体事例支撑，说了半天感受没有例子'),
+        findsOneWidget);
   });
 }
 
