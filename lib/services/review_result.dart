@@ -164,17 +164,18 @@ ReviewResult parseReview(String body) {
     focus: _parseFocus(data['focus']),
     meta: _parseMeta(data['meta']),
     modelAnswer: _parseModelAnswer(data['modelAnswer']),
-    weaknessHits: _parseWeaknessHits(data['weaknessHits']),
+    weaknessHits: data.containsKey('weaknessHits')
+        ? _parseWeaknessHits(data['weaknessHits'])
+        : null,
   );
 }
 
 /// weaknessHits 可选键（schema v4，工票 #29）：本次转写稿中又出现的短板 id。
-/// 拒收纪律（裁量已录 commit）：键存在 → 必须是字符串列表且逐项为合法短板
-/// id 格式（isValidWeaknessId），任一不过整体拒收走重试——同「分值必须整数」；
+/// 拒收纪律（规格 #27）：键缺失 → null（v3 及更早旧 JSON 兼容，零迁移）；
+/// 键存在 → 必须是字符串列表且逐项为合法短板 id 格式（isValidWeaknessId），
+/// 任一不过整体拒收走重试——显式 null 也按非数组拒收，同「分值必须整数」；
 /// id 是否在当次注入清单内是调用方的事（幻觉 id 格式合法则收，语义归 T3 判定）。
-/// 键缺失 / 显式 null → null（v3 及更早旧 JSON 兼容，零迁移）。
 List<String>? _parseWeaknessHits(dynamic raw) {
-  if (raw == null) return null;
   if (raw is! List) {
     throw const FormatException('weaknessHits 必须是数组');
   }

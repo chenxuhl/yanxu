@@ -45,6 +45,10 @@ class Prescription {
     this.readMaterialId,
     this.due = false,
   });
+
+  /// 练前重点显示文案（#27/#30）：有短板用短板，无短板回退 [focus] 兜底文案。
+  /// 页面唯一出口，避免各处重复 `weaknessText ?? focus`。
+  String get displayFocus => weaknessText ?? focus;
 }
 
 /// 各板块练前重点兜底文案（#30 后退为无短板时的回退；有短板时练前重点
@@ -63,15 +67,28 @@ int _daySeed(DateTime t) => t.year * 10000 + t.month * 100 + t.day;
 Topic? _pick(List<Topic> pool, int seed, int skip) =>
     pool.isEmpty ? null : pool[(seed + skip) % pool.length];
 
-/// 选中板块在 v2 短板清单里的第一条文字（#30）：多条取清单序第一条
+/// 选中板块在 v2 短板清单里的第一条文字（#27/#30）：多条取清单序第一条
 /// （清单序稳定 → 同输入同结果，防抖动）；板块无短板 / 清单空 → null。
-String? _weaknessTextOf(List<WeaknessEntry>? weaknesses, String? dim) {
+/// 处方与自选题/实测会话页共用这条唯一规则（#27）。
+String? weaknessTextFor(List<WeaknessEntry>? weaknesses, String? dim) {
   if (weaknesses == null || dim == null) return null;
   for (final w in weaknesses) {
     if (w.dim == dim) return w.text;
   }
   return null;
 }
+
+/// 练前重点显示规则唯一出口（#27/#30）：显式传入的短板文字优先（处方路由
+/// 带入），否则按板块从 v2 清单取第一条，仍无才回退板块通用文案
+/// [kDimFocus]；无板块（无标签题）且无短板 → null（页面不渲染该行）。
+String? weaknessFocusText({
+  String? weaknessText,
+  List<WeaknessEntry>? weaknesses,
+  String? dim,
+}) =>
+    weaknessText ??
+    weaknessTextFor(weaknesses, dim) ??
+    (dim == null ? null : kDimFocus[dim]);
 
 /// 间隔重练（GLOSSARY Q3，2026-12-01 定案；v0.14 落地）：
 /// 练过的题按遗忘曲线到期重现——第 1 次练后 1 天到期，再练后 3 天，之后 7 天循环。
@@ -157,7 +174,7 @@ Prescription prescribe({
           (hasScored ? candidates.first.dim : kCapabilityDims.first),
       topic: t,
       focus: kDimFocus[t?.primaryDim] ?? kDimFocus[candidates.first.dim]!,
-      weaknessText: _weaknessTextOf(
+      weaknessText: weaknessTextFor(
           weaknesses, t?.primaryDim ?? candidates.first.dim),
       coldStart: true,
     );
@@ -179,7 +196,7 @@ Prescription prescribe({
       return Prescription(
         dim: d.dim,
         focus: kDimFocus[d.dim] ?? '',
-        weaknessText: _weaknessTextOf(weaknesses, d.dim),
+        weaknessText: weaknessTextFor(weaknesses, d.dim),
         readMaterialId: pickM.id,
       );
     }
@@ -196,7 +213,7 @@ Prescription prescribe({
         dim: d.dim,
         topic: t,
         focus: kDimFocus[d.dim] ?? '',
-        weaknessText: _weaknessTextOf(weaknesses, d.dim),
+        weaknessText: weaknessTextFor(weaknesses, d.dim),
         drill432: d.dim == '表达流畅',
         due: dueIds.contains(t.id),
       );
@@ -208,7 +225,7 @@ Prescription prescribe({
     dim: t?.primaryDim ?? kCapabilityDims.first,
     topic: t,
     focus: kDimFocus[t?.primaryDim] ?? '',
-    weaknessText: _weaknessTextOf(weaknesses, t?.primaryDim),
+    weaknessText: weaknessTextFor(weaknesses, t?.primaryDim),
     coldStart: true,
   );
 }

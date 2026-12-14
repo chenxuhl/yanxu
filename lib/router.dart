@@ -37,11 +37,10 @@ final router = GoRouter(
       path: '/topic-session/:id',
       builder: (_, s) {
         // extra 统一 TopicSessionArgs（#30：短板文字随处方路由传入）；
-        // 旧字符串 'drill432' 仍兼容（深链/旧入口）
+        // 自选题入口不传 extra → 全默认。
         final extra = s.extra;
-        final args = extra is TopicSessionArgs
-            ? extra
-            : TopicSessionArgs(drill432: extra == 'drill432');
+        final args =
+            extra is TopicSessionArgs ? extra : const TopicSessionArgs();
         return TopicSessionPage(
           topicId: s.pathParameters['id']!,
           drill432: args.drill432,

@@ -8,7 +8,7 @@ import 'package:yanxu/data/providers.dart';
 import 'package:yanxu/services/siliconflow.dart';
 import 'package:yanxu/services/weakness_profile.dart';
 
-/// Q2 弱点画像数据层：建议收集 + v2 短板契约（解析校验/缓存编解码/prompt）
+/// Q2 短板聚类数据层：建议收集 + v2 短板契约（解析校验/缓存编解码/prompt）
 /// + provider 缓存逻辑（注入假 gen，不花 API）。
 void main() {
   SpeechAttempt attempt(int id, {String? review}) => SpeechAttempt(

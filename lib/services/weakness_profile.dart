@@ -4,7 +4,7 @@ import 'review_result.dart';
 import '../data/db.dart';
 import '../data/topics.dart' show kRehearsalIdPrefix;
 
-/// 弱点画像数据层（GLOSSARY「弱点画像」）：聚合历次评审建议，LLM 聚类结果缓存。
+/// 短板聚类数据层（GLOSSARY「短板」）：聚合历次评审建议，LLM 聚类结果缓存。
 /// 聚类本身在 SiliconFlowProfileGen（service 层）；本文件管建议收集、
 /// v2 短板契约（WeaknessEntry / 聚类输出校验 / 缓存编解码）与缓存键。
 

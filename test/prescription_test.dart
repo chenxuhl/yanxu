@@ -387,4 +387,45 @@ void main() {
     expect(rx.weaknessText, isNull);
     expect(rx.focus, kDimFocus['应变力']);
   });
+
+  test('weaknessTextFor：按板块取清单序第一条，缺板块/空清单 → null', () {
+    expect(weaknessTextFor(weakList, '内容深度'), '观点缺乏具体事例支撑',
+        reason: '该板块两条取第一条（防抖动）');
+    expect(weaknessTextFor(weakList, '结构清晰'), isNull);
+    expect(weaknessTextFor(null, '内容深度'), isNull);
+    expect(weaknessTextFor(weakList, null), isNull);
+  });
+
+  test('weaknessFocusText：显式 > v2 板块短板 > kDimFocus；无标签且无短板 → null', () {
+    expect(
+        weaknessFocusText(
+            weaknessText: '路由带入短板',
+            weaknesses: weakList,
+            dim: '内容深度'),
+        '路由带入短板');
+    expect(
+        weaknessFocusText(weaknesses: weakList, dim: '内容深度'),
+        '观点缺乏具体事例支撑',
+        reason: '自选题/实测入口无显式短板时按板块取第一条');
+    expect(weaknessFocusText(weaknesses: weakList, dim: '结构清晰'),
+        kDimFocus['结构清晰']);
+    expect(weaknessFocusText(weaknesses: weakList, dim: null), isNull);
+  });
+
+  test('Prescription.displayFocus：有短板显短板，无短板回退 focus', () {
+    final withWeak = prescribe(
+      profile: fakeProfile({'内容深度': 4.0, '结构清晰': 6.0}),
+      topics: allDimsTopics,
+      weaknesses: weakList,
+      now: DateTime(2026, 12, 3),
+    );
+    expect(withWeak.displayFocus, '观点缺乏具体事例支撑');
+    final noWeak = prescribe(
+      profile: fakeProfile({'结构清晰': 4.0, '内容深度': 6.0}),
+      topics: allDimsTopics,
+      weaknesses: weakList,
+      now: DateTime(2026, 12, 3),
+    );
+    expect(noWeak.displayFocus, kDimFocus['结构清晰']);
+  });
 }
