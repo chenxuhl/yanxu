@@ -46,6 +46,53 @@ void main() {
         throwsFormatException);
   });
 
+  group('T2 weaknessHits 收拒（schema v4，工票 #29）', () {
+    const base =
+        '{"scores":{"内容深度":6},"comments":{"内容深度":"尚可"},"suggestions":["举例子"]';
+
+    test('合法 id 列表 → 解析为该列表', () {
+      final r =
+          parseReview('$base,"weaknessHits":["内容深度-1","表达流畅-2"]}');
+      expect(r.weaknessHits, ['内容深度-1', '表达流畅-2']);
+    });
+
+    test('空数组 → 空列表（本次一条都没出现，非 null）', () {
+      final r = parseReview('$base,"weaknessHits":[]}');
+      expect(r.weaknessHits, isNotNull);
+      expect(r.weaknessHits, isEmpty);
+    });
+
+    test('无该键 → null（旧 JSON 兼容，显式用例）', () {
+      final r = parseReview('$base}');
+      expect(r.weaknessHits, isNull);
+    });
+
+    test('v3 旧评审（带 meta 无 weaknessHits）：解析照常、值为 null', () {
+      final r = parseReview(
+          '$base,"meta":{"model":"deepseek-ai/DeepSeek-V4.1-Flash","promptVersion":"v3"}}');
+      expect(r.meta?.promptVersion, 'v3');
+      expect(r.weaknessHits, isNull);
+    });
+
+    test('键存在但非数组 → 整体拒收（走重试）', () {
+      expect(() => parseReview('$base,"weaknessHits":"内容深度-1"}'),
+          throwsFormatException);
+    });
+
+    test('条目非字符串 → 整体拒收', () {
+      expect(() => parseReview('$base,"weaknessHits":[5]}'),
+          throwsFormatException);
+    });
+
+    test('条目 id 格式非法 → 整体拒收（板块不在六角/缺序号/序号 0/多段）', () {
+      for (final bad
+          in ['随便', '内容深度', '内容深度-0', '说服力-1', '内容深度-1-2']) {
+        expect(() => parseReview('$base,"weaknessHits":["$bad"]}'),
+            throwsFormatException, reason: '非法 id: $bad');
+      }
+    });
+  });
+
   test('话题生成响应解析：合法数组过、缺 title 项丢弃（v0.10 起带题目标签）', () {
     // generate 的解析内联在方法里（网络类不做单测）；
     // 此处锁 schema 形状：gen 流程依赖 title/timeLimitSec/hint/primaryDim/subDims
@@ -85,6 +132,51 @@ void main() {
     final noGoal = buildReviewPrompt(
         title: '你怎么看远程办公？', category: '时事观点', transcript: '大家好');
     expect(noGoal.contains('【练前目标】'), isFalse);
+  });
+
+  test('T2 短板清单注入：带 id 清单 + weaknessHits 输出要求（两用合并一个 block）', () {
+    final p = buildReviewPrompt(
+        title: 't',
+        category: '职场成长',
+        transcript: 'x',
+        weaknesses: const [
+          WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏事例支撑'),
+          WeaknessEntry(id: '结构清晰-2', dim: '结构清晰', text: '观点先后无条理'),
+        ]);
+    expect(p, contains('【用户短板清单】'));
+    expect(p, contains('内容深度-1'));
+    expect(p, contains('观点缺乏事例支撑'));
+    expect(p, contains('结构清晰-2'));
+    expect(p, contains('观点先后无条理'));
+    // 输出要求：第七键 weaknessHits（本次转写稿中又出现的短板 id）
+    expect(p, contains('weaknessHits'));
+    expect(p, contains('七个键'));
+    // 参考用法保留（同一份清单两用）：改善检查 + focus 优先从短板选
+    expect(p, contains('有没有改善'));
+    expect(p, contains('优先从'));
+  });
+
+  test('T2 清单为空：无短板段、无 weaknessHits 输出要求', () {
+    final p =
+        buildReviewPrompt(title: 't', category: '职场成长', transcript: 'x');
+    expect(p.contains('【用户短板清单】'), isFalse);
+    expect(p.contains('weaknessHits'), isFalse);
+    expect(p, contains('六个键')); // 输出 schema 维持六键
+  });
+
+  test('短板 id 格式唯一校验源：isValidWeaknessId（聚类与 weaknessHits 共用）', () {
+    expect(isValidWeaknessId('内容深度-1'), isTrue);
+    expect(isValidWeaknessId('表达流畅-12'), isTrue);
+    expect(isValidWeaknessId(''), isFalse);
+    expect(isValidWeaknessId('内容深度'), isFalse);
+    expect(isValidWeaknessId('内容深度-0'), isFalse);
+    expect(isValidWeaknessId('内容深度-x'), isFalse);
+    expect(isValidWeaknessId('内容深度-1-2'), isFalse);
+    expect(isValidWeaknessId('说服力-1'), isFalse); // 已取消的旧轴名
+  });
+
+  test('promptVersion v4：weaknessHits 当场标记随 meta 入库不丢语境', () {
+    expect(kPromptVersion, 'v4');
   });
 
   test('Phase 1a：focus 单点聚焦指令 + 上次目标对照检查行', () {

@@ -105,7 +105,7 @@ class _AttemptRowState extends ConsumerState<_AttemptRow> {
               title: topic?.title ?? widget.topicId,
               category: topic?.category ?? '',
               weaknesses:
-                  ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+                  ref.read(weaknessProfileV2Provider).valueOrNull ?? const [],
             onStage: (stage) {
               if (mounted) {
                 setState(

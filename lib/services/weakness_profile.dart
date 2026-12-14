@@ -120,10 +120,8 @@ WeaknessEntry _validatedEntry(dynamic raw) {
   if (!kRadarDims.contains(dim)) {
     throw FormatException('短板 dim 必须是六角板块之一: $dim');
   }
-  final parts = id.split('-');
-  if (parts.length != 2 ||
-      parts[0] != dim ||
-      (int.tryParse(parts[1]) ?? -1) < 1) {
+  // id 格式规则唯一来源在 review_result（isValidWeaknessId），两模块共用
+  if (!isValidWeaknessId(id) || !id.startsWith('$dim-')) {
     throw FormatException('短板 id 必须是「板块-序号」且板块与 dim 一致: $id');
   }
   return WeaknessEntry(id: id, dim: dim, text: text);

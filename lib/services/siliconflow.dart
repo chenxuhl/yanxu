@@ -20,8 +20,12 @@ export 'review_result.dart'
         kCapabilityDims,
         kObjectiveDims,
         kRadarDims,
+        isValidWeaknessId,
         speechRateOf,
         splitByHighlights;
+
+// buildReviewPrompt 公开参数类型随包导出（消费方不依赖 weakness_profile 私引）
+export 'weakness_profile.dart' show WeaknessEntry;
 
 /// 硅基流动服务层：转写（SenseVoice，免费档）+ 评审（DeepSeek Flash）。
 /// key 从 SharedPreferences 读，禁止硬编码/打包进 APK。
@@ -32,8 +36,9 @@ const kSiliconFlowReviewModel = 'deepseek-ai/DeepSeek-V4.1-Flash';
 
 /// 评审 prompt 版本（GPT 5.2 评审规范）：随评审入库 meta，模型/prompt 升级不丢历史语境。
 /// v1：四维+建议+highlights；v2：+focus 单点聚焦与上次目标对照（Phase 1a）；
-/// v3：+modelAnswer 示范回答与思路卡（2026-12-09 A+B 轮）。
-const kPromptVersion = 'v3';
+/// v3：+modelAnswer 示范回答与思路卡（2026-12-09 A+B 轮）；
+/// v4：+weaknessHits 短板当场逐条标记（工票 #29，ADR-0003 效果线）。
+const kPromptVersion = 'v4';
 const kTranscribeEndpoint =
     'https://api.siliconflow.cn/v1/audio/transcriptions';
 const kChatEndpoint = 'https://api.siliconflow.cn/v1/chat/completions';
@@ -82,7 +87,7 @@ String buildReviewPrompt({
   required String category,
   required String transcript,
   ReviewResult? previous,
-  List<String> weaknesses = const [],
+  List<WeaknessEntry> weaknesses = const [],
   int? speechRate,
   String? goal,
 }) {
@@ -107,14 +112,17 @@ String buildReviewPrompt({
 
 /// 教练/面试官评审（六轴）：训练语义块（画像短板/练前目标）只在此路注入。
 /// [previous]：同话题上一次评审（A2 历史对比）——带上次分数+建议让 AI 跟踪进步。
-/// [weaknesses]：弱点画像（Q2）——让 AI 本次重点检查用户共性短板。
+/// [weaknesses]：短板清单 v2（含 id，工票 #29）——同一份清单两用（合并一个
+/// block）：①逐条标记——要求输出 weaknessHits（本次转写稿中又出现的短板 id，
+/// GLOSSARY「短板」：当场判定，不做事后比对）；②参考用法——重点检查改善
+/// + focus 优先从短板里选（#21 定案，短板里没有的新毛病照选）。
 /// [speechRate]：本地算的语速（字/分），给流畅类维度客观锚；null 不注入。
 String _coachPrompt({
   required String title,
   required String category,
   required String transcript,
   ReviewResult? previous,
-  List<String> weaknesses = const [],
+  List<WeaknessEntry> weaknesses = const [],
   int? speechRate,
   String? goal,
 }) {
@@ -130,11 +138,16 @@ String _coachPrompt({
 上次的改进建议（本次请重点检查这些点有没有练到）：
 ${previous.suggestions.map((s) => '- $s').join('\n')}
 ${previous.focus != null ? '\n上次给定的训练目标：${previous.focus!.nextGoal}（针对问题：${previous.focus!.problem}）——本次重点检查是否做到，并在改进建议中明确回应执行情况。\n' : ''}''';
+  // T2（工票 #29）：短板注入从「参考性提示」升级为「逐条标记」——同一份
+  // 清单两种用法合并一个 block；清单为空时整段与输出要求都不出现
   final weaknessBlock = weaknesses.isEmpty
       ? ''
       : '''
 
-【用户弱点画像】${weaknesses.join('、')}——本次评审请重点检查这些短板有没有改善。
+【用户短板清单】（跨题反复出现的共性毛病，本次两用）：
+${weaknesses.map((w) => '- ${w.id}（${w.dim}）：${w.text}').join('\n')}
+- 逐条标记：本次转写稿里又出现的短板，把它的 id 放进输出 JSON 的 weaknessHits 数组（没出现的不放；一条都没出现输出空数组）。
+- 本次评审请重点检查这些短板有没有改善；选 focus 时优先从本次出现的短板里选一个有原文证据的，短板里没有的新毛病照选。
 ''';
   final rateBlock = speechRate == null
       ? ''
@@ -149,6 +162,11 @@ ${previous.focus != null ? '\n上次给定的训练目标：${previous.focus!.ne
 
 【练前目标】学员录音前自设：采用「$goal」结构组织本次陈述。请检查目标执行情况：结构是否清晰可辨、是否贯穿全篇，并在「结构清晰」维度点评与改进建议中给出对齐反馈。
 ''';
+  // 清单非空时输出 schema 收第七键；为空时键数与要求均不出现（工票 #29）
+  final hitsKey = weaknesses.isEmpty
+      ? ''
+      : '、weaknessHits（字符串数组：本次转写稿里又出现的短板 id，从上面清单的 id 里选；一条都没出现输出 []）';
+  final keyCount = weaknesses.isEmpty ? '六个键' : '七个键';
   return '''
 $role。以下是一次即兴阐述的语音转写稿（注意：是语音转写文本，同音字/标点误差由转写产生，不是用户的口误，不应作为扣分点）。
 $prevBlock$weaknessBlock$rateBlock$goalBlock【题目】$title（类别：$category）
@@ -156,7 +174,7 @@ $prevBlock$weaknessBlock$rateBlock$goalBlock【题目】$title（类别：$categ
 
 请按以下要求评审：
 1. 四个维度各打 1-10 分：$dims
-2. 严格输出 JSON，六个键：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）、focus（{"problem":"本次最突出的一个问题","evidence":"逐字引用转写稿中的原文证据","nextGoal":"下一次表达的一个具体可执行目标"}——problem 从建议中只选一件最值得改的事，nextGoal 具体到下次能做到）、modelAnswer（{"text":"针对同一道题写一段 150-200 字的 60 秒示范回答：用你建议的结构、并刻意示范学员本次缺失的要素（对齐 focus.problem），口播语感不要书面腔","why":"一句话说明这段示范好在哪，对齐 focus"}）
+2. 严格输出 JSON，$keyCount：scores（维度名→整数分值）、comments（维度名→一句话点评，指出具体表现）、suggestions（最多 3 条具体改进建议，字符串数组，每条须引用或针对转写稿的具体内容）、highlights（从转写稿摘 1~2 句原句的数组：{"quote":"逐字摘自转写稿的原句","type":"good 或 fix","note":"好在哪里/问题是什么","rewrite":仅 fix 时给教练版改写}）、focus（{"problem":"本次最突出的一个问题","evidence":"逐字引用转写稿中的原文证据","nextGoal":"下一次表达的一个具体可执行目标"}——problem 从建议中只选一件最值得改的事，nextGoal 具体到下次能做到）、modelAnswer（{"text":"针对同一道题写一段 150-200 字的 60 秒示范回答：用你建议的结构、并刻意示范学员本次缺失的要素（对齐 focus.problem），口播语感不要书面腔","why":"一句话说明这段示范好在哪，对齐 focus"}）$hitsKey
 3. 全部中文，总输出不超过 500 字，除 JSON 外不要输出任何其他文字。
 4. 顺手清点口头禅：统计转写稿里的填充词（然后、就是、那个、这个、呃、嗯、其实、对吧、也就是说等），若某词出现 3 次以上，在 suggestions 中具体指出（如「口头禅：『然后』出现了 5 次，试着停顿代替」）；没有则不提。${previous != null ? '5. 点评中适当指出与上次评审相比的进退（如「比上次进步：举了实例」）。' : ''}''';
 }
@@ -260,7 +278,7 @@ class SiliconFlowReview {
     required String category,
     required String transcript,
     ReviewResult? previous,
-    List<String> weaknesses = const [],
+    List<WeaknessEntry> weaknesses = const [],
     int? speechRate,
     String? goal,
   }) async {
@@ -315,6 +333,8 @@ class SiliconFlowReview {
         promptVersion: kPromptVersion,
       ),
       modelAnswer: parsed.modelAnswer,
+      // v4（工票 #29）：当场短板标记随评审入库（追问轮不注入清单，不透传）
+      weaknessHits: parsed.weaknessHits,
     );
   }
 }
@@ -576,7 +596,7 @@ $transcript
       throw const FormatException('追问评审响应缺内容');
     }
     final parsed = parseReview(content);
-    // 与主链一致：元信息随评审入库
+    // 与主链一致：元信息随评审入库；追问轮无短板清单可对照，weaknessHits 不透传
     return ReviewResult(
       scores: parsed.scores,
       comments: parsed.comments,

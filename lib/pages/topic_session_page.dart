@@ -306,7 +306,7 @@ class _TopicSessionPageState extends ConsumerState<TopicSessionPage>
             title: topic?.title ?? widget.topicId,
             category: topic?.category ?? '',
             weaknesses:
-                ref.read(weaknessProfileProvider).valueOrNull ?? const [],
+                ref.read(weaknessProfileV2Provider).valueOrNull ?? const [],
             // 练前目标（GLOSSARY Q4-B）：选了结构模板即为目标，喂进评审做目标-反馈对齐
             goal: _template == null
                 ? null

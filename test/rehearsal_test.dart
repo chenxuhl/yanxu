@@ -19,16 +19,19 @@ void main() {
       title: '明天向主管申请项目延期',
       category: kRehearsalCategory,
       transcript: '我想申请延期',
-      weaknesses: const ['观点缺乏具体事例支撑'],
+      weaknesses: const [
+        WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏具体事例支撑'),
+      ],
       goal: 'PREP',
     );
     expect(p, contains('听众三问'));
     expect(p, contains('主张明确'));
     expect(p, contains('行动清晰'));
     expect(p, contains('【场合】明天向主管申请项目延期'));
-    // 训练语义不进真实任务：六轴教练/画像短板/结构模板
+    // 训练语义不进真实任务：六轴教练/画像短板/结构模板（T2 回归锁：v4 短板段也不进）
     expect(p.contains('表达教练'), isFalse);
-    expect(p.contains('【用户弱点画像】'), isFalse);
+    expect(p.contains('【用户短板清单】'), isFalse);
+    expect(p.contains('weaknessHits'), isFalse);
     expect(p.contains('【练前目标】'), isFalse);
     // 同场合重练：上次反馈跟踪保留
     final again = buildReviewPrompt(

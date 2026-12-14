@@ -165,19 +165,45 @@ void main() {
     expect(p, contains('感染力（语气与节奏是否让人愿意听下去）'));
   });
 
-  test('Q2 prompt 注入：弱点画像让 AI 重点检查共性短板', () {
+  test('Q2/T2 prompt 注入：短板清单带 id 进场（当场标记 + 重点检查）', () {
     final p = buildReviewPrompt(
         title: 't',
         category: '职场成长',
         transcript: 'x',
-        weaknesses: const ['观点缺乏具体事例支撑', '转折词单一']);
-    expect(p, contains('弱点画像'));
+        weaknesses: const [
+          WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏具体事例支撑'),
+          WeaknessEntry(id: '结构清晰-1', dim: '结构清晰', text: '转折词单一'),
+        ]);
+    expect(p, contains('【用户短板清单】'));
+    expect(p, contains('内容深度-1'));
     expect(p, contains('观点缺乏具体事例支撑'));
-    expect(p, contains('有没有改善'));
-    // 无画像时不含该块
+    expect(p, contains('weaknessHits'));
+    // 无清单时不含该块与输出要求
     final pNone = buildReviewPrompt(
         title: 't', category: '职场成长', transcript: 'x');
-    expect(pNone.contains('弱点画像'), isFalse);
+    expect(pNone.contains('【用户短板清单】'), isFalse);
+    expect(pNone.contains('weaknessHits'), isFalse);
+  });
+
+  test('T2：weaknessHits 往返对称；旧数据无键 → null（encode/parse 互逆）', () {
+    final r = ReviewResult(
+      scores: const {'内容深度': 7},
+      comments: const {},
+      suggestions: const [],
+      weaknessHits: const ['内容深度-1', '结构清晰-2'],
+    );
+    final back = parseReview(encodeReview(r));
+    expect(back.weaknessHits, ['内容深度-1', '结构清晰-2']);
+    // null → 键不写（与 v3 旧格式同形），读回 null
+    final none = ReviewResult(
+        scores: const {'内容深度': 7}, comments: const {}, suggestions: const []);
+    expect(encodeReview(none).contains('weaknessHits'), isFalse);
+    expect(parseReview(encodeReview(none)).weaknessHits, isNull);
+    // v3 及更早旧 JSON 字面量（无键）→ null
+    expect(
+        parseReview('{"scores":{"a":1},"comments":{},"suggestions":[]}')
+            .weaknessHits,
+        isNull);
   });
 
   test('口头禅清点指令在 prompt 中（previous 有无均存在）', () {
