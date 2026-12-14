@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
 
 import 'package:yanxu/data/db.dart';
+import 'package:yanxu/data/materials.dart';
 import 'package:yanxu/data/providers.dart';
 import 'package:yanxu/data/topics.dart';
 import 'package:yanxu/services/weakness_profile.dart';
