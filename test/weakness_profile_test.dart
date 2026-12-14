@@ -45,6 +45,103 @@ void main() {
     expect(collectSuggestions([attempt(1)]), isEmpty);
   });
 
+  group('parseWeaknessEntries：v2 聚类输出校验（拒收纪律对齐 parseReview）', () {
+    const good = '{"weaknesses":['
+        '{"id":"内容深度-1","dim":"内容深度","text":"观点缺乏事例支撑"},'
+        '{"id":"结构清晰-2","dim":"结构清晰","text":"观点先后无条理"}]}';
+
+    test('合法输出解析为 [{id,dim,text}]（含 ```json 围栏）', () {
+      final out = parseWeaknessEntries('```json\n$good\n```');
+      expect(out, [
+        const WeaknessEntry(
+            id: '内容深度-1', dim: '内容深度', text: '观点缺乏事例支撑'),
+        const WeaknessEntry(
+            id: '结构清晰-2', dim: '结构清晰', text: '观点先后无条理'),
+      ]);
+    });
+
+    test('缺任一键 → 整体拒收', () {
+      expect(
+          () => parseWeaknessEntries(
+              '{"weaknesses":[{"id":"内容深度-1","text":"缺 dim"}]}'),
+          throwsFormatException);
+      expect(
+          () => parseWeaknessEntries(
+              '{"weaknesses":[{"dim":"内容深度","text":"缺 id"}]}'),
+          throwsFormatException);
+      expect(
+          () => parseWeaknessEntries(
+              '{"weaknesses":[{"id":"内容深度-1","dim":"内容深度"}]}'),
+          throwsFormatException);
+    });
+
+    test('dim 不在六角内 → 整体拒收', () {
+      expect(
+          () => parseWeaknessEntries(
+              '{"weaknesses":[{"id":"领导力-1","dim":"领导力","text":"x"}]}'),
+          throwsFormatException);
+    });
+
+    test('id 不符「板块-序号」或板块与 dim 不一致 → 整体拒收', () {
+      // 无序号
+      expect(
+          () => parseWeaknessEntries(
+              '{"weaknesses":[{"id":"内容深度","dim":"内容深度","text":"x"}]}'),
+          throwsFormatException);
+      // 三段
+      expect(
+          () => parseWeaknessEntries(
+              '{"weaknesses":[{"id":"内容深度-1-2","dim":"内容深度","text":"x"}]}'),
+          throwsFormatException);
+      // id 的板块与 dim 不一致
+      expect(
+          () => parseWeaknessEntries(
+              '{"weaknesses":[{"id":"结构清晰-1","dim":"内容深度","text":"x"}]}'),
+          throwsFormatException);
+      // 序号非正整数
+      expect(
+          () => parseWeaknessEntries(
+              '{"weaknesses":[{"id":"内容深度-a","dim":"内容深度","text":"x"}]}'),
+          throwsFormatException);
+    });
+
+    test('weaknesses 非列表 / 顶层非对象 / 条目非对象 → 拒收；空列表不拒', () {
+      expect(() => parseWeaknessEntries('{"weaknesses": "x"}'),
+          throwsFormatException);
+      expect(() => parseWeaknessEntries('[{"id":"内容深度-1"}]'),
+          throwsFormatException);
+      expect(() => parseWeaknessEntries('{"weaknesses":["裸字符串"]}'),
+          throwsFormatException);
+      expect(parseWeaknessEntries('{"weaknesses":[]}'), isEmpty);
+    });
+  });
+
+  group('v2 缓存编解码', () {
+    test('roundtrip：条目 ↔ JSON 字符串列表（新键新格式）', () {
+      const entries = [
+        WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏事例支撑'),
+      ];
+      final encoded = encodeWeaknessCache(entries);
+      expect(encoded, [
+        '{"id":"内容深度-1","dim":"内容深度","text":"观点缺乏事例支撑"}'
+      ]);
+      expect(decodeWeaknessCache(encoded), entries);
+    });
+
+    test('坏缓存整体视为无缓存（启动读路径不炸）', () {
+      expect(decodeWeaknessCache(['不是JSON']), isEmpty);
+      expect(decodeWeaknessCache(['{"id":"内容深度-1"}']), isEmpty); // 缺键
+      // 一条坏 → 整体空
+      expect(
+          decodeWeaknessCache([
+            '{"id":"内容深度-1","dim":"内容深度","text":"x"}',
+            '坏的第二条'
+          ]),
+          isEmpty);
+      expect(decodeWeaknessCache(const []), isEmpty);
+    });
+  });
+
   group('weaknessProfileProvider 缓存逻辑（注入假 gen）', () {
     Future<ProviderContainer> harness({
       required int reviewedCount,
