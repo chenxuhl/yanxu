@@ -282,9 +282,9 @@ final weaknessProfileV2Provider =
   }
 });
 
-/// 旧出口（List<String> 文字列表）：现消费者（画像短板卡 / 评审 prompt 的
-/// weaknesses 注入）尚未迁 v2（T2/T3 的活），本 provider 保持旧类型与旧行为
-/// ——值 = v2 条目的 text 列表，消费者零改动。
+/// 旧出口（List<String> 文字列表）：评审 prompt 注入已切 v2（T2，工票 #29）；
+/// 剩余消费者（画像短板卡、练前准备单「本次重点」）随 T3 迁 v2，在此之前
+/// 本 provider 保持旧类型与旧行为——值 = v2 条目的 text 列表，消费者零改动。
 final weaknessProfileProvider = FutureProvider<List<String>?>((ref) async {
   final entries = await ref.watch(weaknessProfileV2Provider.future);
   return entries == null ? null : [for (final e in entries) e.text];

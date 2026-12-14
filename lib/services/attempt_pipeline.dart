@@ -74,13 +74,14 @@ class AttemptPipeline {
 
   /// 跑管线：transcript/review 已回填的阶段直接跳过（重试只补缺的）。
   /// A2：评 review 前查同话题上一次已评审 attempt，带上次分数+建议进 prompt。
-  /// Q2：[weaknesses] 弱点画像（可空），让 AI 重点检查共性短板。
+  /// [weaknesses]：短板清单 v2（含 id，工票 #29）——进评审 prompt 当场逐条
+  /// 标记（weaknessHits）+ 参考用法；调用方读 weaknessProfileV2Provider。
   /// [onStage]：阶段推进回调（转写→评审），无 UI 的调用方可不传。
   Future<AttemptOutcome> run(
     SpeechAttempt attempt, {
     required String title,
     required String category,
-    List<String> weaknesses = const [],
+    List<WeaknessEntry> weaknesses = const [],
     String? goal,
     void Function(AttemptStage stage)? onStage,
   }) async {

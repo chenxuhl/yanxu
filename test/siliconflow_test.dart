@@ -134,6 +134,51 @@ void main() {
     expect(noGoal.contains('【练前目标】'), isFalse);
   });
 
+  test('T2 短板清单注入：带 id 清单 + weaknessHits 输出要求（两用合并一个 block）', () {
+    final p = buildReviewPrompt(
+        title: 't',
+        category: '职场成长',
+        transcript: 'x',
+        weaknesses: const [
+          WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏事例支撑'),
+          WeaknessEntry(id: '结构清晰-2', dim: '结构清晰', text: '观点先后无条理'),
+        ]);
+    expect(p, contains('【用户短板清单】'));
+    expect(p, contains('内容深度-1'));
+    expect(p, contains('观点缺乏事例支撑'));
+    expect(p, contains('结构清晰-2'));
+    expect(p, contains('观点先后无条理'));
+    // 输出要求：第七键 weaknessHits（本次转写稿中又出现的短板 id）
+    expect(p, contains('weaknessHits'));
+    expect(p, contains('七个键'));
+    // 参考用法保留（同一份清单两用）：改善检查 + focus 优先从短板选
+    expect(p, contains('有没有改善'));
+    expect(p, contains('优先从'));
+  });
+
+  test('T2 清单为空：无短板段、无 weaknessHits 输出要求', () {
+    final p =
+        buildReviewPrompt(title: 't', category: '职场成长', transcript: 'x');
+    expect(p.contains('【用户短板清单】'), isFalse);
+    expect(p.contains('weaknessHits'), isFalse);
+    expect(p, contains('六个键')); // 输出 schema 维持六键
+  });
+
+  test('短板 id 格式唯一校验源：isValidWeaknessId（聚类与 weaknessHits 共用）', () {
+    expect(isValidWeaknessId('内容深度-1'), isTrue);
+    expect(isValidWeaknessId('表达流畅-12'), isTrue);
+    expect(isValidWeaknessId(''), isFalse);
+    expect(isValidWeaknessId('内容深度'), isFalse);
+    expect(isValidWeaknessId('内容深度-0'), isFalse);
+    expect(isValidWeaknessId('内容深度-x'), isFalse);
+    expect(isValidWeaknessId('内容深度-1-2'), isFalse);
+    expect(isValidWeaknessId('说服力-1'), isFalse); // 已取消的旧轴名
+  });
+
+  test('promptVersion v4：weaknessHits 当场标记随 meta 入库不丢语境', () {
+    expect(kPromptVersion, 'v4');
+  });
+
   test('Phase 1a：focus 单点聚焦指令 + 上次目标对照检查行', () {
     final p = buildReviewPrompt(
         title: '你怎么看远程办公？', category: '时事观点', transcript: '大家好');
