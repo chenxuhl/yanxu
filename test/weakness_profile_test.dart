@@ -8,7 +8,8 @@ import 'package:yanxu/data/providers.dart';
 import 'package:yanxu/services/siliconflow.dart';
 import 'package:yanxu/services/weakness_profile.dart';
 
-/// Q2 弱点画像数据层：建议收集 + provider 缓存逻辑（注入假 gen）。
+/// Q2 弱点画像数据层：建议收集 + v2 短板契约（解析校验/缓存编解码/prompt）
+/// + provider 缓存逻辑（注入假 gen，不花 API）。
 void main() {
   SpeechAttempt attempt(int id, {String? review}) => SpeechAttempt(
         id: id,
@@ -180,11 +181,12 @@ void main() {
     });
   });
 
-  group('weaknessProfileProvider 缓存逻辑（注入假 gen）', () {
+  group('weaknessProfileV2Provider 缓存逻辑（注入假 gen）', () {
     Future<ProviderContainer> harness({
       required int reviewedCount,
       Map<String, Object> prefsSeed = const {},
-      required Future<List<String>> Function(List<String>) gen,
+      required Future<List<WeaknessEntry>> Function(
+          List<String>, List<WeaknessEntry>) gen,
     }) async {
       SharedPreferences.setMockInitialValues(prefsSeed.cast<String, Object>());
       final db = AppDb(NativeDatabase.memory());
@@ -199,40 +201,60 @@ void main() {
       return container;
     }
 
-    test('≥3 次评审：聚类落库并写戳', () async {
+    test('≥3 次评审：聚类落库（v2 键、JSON 条目串）并写戳；旧出口出文字列表', () async {
       var genCalls = 0;
+      final genPrev = <List<WeaknessEntry>>[];
       final container = await harness(
         reviewedCount: 3,
-        gen: (s) async {
+        gen: (s, previous) async {
           genCalls++;
-          return const ['共性短板A', '共性短板B'];
+          genPrev.add(previous);
+          return const [
+            WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏事例支撑'),
+            WeaknessEntry(id: '结构清晰-1', dim: '结构清晰', text: '观点先后无条理'),
+          ];
         },
       );
       addTearDown(container.dispose);
-      final w = await container.read(weaknessProfileProvider.future);
-      expect(w, ['共性短板A', '共性短板B']);
+      final w = await container.read(weaknessProfileV2Provider.future);
+      expect(w, const [
+        WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏事例支撑'),
+        WeaknessEntry(id: '结构清晰-1', dim: '结构清晰', text: '观点先后无条理'),
+      ]);
       expect(genCalls, 1);
+      expect(genPrev.single, isEmpty); // 首次无缓存 → gen 对照入参为空
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getStringList(kWeaknessKey), ['共性短板A', '共性短板B']);
+      expect(prefs.getStringList(kWeaknessKey), [
+        '{"id":"内容深度-1","dim":"内容深度","text":"观点缺乏事例支撑"}',
+        '{"id":"结构清晰-1","dim":"结构清晰","text":"观点先后无条理"}',
+      ]);
       expect(prefs.getInt(kWeaknessCountKey), 3);
+      // 旧出口（消费者 T2/T3 迁移前的兼容面）：条目 → 文字列表
+      expect(await container.read(weaknessProfileProvider.future),
+          ['观点缺乏事例支撑', '观点先后无条理']);
     });
 
-    test('评审数没变：缓存命中，gen 不再调用', () async {
+    test('评审数没变：v2 缓存命中，gen 不再调用', () async {
       var genCalls = 0;
       final container = await harness(
         reviewedCount: 3,
         prefsSeed: {
-          kWeaknessKey: <String>['旧画像'],
+          kWeaknessKey: <String>[
+            '{"id":"内容深度-1","dim":"内容深度","text":"旧短板"}'
+          ],
           kWeaknessCountKey: 3,
         },
-        gen: (s) async {
+        gen: (s, previous) async {
           genCalls++;
-          return const ['新画像'];
+          return const [
+            WeaknessEntry(id: '内容深度-2', dim: '内容深度', text: '新短板')
+          ];
         },
       );
       addTearDown(container.dispose);
-      final w = await container.read(weaknessProfileProvider.future);
-      expect(w, ['旧画像']);
+      final w = await container.read(weaknessProfileV2Provider.future);
+      expect(w,
+          const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '旧短板')]);
       expect(genCalls, 0);
     });
 
@@ -240,34 +262,139 @@ void main() {
       var genCalls = 0;
       final container = await harness(
         reviewedCount: 2,
-        gen: (s) async {
+        gen: (s, previous) async {
           genCalls++;
-          return const ['x'];
+          return const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: 'x')];
         },
       );
       addTearDown(container.dispose);
-      expect(await container.read(weaknessProfileProvider.future), isNull);
+      expect(await container.read(weaknessProfileV2Provider.future), isNull);
       expect(genCalls, 0);
     });
 
-    test('聚类失败：有旧画像用旧，无旧为 null', () async {
+    test('聚类失败/空：有旧用旧、没有就无（回退语义不变）', () async {
+      final failed = await harness(
+        reviewedCount: 5,
+        prefsSeed: {
+          kWeaknessKey: <String>[
+            '{"id":"内容深度-1","dim":"内容深度","text":"旧短板"}'
+          ],
+          kWeaknessCountKey: 4, // 戳不匹配 → 触发重算 → 失败降级
+        },
+        gen: (s, previous) async => throw Exception('LLM 挂了'),
+      );
+      addTearDown(failed.dispose);
+      expect(await failed.read(weaknessProfileV2Provider.future),
+          const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '旧短板')]);
+
+      final failedNoCache = await harness(
+        reviewedCount: 5,
+        gen: (s, previous) async => throw Exception('LLM 挂了'),
+      );
+      addTearDown(failedNoCache.dispose);
+      expect(await failedNoCache.read(weaknessProfileV2Provider.future), isNull);
+
+      final emptyGen = await harness(
+        reviewedCount: 5,
+        prefsSeed: {
+          kWeaknessKey: <String>[
+            '{"id":"内容深度-1","dim":"内容深度","text":"旧短板"}'
+          ],
+          kWeaknessCountKey: 4,
+        },
+        gen: (s, previous) async => const [],
+      );
+      addTearDown(emptyGen.dispose);
+      expect(await emptyGen.read(weaknessProfileV2Provider.future),
+          const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '旧短板')]);
+    });
+
+    test('缓存未命中：gen 收到上一版清单作对照输入', () async {
+      final genPrev = <List<WeaknessEntry>>[];
       final container = await harness(
         reviewedCount: 5,
         prefsSeed: {
-          kWeaknessKey: <String>['旧画像'],
-          kWeaknessCountKey: 4, // 戳不匹配 → 触发重算 → 失败降级
+          kWeaknessKey: <String>[
+            '{"id":"内容深度-1","dim":"内容深度","text":"旧短板"}'
+          ],
+          kWeaknessCountKey: 4, // 戳不匹配 → 重算，但旧清单仍作对照
         },
-        gen: (s) async => throw Exception('LLM 挂了'),
+        gen: (s, previous) async {
+          genPrev.add(previous);
+          return const [
+            WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '旧短板微调')
+          ];
+        },
       );
       addTearDown(container.dispose);
-      expect(await container.read(weaknessProfileProvider.future), ['旧画像']);
+      await container.read(weaknessProfileV2Provider.future);
+      expect(
+          genPrev.single,
+          const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '旧短板')]);
+    });
 
-      final container2 = await harness(
-        reviewedCount: 5,
-        gen: (s) async => throw Exception('LLM 挂了'),
+    test('启动遇 v1 键：整体丢弃，按无缓存处理（不阻塞）', () async {
+      var genCalls = 0;
+      final container = await harness(
+        reviewedCount: 2, // 不足 3 不能聚类——丢弃后也不能拿 v1 顶上
+        prefsSeed: {
+          'weakness_profile_v1': <String>['旧画像A', '旧画像B'],
+          'weakness_profile_attempt_count': 99,
+        },
+        gen: (s, previous) async {
+          genCalls++;
+          return const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: 'x')];
+        },
       );
-      addTearDown(container2.dispose);
-      expect(await container2.read(weaknessProfileProvider.future), isNull);
+      addTearDown(container.dispose);
+      expect(await container.read(weaknessProfileV2Provider.future), isNull);
+      expect(genCalls, 0);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('weakness_profile_v1'), isFalse);
+      expect(prefs.containsKey('weakness_profile_attempt_count'), isFalse);
+    });
+
+    test('v1 旧数据不进对照输入：达标后按无缓存重建', () async {
+      final genPrev = <List<WeaknessEntry>>[];
+      final container = await harness(
+        reviewedCount: 3,
+        prefsSeed: {
+          'weakness_profile_v1': <String>['旧画像A'],
+          'weakness_profile_attempt_count': 99,
+        },
+        gen: (s, previous) async {
+          genPrev.add(previous);
+          return const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '新短板')];
+        },
+      );
+      addTearDown(container.dispose);
+      final w = await container.read(weaknessProfileV2Provider.future);
+      expect(
+          w, const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '新短板')]);
+      expect(genPrev.single, isEmpty); // v1 不迁移 → 对照入参为空
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('weakness_profile_v1'), isFalse);
+    });
+
+    test('坏 v2 缓存：视为无缓存，达标即重建', () async {
+      final container = await harness(
+        reviewedCount: 3,
+        prefsSeed: {
+          kWeaknessKey: <String>['不是JSON'],
+          kWeaknessCountKey: 3, // 即使戳匹配，坏缓存也不命中
+        },
+        gen: (s, previous) async => const [
+          WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '重建短板')
+        ],
+      );
+      addTearDown(container.dispose);
+      final w = await container.read(weaknessProfileV2Provider.future);
+      expect(w,
+          const [WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '重建短板')]);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList(kWeaknessKey), [
+        '{"id":"内容深度-1","dim":"内容深度","text":"重建短板"}'
+      ]);
     });
   });
 }

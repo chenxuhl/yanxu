@@ -435,13 +435,19 @@ $prevBlock
 严格输出 JSON：{"weaknesses":[{"id":"板块-序号（如「内容深度-1」；id 的板块必须与 dim 相同）","dim":"能力板块（六选一）","text":"短板描述（不超过 20 字）"}]}，全部中文，除 JSON 外不要输出任何其他文字。''';
 }
 
-/// 弱点画像生成：把历次改进建议聚成 2-3 条共性短板（GLOSSARY「弱点画像」）。
-/// 建议为空/太少时返回空表（不编造）。
+/// 弱点画像生成 v2（GLOSSARY「短板」）：把历次改进建议聚成 2-3 条共性
+/// 短板，每条 {id,dim,text}——id 由 LLM 对照 [previous] 上一版清单决定
+/// （延续旧 id 表同一条毛病，新毛病发新 id）。
+/// 建议为空/太少时返回空表（不编造）；输出校验在 weakness_profile.dart
+/// （缺键/dim 非六角/id 非法 → FormatException，上层走既有回退）。
 class SiliconFlowProfileGen {
   final String apiKey;
   SiliconFlowProfileGen(this.apiKey);
 
-  Future<List<String>> generate({required List<String> suggestions}) async {
+  Future<List<WeaknessEntry>> generate({
+    required List<String> suggestions,
+    List<WeaknessEntry> previous = const [],
+  }) async {
     if (suggestions.length < 3) return const [];
     final resp = await http
         .post(
@@ -455,15 +461,12 @@ class SiliconFlowProfileGen {
             'messages': [
               {
                 'role': 'user',
-                'content':
-                    '''
-以下是同一位用户即兴表达练习中 AI 教练给出的历次改进建议（共 ${suggestions.length} 条）：
-${suggestions.map((s) => '- $s').join('\n')}
-
-请归纳出 2~3 条他的**共性短板**（跨题目反复出现的模式，如「观点缺乏具体事例支撑」）。严格输出 JSON：{"weaknesses":["...","..."]}，全部中文，每条不超过 20 字，除 JSON 外不要输出任何其他文字。''',
+                'content': buildWeaknessClusterPrompt(
+                    suggestions: suggestions, previous: previous),
               },
             ],
-            'max_tokens': 200,
+            // v2 结构化输出（id/dim/text）比裸字符串长，留足空间防截断
+            'max_tokens': 300,
             'temperature': 0.2,
             'response_format': {'type': 'json_object'},
           }),
@@ -477,15 +480,7 @@ ${suggestions.map((s) => '- $s').join('\n')}
     if (content == null) {
       throw const FormatException('画像响应缺 choices 内容');
     }
-    final parsed = jsonDecode(_stripFence(content));
-    final list = parsed is Map<String, dynamic> ? parsed['weaknesses'] : null;
-    if (list is! List) {
-      throw const FormatException('画像结果缺 weaknesses 列表');
-    }
-    return [
-      for (final w in list)
-        if (w is String && w.isNotEmpty) w,
-    ];
+    return parseWeaknessEntries(content);
   }
 }
 
