@@ -201,7 +201,7 @@ void main() {
       return container;
     }
 
-    test('≥3 次评审：聚类落库（v2 键、JSON 条目串）并写戳；旧出口出文字列表', () async {
+    test('≥3 次评审：聚类落库（v2 键、JSON 条目串）并写戳', () async {
       var genCalls = 0;
       final genPrev = <List<WeaknessEntry>>[];
       final container = await harness(
@@ -229,9 +229,6 @@ void main() {
         '{"id":"结构清晰-1","dim":"结构清晰","text":"观点先后无条理"}',
       ]);
       expect(prefs.getInt(kWeaknessCountKey), 3);
-      // 旧出口（消费者 T2/T3 迁移前的兼容面）：条目 → 文字列表
-      expect(await container.read(weaknessProfileProvider.future),
-          ['观点缺乏事例支撑', '观点先后无条理']);
     });
 
     test('评审数没变：v2 缓存命中，gen 不再调用', () async {

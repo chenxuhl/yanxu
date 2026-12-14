@@ -11,8 +11,10 @@ import 'topics.dart';
 import '../services/attempt_pipeline.dart';
 import '../services/ability_profile.dart';
 import '../services/prescription.dart';
+import '../services/review_result.dart' show ReviewResult;
 import '../services/siliconflow.dart';
 import '../services/weakness_profile.dart';
+import 'weakness_status.dart';
 
 /// 真实排练题 id 集合（GLOSSARY「真实排练」）：任务特定反馈不进画像——
 /// 评分轴（主张明确/行动清晰）与六轴不同，混入会污染板块均分；
@@ -286,13 +288,16 @@ final weaknessProfileV2Provider =
   }
 });
 
-/// 旧出口（List<String> 文字列表）：评审 prompt 注入（T2，#29）与练前重点
-/// （T3，#30——经 prescribe 的 weaknessText 字段，非直接消费）已切 v2；
-/// 剩余消费者（画像短板卡）随 T4 短板状态行迁 v2，在此之前
-/// 本 provider 保持旧类型与旧行为——值 = v2 条目的 text 列表，消费者零改动。
-final weaknessProfileProvider = FutureProvider<List<String>?>((ref) async {
-  final entries = await ref.watch(weaknessProfileV2Provider.future);
-  return entries == null ? null : [for (final e in entries) e.text];
+/// 各板块评审序列（T4，#31——短板状态判定的数据接线）：dim → 该板块评审
+/// （新→旧）。题板块按 primaryDim 归属；排练与无标签题不计入（详见
+/// dimReviewSeries）。随 dbAttemptsProvider / allTopicsProvider 级联刷新，
+/// 不另设失效点。loading 中消费方按空序列渲染（无状态行，宁缺不残）。
+final weaknessDimReviewsProvider =
+    FutureProvider<Map<String, List<ReviewResult>>>((ref) async {
+  return dimReviewSeries(
+    attempts: await ref.watch(dbAttemptsProvider.future),
+    topics: await ref.watch(allTopicsProvider.future),
+  );
 });
 
 /// 首页「全部素材」排序：点击多的在前；次数相同最近打开的在前；
