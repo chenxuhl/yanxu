@@ -67,6 +67,11 @@ void main() {
       expect(r.weaknessHits, isNull);
     });
 
+    test('显式 null → 整体拒收（键存在必须是数组，规格 #27）', () {
+      expect(() => parseReview('$base,"weaknessHits":null}'),
+          throwsFormatException);
+    });
+
     test('v3 旧评审（带 meta 无 weaknessHits）：解析照常、值为 null', () {
       final r = parseReview(
           '$base,"meta":{"model":"deepseek-ai/DeepSeek-V4.1-Flash","promptVersion":"v3"}}');
@@ -76,6 +81,8 @@ void main() {
 
     test('键存在但非数组 → 整体拒收（走重试）', () {
       expect(() => parseReview('$base,"weaknessHits":"内容深度-1"}'),
+          throwsFormatException);
+      expect(() => parseReview('$base,"weaknessHits":{"id":"内容深度-1"}}'),
           throwsFormatException);
     });
 
