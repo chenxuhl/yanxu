@@ -7,6 +7,7 @@
 - 素材管线 `python tools/build_materials.py`（txt→materials.json，重跑前素材在 assets_src/texts/<分类>/）
 - 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`；`--hot` 热榜保鲜批——抓 60s API 微博/知乎热榜 + LLM 改写进时事观点，每批≤5 保 2 批，无 flag 重建不丢批，`--dry-run` 只抓榜不调 LLM，`--self-test` 纯逻辑自检）
 - 发版：改 `pubspec.yaml` `version: X.Y.Z+N` → commit 推 master → 打 tag `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z` → `.github/workflows/release.yml` 在 CI 构建 APK 并挂 GitHub Release（`yanxu-vX.Y.Z-release.apk`）；本机有 Flutter 时也可 `python tools/release.py --publish`（Windows 工具链）
+- **签名红线（2026-12-15）**：CI 签名 = 本机 `~/.android/debug.keystore`（GitHub secrets `ANDROID_KEYSTORE_B64`/`ANDROID_KEY_PROPERTIES`），与全部历史 release 包同签名——换 keystore 会让新包无法覆盖安装老包（Android 签名不一致强制卸载，用户练习数据全丢）。曾发生过：v0.17.0 首发用独立 keystore 被迫删 tag 重发
 - 提交钩子：新 checkout 先 `python tools/install-hooks.py` 安装（`.git/hooks/pre-commit` 不随 clone 走）；装了才跑 UTF-8/BOM 检查 + 排版刻度门（tools/check_typography.py，页面/组件禁裸 fontSize 与裸 w700，刻度唯一来源 AppTypography）+ analyze error 门。CI 也跑 check_utf8 --all 与 check_typography（本机漏装也能拦）
 - 分支工作纪律：每完成一个红-绿循环就 `git commit` 并 `git push` 一次；上下文将尽先 commit+push 保产出（2026-12-14 implement-spec 轮 T3/T4 两次上下文耗尽险丢产出的教训）；解不动的测试问题超过 15 分钟停手报告，别空转探索
 
