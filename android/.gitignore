@@ -12,3 +12,5 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+# 例外：统一签名钥匙（debug 凭据，公开非机密）必须入库——签名一致才能覆盖安装老版本
+!yanxu.keystore

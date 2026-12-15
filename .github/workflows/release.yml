@@ -23,33 +23,19 @@ jobs:
       - run: yes | flutter doctor --android-licenses >/dev/null 2>&1 || true
       # gradle.properties 的 org.gradle.java.home 是 Windows 绝对路径——CI 上删掉用 JAVA_HOME
       - run: sed -i '/^org\.gradle\.java\.home=/d' android/gradle.properties
-      # 正式签名：secrets 恢复 keystore，凭据以 -P Gradle 属性注入（build.gradle.kts 经 providers.gradleProperty 读）
-      - name: restore release keystore
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
-        run: |
-          set -e
-          test -n "$KEYSTORE_B64" || { echo "::error::secrets ANDROID_KEYSTORE_B64 未配置"; exit 1; }
-          echo "$KEYSTORE_B64" | base64 -d > yanxu-release.keystore
-          # secrets KEY_PROPERTIES 直接写成 android/key.properties，再转 -P 属性文件
-          printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
-          python3 - <<'PY'
-          import pathlib
-          props = {}
-          for line in pathlib.Path('android/key.properties').read_text().splitlines():
-              line = line.strip()
-              if line and not line.startswith('#') and '=' in line:
-                  k, _, v = line.partition('=')
-                  props[k.strip()] = v.strip()
-          m = {'storeFile':'yanxuStoreFile','storePassword':'yanxuStorePassword','keyAlias':'yanxuKeyAlias','keyPassword':'yanxuKeyPassword'}
-          pathlib.Path('android/gradle-signing.properties').write_text(''.join(f'{m[k]}={props[k]}\n' for k in m))
-          PY
-          echo "keystore + 凭据就绪"
+      # 签名：仓库内置 android/yanxu.keystore（debug 凭据，公开非机密）——
+      # 与全部历史包同签名，覆盖安装链不断；无需任何 secrets/本地凭据配置
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release "-PyanxuStoreFile=../../yanxu-release.keystore" "-PyanxuStorePassword=$(grep yanxuStorePassword android/gradle-signing.properties | cut -d= -f2-)" "-PyanxuKeyAlias=$(grep yanxuKeyAlias android/gradle-signing.properties | cut -d= -f2-)" "-PyanxuKeyPassword=$(grep yanxuKeyPassword android/gradle-signing.properties | cut -d= -f2-)"
+      - run: flutter build apk --release
+      # 签名指纹兑底校验：不对 = 有人换了 keystore，拦住不发（换签名 = 用户卸载丢数据）
+      - name: verify signing fingerprint
+        run: |
+          set -e
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -F '547d251149fad95fd08df78f8c661cc842695afdcce48989f8fdce81c8c372cd'
+          echo "[ok] 签名与历史包一致"
       - name: 标准命名 + 发 GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
