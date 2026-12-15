@@ -2,6 +2,14 @@
 
 > 只记录，不实施。想法按时间倒序追加。
 
+## ⑩架构评审搭车轮——深模块化三项（2026-12-15，ADR-0001 兼容）
+
+架构评审（HTML 报告）四候选，③④②本轮带走，①（会话页状态机 22 字段/25 setState）留给会话页大功能轮（Phase 2 多轮对话）。执行：
+- ③ db 打卡死链删除：markTodayDone/streak/dailyState 读写全链生产 0 调用者（连续口径唯一来源 = practice_progress），断写留表待迁移 drop；db_test 删 5 用例
+- ④ 处方两 provider 改 watch dbAttemptsProvider——归一「唯一失效点」纪律（旧版直读 db 靠画像 provider 间接刷新，脆弱耦合）
+- ② siliconflow 抽 chatContent 深函数：6 份 HTTP 骨架（≈150 行）归一，新 LLM 功能 = prompt+parse 两段；client 可注入立真 seam，怪返回形态可 fixture（siliconflow_test +4 用例）
+- ① 未做：见 docs 架构报告（临时目录不落库，候选描述在 git 历史本条）
+
 ## ⑨讲前思路卡 + 讲后示范回答（2026-12-08 用户反馈驱动，与 ⑧ 同日落地）
 
 **来由**：用户核心反馈——「同一话题反复练，还是不知道什么是好什么是不好；脑袋空空没思路是大多数；感觉对提升表达没帮助」。归因 = 三个缺失：无卓越范例（不知道什么是好）、无思路脚手架（脑袋空空）、无对照增量（没提升感）。

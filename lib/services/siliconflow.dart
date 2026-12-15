@@ -245,6 +245,53 @@ String _stripFence(String body) {
   return s;
 }
 
+/// LLM chat 调用深模块：组装请求体 → 超时 → 状态码映射 → 取 choices[0].content。
+/// 全部 6 个调用点（评审/思路卡/短板聚类/追问生成/追问评审/出题）共用此骨架——
+/// 骨架只写一次，新 LLM 功能 = prompt + parse 两段。
+/// [client] 可注入（测试用 MockClient 喂怪返回形态）；[jsonObject] 约束输出为 JSON。
+Future<String> chatContent({
+  required String apiKey,
+  required String prompt,
+  required int maxTokens,
+  required double temperature,
+  Duration timeout = const Duration(seconds: 60),
+  bool jsonObject = false,
+  http.Client? client,
+}) async {
+  final c = client ?? http.Client();
+  try {
+    final resp = await c
+        .post(
+          Uri.parse(kChatEndpoint),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': kSiliconFlowReviewModel,
+            'messages': [
+              {'role': 'user', 'content': prompt},
+            ],
+            'max_tokens': maxTokens,
+            'temperature': temperature,
+            if (jsonObject) 'response_format': {'type': 'json_object'},
+          }),
+        )
+        .timeout(timeout);
+    if (resp.statusCode != 200) {
+      throw Exception(_mapHttpError(resp.statusCode));
+    }
+    final data = jsonDecode(resp.body);
+    final content = (data['choices']?[0]?['message']?['content']) as String?;
+    if (content == null) {
+      throw const FormatException('LLM 响应缺 choices 内容');
+    }
+    return content;
+  } finally {
+    if (client == null) c.close();
+  }
+}
+
 /// 转写：m4a 直传 SenseVoice，返回文本。
 class SiliconFlowTranscript {
   final String apiKey;
@@ -282,19 +329,9 @@ class SiliconFlowReview {
     int? speechRate,
     String? goal,
   }) async {
-    final resp = await http
-        .post(
-          Uri.parse(kChatEndpoint),
-          headers: {
-            'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'model': kSiliconFlowReviewModel,
-            'messages': [
-              {
-                'role': 'user',
-                'content': buildReviewPrompt(
+    final content = await chatContent(
+      apiKey: apiKey,
+      prompt: buildReviewPrompt(
                   title: title,
                   category: category,
                   transcript: transcript,
@@ -303,23 +340,11 @@ class SiliconFlowReview {
                   speechRate: speechRate,
                   goal: goal,
                 ),
-              },
-            ],
-            'max_tokens': 1200,
-            'temperature': 0.3,
-            // 源头约束 JSON 合法性：偶发围栏/多余文字的格式异常大幅减少
-            'response_format': {'type': 'json_object'},
-          }),
-        )
-        .timeout(const Duration(seconds: 60));
-    if (resp.statusCode != 200) {
-      throw Exception(_mapHttpError(resp.statusCode));
-    }
-    final data = jsonDecode(resp.body);
-    final content = (data['choices']?[0]?['message']?['content']) as String?;
-    if (content == null) {
-      throw const FormatException('评审响应缺 choices 内容');
-    }
+      maxTokens: 1200,
+      temperature: 0.3,
+      timeout: const Duration(seconds: 60),
+      jsonObject: true,
+    );
     final parsed = parseReview(content);
     // 元信息随评审入库（GPT 5.2 评审规范）：模型名 + prompt 版本，历史不丢语境
     return ReviewResult(
@@ -393,39 +418,17 @@ class SiliconFlowIdeas {
     required String title,
     required String category,
   }) async {
-    final resp = await http
-        .post(
-          Uri.parse(kChatEndpoint),
-          headers: {
-            'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'model': kSiliconFlowReviewModel,
-            'messages': [
-              {
-                'role': 'user',
-                'content':
-                    '你是即兴表达教练。学员拿到下面这道题脑袋空空、没有思路，你只负责帮他「起个头」，不代写全文。\n'
+    final content = await chatContent(
+      apiKey: apiKey,
+      prompt: '你是即兴表达教练。学员拿到下面这道题脑袋空空、没有思路，你只负责帮他「起个头」，不代写全文。\n'
                     '【题目】$title（类别：$category）\n\n'
                     '给出 3 个互相不同的切入角度，每个角度包含：一句可主张的核心观点、一个例子方向（点明类型即可，如"用公司跨部门协作的经历"）。角度要普通人能谈，避开套话立场。\n\n'
                     '严格输出 JSON：{"ideas":[{"angle":"切入角度（10字内）","thesis":"一句核心主张（30字内）","example":"例子方向（20字内）"}]}（最多 3 项），全部中文，除 JSON 外不要输出任何其他文字。',
-              },
-            ],
-            'max_tokens': 500,
-            'temperature': 0.7,
-            'response_format': {'type': 'json_object'},
-          }),
-        )
-        .timeout(const Duration(seconds: 60));
-    if (resp.statusCode != 200) {
-      throw Exception(_mapHttpError(resp.statusCode));
-    }
-    final data = jsonDecode(resp.body);
-    final content = (data['choices']?[0]?['message']?['content']) as String?;
-    if (content == null) {
-      throw const FormatException('思路卡响应缺内容');
-    }
+      maxTokens: 500,
+      temperature: 0.7,
+      timeout: const Duration(seconds: 60),
+      jsonObject: true,
+    );
     return parseIdeaAngles(content);
   }
 }
@@ -469,37 +472,15 @@ class SiliconFlowProfileGen {
     List<WeaknessEntry> previous = const [],
   }) async {
     if (suggestions.length < 3) return const [];
-    final resp = await http
-        .post(
-          Uri.parse(kChatEndpoint),
-          headers: {
-            'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'model': kSiliconFlowReviewModel,
-            'messages': [
-              {
-                'role': 'user',
-                'content': buildWeaknessClusterPrompt(
+    final content = await chatContent(
+      apiKey: apiKey,
+      prompt: buildWeaknessClusterPrompt(
                     suggestions: suggestions, previous: previous),
-              },
-            ],
-            // v2 结构化输出（id/dim/text）比裸字符串长，留足空间防截断
-            'max_tokens': 300,
-            'temperature': 0.2,
-            'response_format': {'type': 'json_object'},
-          }),
-        )
-        .timeout(const Duration(seconds: 60));
-    if (resp.statusCode != 200) {
-      throw Exception(_mapHttpError(resp.statusCode));
-    }
-    final data = jsonDecode(resp.body);
-    final content = (data['choices']?[0]?['message']?['content']) as String?;
-    if (content == null) {
-      throw const FormatException('画像响应缺 choices 内容');
-    }
+      maxTokens: 300,
+      temperature: 0.2,
+      timeout: const Duration(seconds: 60),
+      jsonObject: true,
+    );
     return parseWeaknessEntries(content);
   }
 }
@@ -518,38 +499,16 @@ class SiliconFlowFollowup {
     if (transcript.trim().isEmpty) {
       throw const FormatException('转写为空，无从追问');
     }
-    final resp = await http
-        .post(
-          Uri.parse(kChatEndpoint),
-          headers: {
-            'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'model': kSiliconFlowReviewModel,
-            'messages': [
-              {
-                'role': 'user',
-                'content':
-                    '''你是${category == '面试模拟' ? '一位资深面试官' : '一位毒舌的听众'}。刚听完一段关于「$title」的即兴陈述，转写稿如下：
+    final content = await chatContent(
+      apiKey: apiKey,
+      prompt: '''你是${category == '面试模拟' ? '一位资深面试官' : '一位毒舌的听众'}。刚听完一段关于「$title」的即兴陈述，转写稿如下：
 $transcript
 
 请提出**一个**最刁钻的追问：挑他论述里最薄弱、最含糊或最想回避的点，要求具体到内容（不要泛泛的「还有呢」）。30 字以内，只输出问题本身，不要任何其他文字。''',
-              },
-            ],
-            'max_tokens': 100,
-            'temperature': 0.7,
-          }),
-        )
-        .timeout(const Duration(seconds: 60));
-    if (resp.statusCode != 200) {
-      throw Exception(_mapHttpError(resp.statusCode));
-    }
-    final data = jsonDecode(resp.body);
-    final content = (data['choices']?[0]?['message']?['content']) as String?;
-    if (content == null || content.trim().isEmpty) {
-      throw const FormatException('追问响应缺内容');
-    }
+      maxTokens: 100,
+      temperature: 0.7,
+      timeout: const Duration(seconds: 60),
+    );
     return _stripFence(content).trim();
   }
 
@@ -560,41 +519,19 @@ $transcript
     required String question,
     required String answer,
   }) async {
-    final resp = await http
-        .post(
-          Uri.parse(kChatEndpoint),
-          headers: {
-            'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'model': kSiliconFlowReviewModel,
-            'messages': [
-              {
-                'role': 'user',
-                'content':
-                    '''你是${category == '面试模拟' ? '一位资深面试官' : '一位表达教练'}。用户先做了即兴陈述，被追问后临场作答。考察点：**应变力**（被追问时是否接得住、不慌不躲、调整得快）。
+    final content = await chatContent(
+      apiKey: apiKey,
+      prompt: '''你是${category == '面试模拟' ? '一位资深面试官' : '一位表达教练'}。用户先做了即兴陈述，被追问后临场作答。考察点：**应变力**（被追问时是否接得住、不慌不躲、调整得快）。
 【原陈述】$originalTranscript
 【追问】$question
 【追问回答（语音转写，同音字误差不是口误）】$answer
 
 严格输出 JSON：{"scores":{"应变力":整数1-10},"comments":{"应变力":"一句话点评"},"suggestions":["最多两条建议"]}。总输出 100 字以内，除 JSON 外不要输出任何其他文字。''',
-              },
-            ],
-            'max_tokens': 300,
-            'temperature': 0.3,
-            'response_format': {'type': 'json_object'},
-          }),
-        )
-        .timeout(const Duration(seconds: 60));
-    if (resp.statusCode != 200) {
-      throw Exception(_mapHttpError(resp.statusCode));
-    }
-    final data = jsonDecode(resp.body);
-    final content = (data['choices']?[0]?['message']?['content']) as String?;
-    if (content == null) {
-      throw const FormatException('追问评审响应缺内容');
-    }
+      maxTokens: 300,
+      temperature: 0.3,
+      timeout: const Duration(seconds: 60),
+      jsonObject: true,
+    );
     final parsed = parseReview(content);
     // 与主链一致：元信息随评审入库；追问轮无短板清单可对照，weaknessHits 不透传
     return ReviewResult(
@@ -622,41 +559,19 @@ class SiliconFlowTopicGen {
     required String category,
     required int count,
   }) async {
-    final resp = await http
-        .post(
-          Uri.parse(kChatEndpoint),
-          headers: {
-            'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'model': kSiliconFlowReviewModel,
-            'messages': [
-              {
-                'role': 'user',
-                'content':
-                    '''
+    final content = await chatContent(
+      apiKey: apiKey,
+      prompt: '''
 为中文即兴表达训练出 $count 道「$category」类话题。要求：
 1. 贴近真实表达场景，题目一句话，避免与常见面试题雷同
 2. 每题给 timeLimitSec（120 或 180）和 2~3 个词的 hint（切入角度提示）
 3. 每题必须先想清楚本题练什么能力，再打标签：primaryDim 从「结构清晰、内容深度、应变力、感染力」四选一（观点类选内容深度，怎么办/流程类选结构清晰，压力/追问类选应变力，需要打动听众的选感染力）；subDims 从同一列表选 0~2 个次练板块，逗号分隔
 4. 严格输出 JSON：{"topics":[{"title":"...","timeLimitSec":180,"hint":"...","primaryDim":"...","subDims":"..."}]}，不要输出任何其他文字''',
-              },
-            ],
-            'max_tokens': 1500,
-            'temperature': 0.8,
-            'response_format': {'type': 'json_object'},
-          }),
-        )
-        .timeout(const Duration(seconds: 90));
-    if (resp.statusCode != 200) {
-      throw Exception(_mapHttpError(resp.statusCode));
-    }
-    final data = jsonDecode(resp.body);
-    final content = (data['choices']?[0]?['message']?['content']) as String?;
-    if (content == null) {
-      throw const FormatException('生成响应缺 choices 内容');
-    }
+      maxTokens: 1500,
+      temperature: 0.8,
+      timeout: const Duration(seconds: 90),
+      jsonObject: true,
+    );
     final parsed = jsonDecode(_stripFence(content));
     final list = parsed is Map<String, dynamic> ? parsed['topics'] : parsed;
     if (list is! List || list.isEmpty) {

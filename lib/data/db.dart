@@ -19,6 +19,8 @@ class Recordings extends Table {
 }
 
 /// 打卡状态表（每日推荐指针 + streak）。
+/// 2026-12-15：无生产读写（连续口径唯一来源 = practice_progress 直算
+/// recordings+attempts）；表保留待下次 schema 迁移 drop。
 class DailyState extends Table {
   IntColumn get day => integer()(); // yyyyMMdd，主键
   BoolColumn get done => boolean().withDefault(const Constant(false))();
@@ -166,43 +168,8 @@ class AppDb extends _$AppDb {
       createdAt: now(),
       durationSec: durationSec,
     ));
-    await markTodayDone();
     return id; // v7：跟读转写回填需要行 id
   }
-
-  /// 打卡：跟读 addRecording 与即兴 addAttempt 共用。
-  Future<void> markTodayDone() async {
-    final today = now();
-    final day = today.year * 10000 + today.month * 100 + today.day;
-    final exist = await (select(dailyState)..where((d) => d.day.equals(day)))
-        .getSingleOrNull();
-    if (exist == null) {
-      await into(dailyState)
-          .insert(DailyStateCompanion.insert(day: Value(day), done: const Value(true)));
-    } else if (!exist.done) {
-      await (update(dailyState)..where((d) => d.day.equals(day)))
-          .write(const DailyStateCompanion(done: Value(true)));
-    }
-  }
-
-  /// 连续打卡天数：从今天（或昨天，若今天未读）往前连续计数。
-  Future<int> streak() async {
-    final rows = await select(dailyState).get();
-    final days = rows.where((r) => r.done).map((r) => r.day).toSet();
-    var count = 0;
-    var cursor = now();
-    // 今天未读不归零，从昨天起算
-    if (!days.contains(_key(cursor))) {
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-    while (days.contains(_key(cursor))) {
-      count++;
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-    return count;
-  }
-
-  int _key(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
   Future<List<Recording>> recordingsOf(String materialId) {
     // ponytail: 按 id 倒序（autoIncrement 天然时序），createdAt 秒级精度在同秒录音时不可靠
@@ -233,19 +200,15 @@ class AppDb extends _$AppDb {
   Future<void> deleteAttempt(int id) =>
       (delete(speechAttempts)..where((s) => s.id.equals(id))).go();
 
-  /// 即兴尝试入库；≥60 秒计入打卡（门槛常量在调用侧）。返回自增 id。
+  /// 即兴尝试入库。返回自增 id。
   Future<int> addAttempt(
       String topicId, String filePath, int durationSec) async {
-    final id = await into(speechAttempts).insert(SpeechAttemptsCompanion.insert(
+    return into(speechAttempts).insert(SpeechAttemptsCompanion.insert(
       topicId: topicId,
       filePath: filePath,
       createdAt: now(),
       durationSec: durationSec,
     ));
-    if (durationSec >= 60) {
-      await markTodayDone();
-    }
-    return id;
   }
 
   Future<void> updateAttemptTranscript(int id, String transcript) =>

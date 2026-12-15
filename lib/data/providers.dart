@@ -209,13 +209,14 @@ final prescriptionProvider = FutureProvider<Prescription>((ref) async {
   final materials = await ref.watch(materialsProvider.future);
   final profile = await ref.watch(abilityProfileProvider.future);
   final skip = ref.watch(prescriptionSkipProvider);
-  final db = ref.watch(dbProvider);
   final now = DateTime.now();
   return prescribe(
       profile: profile,
       topics: topics,
       materials: materials,
-      dueIds: dueTopicIds(await db.allAttempts(), now),
+      // 级联纪律：经唯一失效点 dbAttempts 取（旧版直读 db 靠画像 provider
+      // 间接刷新，改画像 watch 就静默 stale）
+      dueIds: dueTopicIds(await ref.watch(dbAttemptsProvider.future), now),
       assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
       weaknesses: await ref.watch(weaknessProfileV2Provider.future),
       skip: skip,
@@ -229,13 +230,12 @@ final nextPrescriptionProvider =
   final topics = await ref.watch(allTopicsProvider.future);
   final materials = await ref.watch(materialsProvider.future);
   final profile = await ref.watch(abilityProfileProvider.future);
-  final db = ref.watch(dbProvider);
   final now = DateTime.now();
   return prescribe(
       profile: profile,
       topics: topics,
       materials: materials,
-      dueIds: dueTopicIds(await db.allAttempts(), now),
+      dueIds: dueTopicIds(await ref.watch(dbAttemptsProvider.future), now),
       assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
       excludeIds: {excludeId},
       weaknesses: await ref.watch(weaknessProfileV2Provider.future),

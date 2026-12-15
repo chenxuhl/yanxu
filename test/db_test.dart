@@ -18,17 +18,6 @@ void main() {
     await db.close();
   });
 
-  int _dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
-
-  test('无录音时 streak 为 0', () async {
-    expect(await db.streak(), 0);
-  });
-
-  test('今天打卡 streak 为 1', () async {
-    await db.addRecording('t1', '/fake/path.m4a', 30);
-    expect(await db.streak(), 1);
-  });
-
   test('录音不足 10 秒不入库由调用方保证，库层只管写入', () async {
     await db.addRecording('t1', '/fake/a.m4a', 5);
     final rows = await db.recordingsOf('t1');
@@ -50,25 +39,6 @@ void main() {
     final rows = await db.recordingsOf('t1');
     await db.deleteRecording(rows.first.id);
     expect(await db.recordingsOf('t1'), isEmpty);
-  });
-
-  test('昨天打卡今天没打，streak 保留为 1', () async {
-    final y = DateTime.now().subtract(const Duration(days: 1));
-    // 直接插入昨日打卡状态
-    await db.customStatement(
-        'INSERT INTO daily_state (day, done) VALUES (?, ?)',
-        [_dayKey(y), 1]);
-    expect(await db.streak(), 1);
-  });
-
-  test('连续三天打卡 streak 为 3', () async {
-    for (var i = 1; i <= 3; i++) {
-      final d = DateTime.now().subtract(Duration(days: 4 - i));
-      await db.customStatement(
-          'INSERT INTO daily_state (day, done) VALUES (?, ?)',
-          [_dayKey(d), 1]);
-    }
-    expect(await db.streak(), 3);
   });
 
   test('allAttempts 全表倒序（录音库总览用）', () async {
@@ -184,7 +154,6 @@ void main() {
     final v4 = AppDb(NativeDatabase(dbFile));
     expect((await v4.recordingsOf('m1')).length, 1, reason: '跟读录音必须保留');
     expect((await v4.attemptsOf('cur-001')).length, 1, reason: '即兴尝试必须保留');
-    expect(await v4.streak(), 0, reason: 'v3 库 daily_state 无打卡行，streak 本就该 0（数据保留≠凭空造数据）');
     await v4.addCustomTopic(CustomTopicsCompanion.insert(
       id: 'gen-1',
       category: '时事观点',
@@ -200,13 +169,6 @@ void main() {
     expect(gen.first.primaryDim, '内容深度', reason: 'v5 升级路径：标签列已加');
     await v4.close();
     dir.deleteSync(recursive: true);
-  });
-
-  test('即兴尝试 ≥60 秒计入打卡，<60 秒不计', () async {
-    await db.addAttempt('cur-001', 'a.m4a', 30);
-    expect(await db.streak(), 0);
-    await db.addAttempt('cur-001', 'b.m4a', 90);
-    expect(await db.streak(), 1);
   });
 
   test('尝试回填转写与评审，attemptsOf 按 id 倒序', () async {

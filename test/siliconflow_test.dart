@@ -283,4 +283,35 @@ void main() {
       expect(captured.toString(), contains('chat/completions'));
     });
   });
+
+  group('chatContent 深模块（怪返回形态 fixture 化，无需真 API）', () {
+    Future<String> run(String body, {int status = 200}) => chatContent(
+          apiKey: 'sk-t',
+          prompt: 'p',
+          maxTokens: 10,
+          temperature: 0.3,
+          jsonObject: true,
+          client: MockClient((req) async {
+            expect(req.headers['Authorization'], 'Bearer sk-t');
+            final b = jsonDecode(req.body) as Map<String, dynamic>;
+            expect(b['response_format'], {'type': 'json_object'});
+            return http.Response(body, status);
+          }),
+        );
+
+    test('200 正常取 choices[0].message.content', () async {
+      expect(
+          await run(
+              '{"choices":[{"message":{"content":"```json\\n{}\\n```"}}]}'),
+          '```json\n{}\n```');
+    });
+
+    test('缺 choices 抛 FormatException', () {
+      expect(() => run('{"ok":1}'), throwsFormatException);
+    });
+
+    test('非 200 抛人话错误', () {
+      expect(() => run('x', status: 429), throwsException);
+    });
+  });
 }
