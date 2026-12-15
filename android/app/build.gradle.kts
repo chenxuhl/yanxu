@@ -41,16 +41,27 @@ android {
                 storePassword = ksPass.get()
             }
         }
+        // 统一签名（2026-12-15 签名事故后定案）：仓库内置 keystore = 全部历史 release 包
+        // 的签名钥匙（androiddebugkey/android 是 debug 标准公开凭据，非机密）。
+        // debug 与 release 都用它——任何机器任何路径打出的包同签名，覆盖安装链不因
+        // 开发者换机而断（换 keystore = 用户强制卸载 = 历史数据全丢）。
+        create("unified") {
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            storeFile = rootProject.file("yanxu.keystore")
+            storePassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("unified")
+        }
         release {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
-                // ponytail: 无正式 keystore 时回退 debug 签名仅自用调试；正式发版必须配 key.properties
-                println("[WARN] key.properties 缺失，release 用 debug 签名——不能覆盖安装旧包！")
-                signingConfig = signingConfigs.getByName("debug")
+                signingConfig = signingConfigs.getByName("unified")
             }
         }
     }

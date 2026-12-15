@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # 二进制/生成物扩展名不查
 SKIP_EXT = {".png", ".jpg", ".jpeg", ".webp", ".ico", ".db", ".mp3", ".m4a",
-            ".jar", ".bin", ".lock"}
+            ".jar", ".bin", ".lock", ".keystore", ".jks"}
 
 
 def staged_files():
