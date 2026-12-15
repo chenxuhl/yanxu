@@ -4,15 +4,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// 签名：正式 keystore。key.properties 在 android/ 下（不入库），storeFile 相对 android/ 解析。
-// 本地缺失时回退 debug 签名并警告；CI 由 workflow 把 secrets 写成 key.properties + keystore 文件。
+// 签名：正式 keystore。凭据不写在脚本里（import java.util 在 project script 与 AGP 类路径冲突报 ambiguous），
+// 而由外部注入 Gradle 属性：本地 android/key.properties + install-hooks 同级的 tools/prepare-signing.sh，
+// CI 由 workflow 写入 -P 参数（gradle -PstoreFile=... 等）。四项全在 → 正式签名；缺任何一项 → 回退 debug 并警告。
 // **签名决定覆盖安装与数据迁移**——证书变了用户必须卸载重装，丢全部历史数据。
-// 注：不用 import（与 AGP 插件类路径的 java.util.Properties 冲突报 ambiguous），用全限定名。
-val keystoreProps = java.util.Properties().apply {
-    val f = file("key.properties")
-    if (f.exists()) java.io.FileInputStream(f).use { load(it) }
-}
-val hasReleaseSigning = keystoreProps["storeFile"] != null
+val ksFile = providers.gradleProperty("yanxuStoreFile").orElse("")
+val ksPass = providers.gradleProperty("yanxuStorePassword").orElse("")
+val keyAlias = providers.gradleProperty("yanxuKeyAlias").orElse("")
+val keyPass = providers.gradleProperty("yanxuKeyPassword").orElse("")
+val hasReleaseSigning = ksFile.isNotEmpty() && ksPass.isNotEmpty() && keyAlias.isNotEmpty() && keyPass.isNotEmpty()
 
 android {
     namespace = "com.yanxu.app"
@@ -35,10 +35,10 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                keyAlias = keystoreProps["keyAlias"] as String
-                keyPassword = keystoreProps["keyPassword"] as String
-                storeFile = file(keystoreProps["storeFile"] as String)  // 相对 android/ 解析
-                storePassword = keystoreProps["storePassword"] as String
+                keyAlias = keyAlias.get()
+                keyPassword = keyPass.get()
+                storeFile = file(ksFile.get())  // 相对 android/ 解析
+                storePassword = ksPass.get()
             }
         }
     }
