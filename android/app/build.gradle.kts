@@ -10,10 +10,9 @@ plugins {
 // **签名决定覆盖安装与数据迁移**——证书变了用户必须卸载重装，丢全部历史数据。
 val ksFile = providers.gradleProperty("yanxuStoreFile").orElse("")
 val ksPass = providers.gradleProperty("yanxuStorePassword").orElse("")
-val keyAlias = providers.gradleProperty("yanxuKeyAlias").orElse("")
-val keyPass = providers.gradleProperty("yanxuKeyPassword").orElse("")
-// Provider<String>.isNotEmpty 在 Gradle 9 的 Kotlin DSL 不可用（unresolved），改取 .get() 判长度
-val hasReleaseSigning = ksFile.get().isNotEmpty() && ksPass.get().isNotEmpty() && keyAlias.get().isNotEmpty() && keyPass.get().isNotEmpty()
+val ksAlias = providers.gradleProperty("yanxuKeyAlias").orElse("")   // 勿名 keyAlias——与 signingConfig 扩展属性冲突（解析成 Char）
+val ksKeyPass = providers.gradleProperty("yanxuKeyPassword").orElse("")
+val hasReleaseSigning = ksFile.get().isNotEmpty() && ksPass.get().isNotEmpty() && ksAlias.get().isNotEmpty() && ksKeyPass.get().isNotEmpty()
 
 android {
     namespace = "com.yanxu.app"
@@ -36,8 +35,8 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                keyAlias = keyAlias.get()
-                keyPassword = keyPass.get()
+                keyAlias = ksAlias.get()
+                keyPassword = ksKeyPass.get()
                 storeFile = file(ksFile.get())  // 相对 android/ 解析
                 storePassword = ksPass.get()
             }
