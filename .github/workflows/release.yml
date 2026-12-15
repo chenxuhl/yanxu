@@ -49,7 +49,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release "-PyanxuStoreFile=../yanxu-release.keystore" "-PyanxuStorePassword=$(grep yanxuStorePassword android/gradle-signing.properties | cut -d= -f2-)" "-PyanxuKeyAlias=$(grep yanxuKeyAlias android/gradle-signing.properties | cut -d= -f2-)" "-PyanxuKeyPassword=$(grep yanxuKeyPassword android/gradle-signing.properties | cut -d= -f2-)"
+      - run: flutter build apk --release "-PyanxuStoreFile=../../yanxu-release.keystore" "-PyanxuStorePassword=$(grep yanxuStorePassword android/gradle-signing.properties | cut -d= -f2-)" "-PyanxuKeyAlias=$(grep yanxuKeyAlias android/gradle-signing.properties | cut -d= -f2-)" "-PyanxuKeyPassword=$(grep yanxuKeyPassword android/gradle-signing.properties | cut -d= -f2-)"
       - name: 标准命名 + 发 GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
