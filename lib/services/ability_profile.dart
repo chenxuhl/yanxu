@@ -87,3 +87,45 @@ AbilityProfile abilityProfile(List<SpeechAttempt> attempts,
   return AbilityProfile(
       dims: dims, hasData: seen > 0 || fluency.isNotEmpty || accuracy.isNotEmpty);
 }
+
+/// 单维质量趋势行（v0.18 grilling 定案）：近 5 次 vs 前 5 次滑动均分对比。
+class QualityTrend {
+  final String dim;
+  final double recentAvg;
+  final double prevAvg;
+  const QualityTrend(this.dim, this.recentAvg, this.prevAvg);
+  double get delta => recentAvg - prevAvg;
+}
+
+/// 质量趋势（GLOSSARY「进度卡」延伸）：每维「近 windowN 次 vs 前 windowN 次」
+/// 滑动均分。近窗样本 <4 或无前期样本的维度沉默（宁缺不残——LLM 单次评分
+/// 噪声大，只给够格的维度出结论）。
+/// [attempts] 全表倒序（新→旧），与 abilityProfile 同口径：实测题
+/// （[assessmentTopicIds]）不参与、坏 JSON 跳过。
+List<QualityTrend> qualityTrend(List<SpeechAttempt> attempts,
+    {Set<String> assessmentTopicIds = const {}, int windowN = 5}) {
+  final per = {for (final d in kCapabilityDims) d: <int>[]};
+  for (final a in attempts) {
+    final raw = a.review;
+    if (raw == null || assessmentTopicIds.contains(a.topicId)) continue;
+    try {
+      final r = parseReview(raw);
+      for (final e in r.scores.entries) {
+        final list = per[e.key];
+        if (list != null && list.length < windowN * 2) list.add(e.value);
+      }
+    } catch (_) {
+      // 坏 JSON：跳过（宁缺不残）
+    }
+  }
+  final out = <QualityTrend>[];
+  double avg(List<int> v) => v.reduce((a, b) => a + b) / v.length;
+  for (final d in kCapabilityDims) {
+    final s = per[d]!;
+    final recent = s.take(windowN).toList();
+    final prev = s.skip(windowN).toList();
+    if (recent.length < 4 || prev.isEmpty) continue;
+    out.add(QualityTrend(d, avg(recent), avg(prev)));
+  }
+  return out;
+}

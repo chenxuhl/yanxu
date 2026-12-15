@@ -80,6 +80,9 @@ class ProfilePage extends ConsumerWidget {
               // 六角全渲染：客观两角（吐字/流畅）已测量的也显示分数行
               for (final d in kRadarDims)
                 _dimRow(context, ref, p.dims[d]!, _trainable(ref, d)),
+              // 质量趋势（v0.18 grilling 定案）：够格维度一句话结论，
+              // 全沉默则不亮卡（零态不灭火）
+              _trendCard(context, ref),
               weaknesses.when(
                 loading: () => const SizedBox.shrink(),
                 error: (_, __) => const SizedBox.shrink(),
@@ -332,6 +335,61 @@ class ProfilePage extends ConsumerWidget {
       ),
     );
   }
+
+  /// 质量趋势卡（v0.18 grilling 定案）：每维一句「近5次均分 X，比之前 ±Y」，
+  /// 仅够格维度（qualityTrend 已滤），全沉默则不亮卡。
+  Widget _trendCard(BuildContext context, WidgetRef ref) {
+    final trends = ref.watch(qualityTrendProvider);
+    return trends.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (list) => list.isEmpty
+          ? const SizedBox.shrink()
+          : Card(
+              margin: const EdgeInsets.only(top: 8),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('质量趋势',
+                          style: AppTypography.caption
+                              .copyWith(color: context.palette.hint)),
+                      for (final t in list)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(children: [
+                            SizedBox(
+                                width: 64,
+                                child: Text(t.dim,
+                                    style: AppTypography.listTitle)),
+                            const SizedBox(width: 8),
+                            Text('近5次均分 ${t.recentAvg.toStringAsFixed(1)}',
+                                style: AppTypography.body
+                                    .copyWith(color: context.palette.ink)),
+                            const SizedBox(width: 8),
+                            Text(
+                              _deltaLabel(t.delta),
+                              style: AppTypography.body.copyWith(
+                                  color: t.delta > 0.05
+                                      ? context.palette.goodText
+                                      : t.delta < -0.05
+                                          ? context.palette.dangerText
+                                          : context.palette.hint),
+                            ),
+                          ]),
+                        ),
+                    ]),
+              ),
+            ),
+    );
+  }
+
+  String _deltaLabel(double d) => d > 0.05
+      ? '比之前 +${d.toStringAsFixed(1)}'
+      : d < -0.05
+          ? '比之前 ${d.toStringAsFixed(1)}'
+          : '与之前持平';
 
   /// 短板卡（v2 结构化条目，T4，#31）：每条短板按 id 查状态——
   /// null 保持警示色无状态行；在好转加事实文案；已改善卡变绿 + 打勾。

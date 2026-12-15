@@ -124,6 +124,16 @@ final practiceProgressProvider = FutureProvider<PracticeProgress>((ref) async {
   );
 });
 
+/// 质量趋势（画像页短板卡上方一句话，v0.18 grilling 定案）：
+/// 每维近 5 次 vs 前 5 次滑动均分；与画像同口径（实测题不参与），
+/// 随唯一失效点 dbAttemptsProvider 级联。
+final qualityTrendProvider = FutureProvider<List<QualityTrend>>((ref) async {
+  return qualityTrend(
+    await ref.watch(dbAttemptsProvider.future),
+    assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
+  );
+});
+
 /// 素材点击统计（materialId → 统计行），首页排序用。
 final materialStatsProvider =
     FutureProvider<Map<String, MaterialStat>>((ref) async {

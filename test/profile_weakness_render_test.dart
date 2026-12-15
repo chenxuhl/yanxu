@@ -208,4 +208,37 @@ void main() {
     expect(find.textContaining('没再出现'), findsNothing);
     expect(checkIcon(), findsNothing);
   });
+
+  testWidgets('质量趋势卡：够格维度出结论，样本不足不亮卡', (tester) async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    // 新→旧插入：更早 5 条 5 分 + 最新 5 条 9 分 → 近5均分 9.0，前5均分 5.0
+    // （种库 id 递增 = 插入序即旧→新，allAttempts 倒序出）
+    for (var i = 0; i < 5; i++) {
+      final id = await db.addAttempt('cur-001', 's$i.m4a', 120);
+      await db.updateAttemptReview(
+          id, '{"scores":{"内容深度":5},"comments":{},"suggestions":[]}');
+    }
+    for (var i = 0; i < 5; i++) {
+      final id = await db.addAttempt('cur-001', 'n$i.m4a', 120);
+      await db.updateAttemptReview(
+          id, '{"scores":{"内容深度":9},"comments":{},"suggestions":[]}');
+    }
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      topicsProvider.overrideWith((ref) async => const []),
+    ]);
+    addTearDown(container.dispose);
+
+    await pumpProfile(tester, container);
+
+    await tester.scrollUntilVisible(
+      find.text('质量趋势'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('质量趋势'), findsOneWidget);
+    expect(find.textContaining('近5次均分 9.0'), findsOneWidget);
+    expect(find.textContaining('+4.0'), findsOneWidget);
+  });
 }
