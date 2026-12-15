@@ -6,7 +6,7 @@
 - merge PR 前先 `gh pr checks` 等 CI 绿——CI 红不合并（2026-12-03 起红着三天没人看的事故后立规）
 - 素材管线 `python tools/build_materials.py`（txt→materials.json，重跑前素材在 assets_src/texts/<分类>/）
 - 题库生成 `python tools/build_topics.py`（无需 key；`--llm-expand` 补足需 `SILICONFLOW_API_KEY`；`--hot` 热榜保鲜批——抓 60s API 微博/知乎热榜 + LLM 改写进时事观点，每批≤5 保 2 批，无 flag 重建不丢批，`--dry-run` 只抓榜不调 LLM，`--self-test` 纯逻辑自检）
-- 发版：改 `pubspec.yaml` `version: X.Y.Z+N` → commit 推 master → 打 tag `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z` → `.github/workflows/release.yml` 在 CI 构建 APK 并挂 GitHub Release（`yanxu-vX.Y.Z-release.apk`）；本机有 Flutter 时也可 `python tools/release.py --publish`（Windows 工具链）
+- 发版：改 `pubspec.yaml` `version: X.Y.Z+N` → commit 推 master → 打 tag `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z` → `.github/workflows/release.yml` 在 CI 构建 APK 并挂 GitHub Release（`yanxu-vX.Y.Z-release.apk`）。CI 是唯一权威路径（含签名指纹校验）；`python tools/release.py --publish` 仅应急用（本地包无指纹校验）。改 release.yml 或 android 构建配置时：推送前先本地 `flutter build apk --release` 预验一遍——另一会话曾 6 连 CI fix（Gradle 9 DSL/AGP 类路径/-P 注入/storeFile 相对路径），大半本地可拦
 - **签名（2026-12-15 定案，勿动）**：统一签名钥匙入库在 `android/yanxu.keystore`（debug 标准凭据 androiddebugkey/android，公开非机密），debug 与 release 全部走它——任何机器任何路径打出的包同签名（SHA-256 `547d2511...`），覆盖安装链不断；CI `release.yml` 构建后自动校验指纹，不一致即拦截不发。曾发生：CI 用独立 keystore 出的 v0.17.0 无法覆盖安装老包，删 tag 重发修复；本地 `android/key.properties`（正式签名）路径保留但**勿启用**——启用即换签名丢用户数据
 - 提交钩子：新 checkout 先 `python tools/install-hooks.py` 安装（`.git/hooks/pre-commit` 不随 clone 走）；装了才跑 UTF-8/BOM 检查 + 排版刻度门（tools/check_typography.py，页面/组件禁裸 fontSize 与裸 w700，刻度唯一来源 AppTypography）+ analyze error 门。CI 也跑 check_utf8 --all 与 check_typography（本机漏装也能拦）
 - 分支工作纪律：每完成一个红-绿循环就 `git commit` 并 `git push` 一次；上下文将尽先 commit+push 保产出（2026-12-14 implement-spec 轮 T3/T4 两次上下文耗尽险丢产出的教训）；解不动的测试问题超过 15 分钟停手报告，别空转探索
@@ -38,6 +38,7 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - **orca emulator attach 已证实会让 AVD 中途死（wifi_mode None）——绕过直启**：`& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd lifepilot-test -no-snapshot -no-audio -no-window -no-boot-anim`，然后 `adb wait-for-device` + 轮询 `sys.boot_completed`
 - adb input text 只支持 ASCII（中文不可）；中文文案验证走截图判读，输入内容可用英文占位
 - 模拟器会无征兆崩（input 序列中 device 消失、qemu 进程没了）：直接重启直启再等 boot；boot 轮询命令输出丢失就重查 sys.boot_completed
+- tap 前先 `uiautomator dump` 拿目标 clickable bounds 精确定位（debug 包可用），勿按截图坐标换算盲试——曾盲试 3 次才点中；dump 拿不到再退回截图换算
 - 冷启动 8 分钟级；`orca emulator attach` 内置等待较短，超时≠失败，冷启动后 attach
 - release 包不可 `run-as`（not debuggable）；真机截图用 `adb shell screencap -p /sdcard/x.png` + `adb pull`（PS 重定向 `>` 会毁 PNG 字节流）；模拟器上 `screencap -p /sdcard/x.png` 可能报 usage 拒路径——用 `adb exec-out screencap -p > x.png`（git-bash 重定向二进制安全，2026-12-03 实测）
 - 从 app 数据里拿东西（key/偏好设置）：`adb backup` 对 targetSdk 31+ 返回空档（Android 12+ 限制，2026-12-07 实测 47 字节空文件）——模拟器 `adb root` 后直读 `/data/data/<pkg>/shared_prefs/`
@@ -53,7 +54,7 @@ PowerShell 的 `Get-Content | -replace | Set-Content` 会无声毁掉含中文�
 - 录音会话时长唯一公式在 RecordingSession（lib/data/recording_session.dart），reader 与即兴/排练会话共用（2026-12-08 架构巡检轮收编了会话页手写副本；振幅采样也内化在该 module，测试环境经 ampSamplingProvider 关）
 - 深色模式（2026-12-08 轮）：颜色令牌唯一来源 AppPalette（ThemeExtension，亮/暗双实例），页面一律 `context.palette.x`，禁止直引 AppPalette 静态实例（pre-commit 有守卫）；主题构造集中在 main.dart `yanxuTheme(Brightness)`，跟随系统（ThemeMode.system，无设置项）
 - 派生缓存唯二失效点 = dbAttemptsProvider / dbRecordingsProvider（providers.dart）：画像/短板/进度/计数/各列表全部 watch 派生，新增落库点只 invalidate 这两个，不得单独失效派生 provider（2026-12-08 架构巡检轮定案）
-- LLM 评审 schema：非整数分一律拒收（`parseReview` FormatException→重试），评审 JSON 用 jsonEncode 存库
+- LLM 评审 schema：非整数分一律拒收（`parseReview` FormatException→重试），评审 JSON 用 jsonEncode 存库；改任一 LLM prompt 文案必须同步升 `kPromptVersion`（v3 起）——曾升版说好未落，meta 版本戳失真
 - key 从不硬编码：SharedPreferences `siliconflow_api_key`，设置页自填
 
 ## Agent skills
