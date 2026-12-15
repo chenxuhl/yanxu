@@ -12,3 +12,7 @@ build/
 __pycache__/
 *.pyc
 .scratch/
+
+# 签名（正式 keystore 永不入库；备份在密码管理器 + 离线冷存）
+yanxu-release.keystore
+android/key.properties
