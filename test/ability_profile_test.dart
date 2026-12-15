@@ -113,6 +113,64 @@ void main() {
     expect(p.dims['吐字清晰']!.samples, 3);
     expect(p.hasData, isTrue, reason: '只有跟读数据也能建画像');
   });
+
+  // ══ 质量趋势（v0.18 grilling 定案：近5次 vs 前5次，宁缺不残）══
+
+  test('质量趋势：近5次 vs 前5次滑动均分（新→旧取窗）', () {
+    // 最新 5 次 8 分，之前 5 次 6 分
+    final attempts = [
+      for (var i = 1; i <= 10; i++)
+        attempt(reviewJson({'内容深度': i <= 5 ? 8 : 6}))
+    ];
+    final t = qualityTrend(attempts);
+    expect(t.length, 1);
+    expect(t.first.dim, '内容深度');
+    expect(t.first.recentAvg, 8.0);
+    expect(t.first.prevAvg, 6.0);
+    expect(t.first.delta, 2.0);
+  });
+
+  test('质量趋势：近窗 <4 次沉默；近窗够但无前期样本也沉默', () {
+    expect(qualityTrend([attempt(reviewJson({'内容深度': 7}))]), isEmpty);
+    // 共 5 条：近窗 5 够格，前窗 0 → 沉默
+    final five = [
+      for (var i = 0; i < 5; i++) attempt(reviewJson({'内容深度': 7}))
+    ];
+    expect(qualityTrend(five), isEmpty);
+    // 共 6 条：近 5 + 前 1 → 出行
+    final six = [...five, attempt(reviewJson({'内容深度': 5}))];
+    expect(qualityTrend(six).first.prevAvg, 5.0);
+  });
+
+  test('质量趋势：实测题不参与；坏 JSON 跳过', () {
+    SpeechAttempt at(String topicId, int score, int id) => SpeechAttempt(
+          id: id,
+          topicId: topicId,
+          filePath: 'a.m4a',
+          createdAt: DateTime(2026, 12, 3, 10, id),
+          durationSec: 90,
+          transcript: 'x',
+          review: reviewJson({'内容深度': score}),
+        );
+    // 新→旧：5 条 9 分 → 5 条实测题（2 分，应排除）→ 5 条 6 分 → 坏 JSON。
+    // 若实测题泄漏进窗，均分会明显偏离 9/6
+    final t = qualityTrend([
+      for (var i = 0; i < 5; i++) at('t', 9, 10 + i),
+      for (var i = 0; i < 5; i++) at('assess-1', 2, 50 + i),
+      for (var i = 0; i < 5; i++) at('t', 6, 20 + i),
+      SpeechAttempt(
+        id: 999,
+        topicId: 't',
+        filePath: 'a.m4a',
+        createdAt: DateTime(2026, 12, 3, 10, 99),
+        durationSec: 90,
+        transcript: 'x',
+        review: '{broken',
+      ),
+    ], assessmentTopicIds: {'assess-1'});
+    expect(t.first.recentAvg, 9.0);
+    expect(t.first.prevAvg, 6.0);
+  });
 }
 
 String jsonOf(FluencyStats s) {
