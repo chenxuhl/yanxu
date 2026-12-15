@@ -12,7 +12,8 @@ val ksFile = providers.gradleProperty("yanxuStoreFile").orElse("")
 val ksPass = providers.gradleProperty("yanxuStorePassword").orElse("")
 val keyAlias = providers.gradleProperty("yanxuKeyAlias").orElse("")
 val keyPass = providers.gradleProperty("yanxuKeyPassword").orElse("")
-val hasReleaseSigning = ksFile.isNotEmpty() && ksPass.isNotEmpty() && keyAlias.isNotEmpty() && keyPass.isNotEmpty()
+// Provider<String>.isNotEmpty 在 Gradle 9 的 Kotlin DSL 不可用（unresolved），改取 .get() 判长度
+val hasReleaseSigning = ksFile.get().isNotEmpty() && ksPass.get().isNotEmpty() && keyAlias.get().isNotEmpty() && keyPass.get().isNotEmpty()
 
 android {
     namespace = "com.yanxu.app"
