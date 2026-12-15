@@ -32,7 +32,8 @@ jobs:
           set -e
           test -n "$KEYSTORE_B64" || { echo "::error::secrets ANDROID_KEYSTORE_B64 未配置"; exit 1; }
           echo "$KEYSTORE_B64" | base64 -d > yanxu-release.keystore
-          # key.properties(secrets) → gradle -P 属性文件（build.gradle.kts 消费）
+          # secrets KEY_PROPERTIES 直接写成 android/key.properties，再转 -P 属性文件
+          printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
           python3 - <<'PY'
           import pathlib
           props = {}
