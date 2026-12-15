@@ -1,6 +1,3 @@
-import java.util.Properties
-import java.io.FileInputStream
-
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -10,12 +7,10 @@ plugins {
 // 签名：正式 keystore。key.properties 在 android/ 下（不入库），storeFile 相对 android/ 解析。
 // 本地缺失时回退 debug 签名并警告；CI 由 workflow 把 secrets 写成 key.properties + keystore 文件。
 // **签名决定覆盖安装与数据迁移**——证书变了用户必须卸载重装，丢全部历史数据。
-import java.util.Properties
-import java.io.FileInputStream
-
-val keystoreProps = Properties().apply {
+// 注：不用 import（与 AGP 插件类路径的 java.util.Properties 冲突报 ambiguous），用全限定名。
+val keystoreProps = java.util.Properties().apply {
     val f = file("key.properties")
-    if (f.exists()) FileInputStream(f).use { load(it) }
+    if (f.exists()) java.io.FileInputStream(f).use { load(it) }
 }
 val hasReleaseSigning = keystoreProps["storeFile"] != null
 
