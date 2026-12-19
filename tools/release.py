@@ -1,6 +1,6 @@
 # 言序标准发版脚本：构建 -> 标准命名 -> (可选)发布 GitHub Release
 # 用法：
-#   python tools/release.py            # 构建并命名 yanxu-v{version}-release.apk
+#   python tools/release.py            # 构建并命名 yanxu-v{version}-arm64-v8a.apk（分 ABI 瘦身）
 #   python tools/release.py --publish  # 构建后调用 gh 发版（tag v{version}）
 import re
 import subprocess
@@ -20,10 +20,10 @@ def main():
     version = re.search(r"^version:\s*(\S+)", pubspec, re.M).group(1)
     name = version.split("+")[0]
     apk_dir = ROOT / "build" / "app" / "outputs" / "flutter-apk"
-    dst = apk_dir / f"yanxu-v{name}-release.apk"
+    dst = apk_dir / f"yanxu-v{name}-arm64-v8a.apk"
 
-    run("flutter build apk --release")
-    run(f'copy "{apk_dir / "app-release.apk"}" "{dst}"')
+    run("flutter build apk --release --split-per-abi")
+    run(f'copy "{apk_dir / "app-arm64-v8a-release.apk"}" "{dst}"')
 
     size_mb = dst.stat().st_size / 1e6
     print(f"[ok] {dst.name} ({size_mb:.1f} MB)")

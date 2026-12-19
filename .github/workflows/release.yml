@@ -28,21 +28,31 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release
+      # 分 ABI 打包（--split-per-abi）：默认 fat APK 含 3 套 ABI 原生库（~59.5 MiB），
+      # 手机只需自己那一套 → arm64 包约 1/3 体积，下载快约 3 倍（2026-12-19 下载慢优化）
+      - run: flutter build apk --release --split-per-abi
       # 签名指纹兑底校验：不对 = 有人换了 keystore，拦住不发（换签名 = 用户卸载丢数据）
       - name: verify signing fingerprint
         run: |
           set -e
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
-          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -F '547d251149fad95fd08df78f8c661cc842695afdcce48989f8fdce81c8c372cd'
-          echo "[ok] 签名与历史包一致"
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            "$APKSIGNER" verify --print-certs "$apk" | grep -F '547d251149fad95fd08df78f8c661cc842695afdcce48989f8fdce81c8c372cd'
+            echo "[ok] $(basename "$apk") 签名与历史包一致"
+          done
       - name: 标准命名 + 发 GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           VERSION="${GITHUB_REF_NAME#v}"
-          cp build/app/outputs/flutter-apk/app-release.apk "yanxu-v${VERSION}-release.apk"
-          ls -lh "yanxu-v${VERSION}-release.apk"
-          gh release create "$GITHUB_REF_NAME" "yanxu-v${VERSION}-release.apk" \
+          OUT="build/app/outputs/flutter-apk"
+          cp "$OUT/app-arm64-v8a-release.apk" "yanxu-v${VERSION}-arm64-v8a.apk"
+          cp "$OUT/app-armeabi-v7a-release.apk" "yanxu-v${VERSION}-armeabi-v7a.apk"
+          sha256sum "yanxu-v${VERSION}-arm64-v8a.apk" "yanxu-v${VERSION}-armeabi-v7a.apk" > "yanxu-v${VERSION}-SHA256SUMS.txt"
+          ls -lh "yanxu-v${VERSION}"-*.apk "yanxu-v${VERSION}-SHA256SUMS.txt"
+          gh release create "$GITHUB_REF_NAME" \
+            "yanxu-v${VERSION}-arm64-v8a.apk" \
+            "yanxu-v${VERSION}-armeabi-v7a.apk" \
+            "yanxu-v${VERSION}-SHA256SUMS.txt" \
             --title "言序 v${VERSION}" --generate-notes
