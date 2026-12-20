@@ -13,16 +13,12 @@ class ChallengeStats {
   /// 有评审尝试的四维均分再求均值；无任何评审为 null。
   final double? avgScore;
 
-  /// 最近 recentN 次均分 − 更早均分；任一侧无样本为 null（>0 即在进步）。
-  final double? recentDelta;
-
   const ChallengeStats({
     required this.totalAttempts,
     required this.totalSec,
     required this.topicsTouched,
     required this.weekAttempts,
     required this.avgScore,
-    required this.recentDelta,
   });
 }
 
@@ -39,7 +35,7 @@ double? attemptOverallScore(SpeechAttempt a) {
   }
 }
 
-ChallengeStats challengeStats(List<SpeechAttempt> attempts, {int recentN = 5, DateTime? now}) {
+ChallengeStats challengeStats(List<SpeechAttempt> attempts, {DateTime? now}) {
   final today = now ?? DateTime.now();
   // 本周一 00:00（周一为一周之始）
   final weekStart = DateTime(today.year, today.month, today.day)
@@ -54,21 +50,11 @@ ChallengeStats challengeStats(List<SpeechAttempt> attempts, {int recentN = 5, Da
       ? null
       : scores.reduce((a, b) => a + b) / scores.length;
 
-  final recent = overall.take(recentN).whereType<double>().toList();
-  final older = overall.skip(recentN).whereType<double>().toList();
-  double? delta;
-  if (recent.isNotEmpty && older.isNotEmpty) {
-    final ra = recent.reduce((a, b) => a + b) / recent.length;
-    final oa = older.reduce((a, b) => a + b) / older.length;
-    delta = ra - oa;
-  }
-
   return ChallengeStats(
     totalAttempts: attempts.length,
     totalSec: totalSec,
     topicsTouched: topics.length,
     weekAttempts: week,
     avgScore: avg,
-    recentDelta: delta,
   );
 }
