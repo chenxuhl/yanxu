@@ -213,47 +213,43 @@ final prescriptionSkipProvider = StateProvider<int>((ref) => 0);
 /// Timer.periodic，widget 测试里会让 pumpAndSettle 永不 settle（挂死教训）。
 final ampSamplingProvider = Provider<bool>((ref) => true);
 
+/// 处方装配（架构评审候选 1）：三个调用点只说自己与默认的差异
+/// （excludeId / forceDim / skip），六个 provider 的读取与 dueIds 推导收在这里。
+/// now 采样一次共享给 dueTopicIds 与 prescribe（消除跨午夜偏差）。
+/// 到期题只经唯一失效点 dbAttemptsProvider 取——画像页曾直读 db 的漏网收编。
+Future<Prescription> _assemblePrescription(Ref ref,
+    {String? excludeId, String? forceDim, int skip = 0}) async {
+  final now = DateTime.now();
+  final topics = await ref.watch(allTopicsProvider.future);
+  final materials = await ref.watch(materialsProvider.future);
+  final profile = await ref.watch(abilityProfileProvider.future);
+  return prescribe(
+    profile: profile,
+    topics: topics,
+    materials: materials,
+    dueIds: dueTopicIds(await ref.watch(dbAttemptsProvider.future), now),
+    assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
+    excludeIds: {if (excludeId != null) excludeId},
+    forceDim: forceDim,
+    weaknesses: await ref.watch(weaknessProfileV2Provider.future),
+    skip: skip,
+    now: now,
+  );
+}
+
 /// 处方（GLOSSARY）：首页第一张卡的数据源。画像/题库任一更新自动重算。
 /// 题库源 = allTopics（v0.8.2 定案唯一来源；候选4：此前 watch assets——
 /// 用户生成题能进「接下来」卡却进不了处方，同一概念两处行为不一致）。
-/// #30：v2 短板清单随行传入（选中板块第一条短板带进练前重点）。
-final prescriptionProvider = FutureProvider<Prescription>((ref) async {
-  final topics = await ref.watch(allTopicsProvider.future);
-  final materials = await ref.watch(materialsProvider.future);
-  final profile = await ref.watch(abilityProfileProvider.future);
-  final skip = ref.watch(prescriptionSkipProvider);
-  final now = DateTime.now();
-  return prescribe(
-      profile: profile,
-      topics: topics,
-      materials: materials,
-      // 级联纪律：经唯一失效点 dbAttempts 取（旧版直读 db 靠画像 provider
-      // 间接刷新，改画像 watch 就静默 stale）
-      dueIds: dueTopicIds(await ref.watch(dbAttemptsProvider.future), now),
-      assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
-      weaknesses: await ref.watch(weaknessProfileV2Provider.future),
-      skip: skip,
-      now: now);
-});
+final prescriptionProvider = FutureProvider<Prescription>((ref) =>
+    _assemblePrescription(ref, skip: ref.watch(prescriptionSkipProvider)));
 
 /// 评审出炉后的「接下来」卡（短板闭环）：画像说了算出下一题，排除刚练的题。
-/// #30：同处方主链路，v2 短板清单随行传入（接下来卡的练前重点个性化）。
-final nextPrescriptionProvider =
-    FutureProvider.family<Prescription, String>((ref, excludeId) async {
-  final topics = await ref.watch(allTopicsProvider.future);
-  final materials = await ref.watch(materialsProvider.future);
-  final profile = await ref.watch(abilityProfileProvider.future);
-  final now = DateTime.now();
-  return prescribe(
-      profile: profile,
-      topics: topics,
-      materials: materials,
-      dueIds: dueTopicIds(await ref.watch(dbAttemptsProvider.future), now),
-      assessmentTopicIds: await ref.watch(assessmentTopicIdsProvider.future),
-      excludeIds: {excludeId},
-      weaknesses: await ref.watch(weaknessProfileV2Provider.future),
-      now: now);
-});
+final nextPrescriptionProvider = FutureProvider.family<Prescription, String>(
+    (ref, excludeId) => _assemblePrescription(ref, excludeId: excludeId));
+
+/// 短板「练这个」：指定板块的处方（GLOSSARY 处方），直达会话页。
+final prescriptionForDimProvider = FutureProvider.family<Prescription, String>(
+    (ref, dim) => _assemblePrescription(ref, forceDim: dim));
 
 /// 画像聚类可注入缝：测试用假 gen 替换 LLM；生产读 key 走真聚类。
 /// v2：多带上一版清单入参（LLM 对照决定 id 延续），出参结构化短板条目。
