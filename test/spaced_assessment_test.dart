@@ -141,7 +141,7 @@ void main() {
           attempt('a1', DateTime(2026, 12, 2),
               review: reviewJson({'结构清晰': 5})),
         ],
-        assessmentTopicIds: {'i1'},
+        excludedTopicIds: {'i1'},
       );
       expect(p.dims['结构清晰']!.avg, 5.0, reason: '面试 9 分被排除');
       expect(p.dims['结构清晰']!.samples, 1);
@@ -157,7 +157,7 @@ void main() {
         metrics:
             '{"pauseCount":0,"longestPauseMs":0,"speechSec":120,"totalSec":120,"fluency":9.5}',
       );
-      final p = abilityProfile([i1], assessmentTopicIds: {'i1'});
+      final p = abilityProfile([i1], excludedTopicIds: {'i1'});
       expect(p.dims['表达流畅']!.avg, isNull);
     });
   });

@@ -1,6 +1,10 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:yanxu/data/db.dart';
+import 'package:yanxu/data/providers.dart';
+import 'package:yanxu/data/topics.dart';
 import 'package:yanxu/services/attempt_pipeline.dart' show encodeReview;
 import 'package:yanxu/services/ability_profile.dart';
 import 'package:yanxu/services/fluency_meter.dart';
@@ -167,7 +171,42 @@ void main() {
         transcript: 'x',
         review: '{broken',
       ),
-    ], assessmentTopicIds: {'assess-1'});
+    ], excludedTopicIds: {'assess-1'});
+    expect(t.first.recentAvg, 9.0);
+    expect(t.first.prevAvg, 6.0);
+  });
+
+  test('qualityTrendProvider 排除真实排练题（与画像同口径）', () async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    Future<void> seed(String topicId, int score) async {
+      final id = await db.addAttempt(topicId, 'a.m4a', 120);
+      await db.updateAttemptReview(
+          id, reviewJson({'内容深度': score}));
+    }
+
+    // 旧→新：5 条 6 分 → 5 条排练 2 分（应排除）→ 5 条 9 分
+    for (var i = 0; i < 5; i++) {
+      await seed('t', 6);
+    }
+    for (var i = 0; i < 5; i++) {
+      await seed('real-1', 2);
+    }
+    for (var i = 0; i < 5; i++) {
+      await seed('t', 9);
+    }
+    final container = ProviderContainer(overrides: [
+      dbProvider.overrideWithValue(db),
+      allTopicsProvider.overrideWith((ref) async => const [
+            Topic(
+                id: 'real-1',
+                category: kRehearsalCategory,
+                title: '排练',
+                timeLimitSec: 180),
+          ]),
+    ]);
+    addTearDown(container.dispose);
+    final t = await container.read(qualityTrendProvider.future);
     expect(t.first.recentAvg, 9.0);
     expect(t.first.prevAvg, 6.0);
   });

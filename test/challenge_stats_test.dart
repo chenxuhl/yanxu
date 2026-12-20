@@ -44,18 +44,6 @@ void main() {
     expect(challengeStats([_attempt(1, 't', 60)]).avgScore, isNull);
   });
 
-  test('趋势 = 最近5次均分 − 更早均分（输入按 id 倒序）', () {
-    // 最新 5 次 overall 全 8，更早 1 次 overall 4 → delta = 4
-    final rows = <SpeechAttempt>[
-      for (var i = 5; i >= 1; i--)
-        _attempt(i, 't', 60, review: reviewJson({'a': 8})),
-      _attempt(0, 't', 60, review: reviewJson({'a': 4})),
-    ];
-    expect(challengeStats(rows).recentDelta, closeTo(4.0, 0.001));
-    // 样本不足（只有最近段）→ null
-    expect(challengeStats(rows.sublist(0, 3)).recentDelta, isNull);
-  });
-
   test('损坏的评审 JSON 不炸统计也不计入', () {
     final stats = challengeStats([
       _attempt(2, 't', 60, review: '不是JSON'),
@@ -70,7 +58,6 @@ void main() {
     expect(stats.totalSec, 0);
     expect(stats.weekAttempts, 0);
     expect(stats.avgScore, isNull);
-    expect(stats.recentDelta, isNull);
   });
 
   test('周挑战次数：本周（周一为始）计数，上周不计', () {

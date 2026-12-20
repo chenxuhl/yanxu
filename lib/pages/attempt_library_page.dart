@@ -230,7 +230,6 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hint = Theme.of(context).hintColor;
-    final delta = stats.recentDelta;
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -260,32 +259,6 @@ class _ProgressCard extends StatelessWidget {
                 ],
               ],
             ),
-            if (delta != null) ...[
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppIcon(
-                    delta >= 0 ? AppIcons.trendingUp : AppIcons.trendingDown,
-                    size: 14,
-                    color: delta >= 0
-                        ? context.palette.good
-                        : Theme.of(context).colorScheme.error,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    delta >= 0
-                        ? '最近 5 次比之前高 ${delta.abs().toStringAsFixed(1)} 分，在进步'
-                        : '最近 5 次比之前低 ${delta.abs().toStringAsFixed(1)} 分，稳住',
-                    style: AppTypography.meta.copyWith(
-                      color: delta >= 0
-                          ? context.palette.goodText
-                          : Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ],
         ),
       ),
