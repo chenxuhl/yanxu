@@ -11,7 +11,6 @@ import '../data/practice_progress.dart';
 import '../data/providers.dart';
 import '../data/weakness_status.dart';
 import '../services/ability_profile.dart';
-import '../services/prescription.dart';
 import '../services/review_result.dart';
 import '../services/weakness_profile.dart' show WeaknessEntry;
 import '../widgets/app_colors.dart';
