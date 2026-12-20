@@ -48,11 +48,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           OUT="build/app/outputs/flutter-apk"
           cp "$OUT/app-arm64-v8a-release.apk" "yanxu-v${VERSION}-arm64-v8a.apk"
-          cp "$OUT/app-armeabi-v7a-release.apk" "yanxu-v${VERSION}-armeabi-v7a.apk"
-          sha256sum "yanxu-v${VERSION}-arm64-v8a.apk" "yanxu-v${VERSION}-armeabi-v7a.apk" > "yanxu-v${VERSION}-SHA256SUMS.txt"
-          ls -lh "yanxu-v${VERSION}"-*.apk "yanxu-v${VERSION}-SHA256SUMS.txt"
+          ls -lh "yanxu-v${VERSION}-arm64-v8a.apk"
           gh release create "$GITHUB_REF_NAME" \
             "yanxu-v${VERSION}-arm64-v8a.apk" \
-            "yanxu-v${VERSION}-armeabi-v7a.apk" \
-            "yanxu-v${VERSION}-SHA256SUMS.txt" \
             --title "言序 v${VERSION}" --generate-notes
