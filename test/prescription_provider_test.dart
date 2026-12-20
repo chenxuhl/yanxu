@@ -82,4 +82,16 @@ void main() {
     expect(rx.dim, '内容深度');
     expect(rx.weaknessText, isNull);
   });
+
+  test('prescriptionForDimProvider：指定板块直达（画像页「练这个」不再直读 db）',
+      () async {
+    final container = await seeded(weaknesses: const [
+      WeaknessEntry(id: '内容深度-1', dim: '内容深度', text: '观点缺乏具体事例支撑'),
+    ]);
+    final rx = await container.read(prescriptionForDimProvider('内容深度').future);
+    expect(rx.dim, '内容深度', reason: 'forceDim 生效');
+    expect(rx.topic!.id, 'a1');
+    expect(rx.weaknessText, '观点缺乏具体事例支撑',
+        reason: 'v2 清单随行，指定板块的短板带进练前重点');
+  });
 }

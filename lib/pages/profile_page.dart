@@ -249,20 +249,7 @@ class ProfilePage extends ConsumerWidget {
   /// 短板行「练这个」＝ 处方(指定板块) 的参数化调用（GLOSSARY 处方），直达会话页。
   /// #30：v2 短板清单随行传入——用户点的正是该板块短板，练前重点带回它。
   Future<void> _train(BuildContext context, WidgetRef ref, String dim) async {
-    final topics = await ref.read(allTopicsProvider.future);
-    final mats = await ref.read(materialsProvider.future);
-    final profile = await ref.read(abilityProfileProvider.future);
-    final db = ref.read(dbProvider);
-    final now = DateTime.now();
-    final rx = prescribe(
-        profile: profile,
-        topics: topics,
-        materials: mats,
-        dueIds: dueTopicIds(await db.allAttempts(), now),
-        assessmentTopicIds: await ref.read(assessmentTopicIdsProvider.future),
-        forceDim: dim,
-        weaknesses: ref.read(weaknessProfileV2Provider).valueOrNull,
-        now: now);
+    final rx = await ref.read(prescriptionForDimProvider(dim).future);
     if (!context.mounted) return;
     if (rx.readMaterialId != null) {
       context.push('/read/${rx.readMaterialId}');
